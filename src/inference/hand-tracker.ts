@@ -218,7 +218,11 @@ export class HandTracker {
       // antes de mandarlo al worker: el detector no necesita más resolución y
       // así abaratamos el createImageBitmap, la transferencia y el preprocesado.
       const scale = Math.min(1, 320 / Math.max(vw, vh));
-      const bitmap = await this.captureBitmap(source, {
+      // Detached on purpose: `this.captureBitmap(...)` would call the browser's
+      // `createImageBitmap` with the tracker as receiver, and it rejects that with
+      // "Illegal invocation". The catch below would then drop every single frame.
+      const captureBitmap = this.captureBitmap;
+      const bitmap = await captureBitmap(source, {
         resizeWidth: Math.round(vw * scale),
         resizeHeight: Math.round(vh * scale),
         resizeQuality: "low",

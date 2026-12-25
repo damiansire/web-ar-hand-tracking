@@ -81,7 +81,39 @@ function fakeBitmap() {
   };
 }
 
+/**
+ * The browser's `createImageBitmap` checks its receiver: called as a method of
+ * anything but the global object it rejects with "Illegal invocation". A plain
+ * `vi.fn()` does not, which is how that call went unnoticed here.
+ */
+function browserLikeCreateImageBitmap(bitmap: ImageBitmap) {
+  return function (this: unknown): Promise<ImageBitmap> {
+    return this === undefined || this === globalThis
+      ? Promise.resolve(bitmap)
+      : Promise.reject(new TypeError("Illegal invocation"));
+  };
+}
+
 describe("HandTracker", () => {
+  it("sends frames when it falls back to the browser's own createImageBitmap", async () => {
+    vi.stubGlobal("createImageBitmap", browserLikeCreateImageBitmap(fakeBitmap()));
+    try {
+      const tracker = new HandTracker({
+        createWorker: () => new FakeWorker() as unknown as Worker,
+      });
+      const worker = FakeWorker.instances.at(-1)!;
+      const started = tracker.init();
+      worker.emit({ type: "ready", delegate: "GPU" });
+      await started;
+
+      await tracker.track(fakeVideo(), 1);
+
+      expect(worker.posted.map((m) => m.type)).toEqual(["init", "frame"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("init: postea 'init' y resuelve al recibir 'ready'", async () => {
     const { tracker, worker } = makeTracker();
     const ready = tracker.init();
