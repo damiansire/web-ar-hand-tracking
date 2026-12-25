@@ -49,3 +49,29 @@ jobs:
       # El smoke crea la ARScene real y verifica que el canvas pinte píxeles;
       # sale con código !=0 si sceneError!=null o el canvas quedó transparente.
       - run: npm run smoke:webgpu
+
+  # The whole pipeline in a real browser: fake camera, inference worker, render.
+  # It is the only check that notices when frames stop reaching the model. It
+  # downloads MediaPipe and the hand model from their public CDNs, so it is a job of
+  # its own: green `build` with red `e2e` can also mean that a CDN is down.
+  e2e:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      # The trace has the app's own error screen and every request, which is what
+      # tells a CDN outage from a regression.
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: test-results
+          retention-days: 7
