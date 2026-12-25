@@ -6,8 +6,35 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      # The runtime and its types are released in lockstep, so they move together
+      # whatever the size of the bump.
+      three:
+        patterns:
+          - three
+          - "@types/three"
+      # Each vitest package pins the exact version of the others as a peer, so one of
+      # them alone does not install. Only majors: minors go with the group below.
+      vitest-major:
+        patterns:
+          - vitest
+          - "@vitest/*"
+        update-types:
+          - major
+      # No majors here: one that cannot be installed yet would hold back all the rest.
+      # Any other major gets a pull request of its own.
       dev-dependencies:
         dependency-type: development
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # typescript-eslint 8 requires typescript <6.1.0, so `npm ci` fails with
+      # TypeScript 7. Remove this once the `typescript` peer range of the
+      # typescript-eslint release in use accepts it:
+      #   npm view typescript-eslint peerDependencies.typescript
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
