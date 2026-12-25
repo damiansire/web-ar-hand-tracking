@@ -4,6 +4,9 @@ name: Deploy
 # verde para el mismo commit (workflow_run con conclusion == 'success'). Así no se
 # puede publicar a producción con format/lint/typecheck/test/build en rojo —el
 # gate de calidad de CI también protege el paso a usuarios.
+#
+# Only CI runs that came from a push count: CI also runs weekly and by hand on the
+# default branch, and those have nothing new to publish.
 on:
   workflow_run:
     workflows: [CI]
@@ -16,16 +19,20 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
 jobs:
   deploy:
     runs-on: ubuntu-latest
     # En workflow_run sólo publicamos si CI concluyó en éxito; en workflow_dispatch
     # (disparo manual) no hay event.workflow_run, así que dejamos pasar.
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success') }}
+    # On the job and not on the workflow: there, a run whose job is skipped would
+    # still cancel a deploy in progress.
+    concurrency:
+      group: pages
+      cancel-in-progress: true
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
