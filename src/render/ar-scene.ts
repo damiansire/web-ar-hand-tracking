@@ -122,7 +122,10 @@ export class ARScene {
     const { clientWidth: w, clientHeight: h } = canvas;
     this.camera = new OrthographicCamera(0, w, 0, h, -1000, 1000);
 
-    this.scene.add(new AmbientLight(0xffffff, 0.85));
+    // Since three r188 an ambient light is also reflected as specular, which washes
+    // the figures out. This intensity is the closest match to how r186 drew them
+    // at 0.85, over every figure in its default colour.
+    this.scene.add(new AmbientLight(0xffffff, 0.22));
     const key = new DirectionalLight(0xffffff, 1.1);
     key.position.set(0.5, -1, 1);
     this.scene.add(key);
