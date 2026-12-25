@@ -4,6 +4,12 @@ on:
   push:
     branches: [main, master]
   pull_request:
+  # Weekly, so that what breaks without a commit (a new advisory in `npm audit`, a
+  # runner image, a CDN) shows up here and not in the next pull request. Mondays,
+  # 03:23 UTC. Neither this nor a manual run deploys: see deploy.yml.
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
 
 jobs:
   build:
