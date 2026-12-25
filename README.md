@@ -103,9 +103,10 @@ hands-present branch is covered by the deterministic composition tests above,
 not in a browser. Covering it end to end would need a real hand as the video
 source (`--use-file-for-fake-video-capture`).
 
-Not wired into `ci.yml` yet (it downloads the real model from the MediaPipe
-CDN and takes ~30-40s); run it locally or add it as a separate CI job when
-that trade-off is worth it.
+In CI it is a job of its own, `e2e`, because it downloads MediaPipe and the model
+from their CDNs: `build` green with `e2e` red can also mean that a CDN is down.
+There it renders with WebGL2, since software WebGPU does not survive on the
+runner; run it locally to go through WebGPU.
 
 ### Performance
 

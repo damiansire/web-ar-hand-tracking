@@ -71,8 +71,8 @@ y [documentación de GitHub sobre READMEs](https://docs.github.com/en/repositori
   [ripgrep](https://github.com/BurntSushi/ripgrep) y
   [TechEmpower](https://github.com/TechEmpower/FrameworkBenchmarks))_
 - **m. Framing honesto: se declara el límite del claim.** Decí dónde NO aplica
-  (oclusión calibrada para mano derecha, e2e fuera de CI, matriz de navegadores
-  real). La vulnerabilidad calibrada da más confianza que un número pulido.
+  (oclusión calibrada para mano derecha, e2e sin una mano real, matriz de
+  navegadores real). La vulnerabilidad calibrada da más confianza que un número pulido.
   _(ref: [Andrew Gallant sobre ripgrep](https://burntsushi.net/ripgrep/), "not
   universally faster")_
 

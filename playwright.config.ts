@@ -8,8 +8,8 @@ import { defineConfig, devices } from "@playwright/test";
  * clásico, así que el timeout es generoso.
  *
  * Corre por separado de `npm test` (vitest, sólo dominio puro): `npm run
- * test:e2e`. No forma parte del gate de CI actual (ver `.github/workflows/ci.yml`);
- * se puede sumar como job separado el día que se quiera correr en cada PR.
+ * test:e2e`. In CI it is the `e2e` job of `.github/workflows/ci.yml`, apart from
+ * the build because it depends on the MediaPipe CDNs.
  */
 export default defineConfig({
   testDir: "./e2e",
@@ -39,7 +39,11 @@ export default defineConfig({
           // le da un WebGL2 por software suficiente para que la app arranque
           // (mismo criterio que scripts/webgpu-smoke.mjs).
           args: [
-            "--enable-unsafe-webgpu",
+            // Not on the CI runner: software WebGPU loses its device there as soon
+            // as the scene starts ("Instance dropped in popErrorScope", the limit
+            // `scripts/webgpu-smoke.mjs` also tolerates) and the app correctly shows
+            // its lost-context screen. Without the flag it takes its WebGL2 path.
+            ...(process.env["CI"] ? [] : ["--enable-unsafe-webgpu"]),
             "--use-gl=angle",
             "--use-angle=swiftshader",
             "--ignore-gpu-blocklist",
