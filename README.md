@@ -66,7 +66,7 @@ corner.
 
 ## Requirements
 
-- Node.js ≥ 20
+- Node.js ≥ 22.18
 - A browser with WebGL and `getUserMedia` (HTTPS or `localhost`).
 
 ## Development

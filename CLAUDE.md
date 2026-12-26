@@ -298,7 +298,7 @@ Enforzado hoy por la máquina:
   importan de la presentación y `render` no importa de `ui`.
 - Umbral de coverage en `vitest.config.ts`, corrido por `npm test` (y por CI).
 - `.gitattributes` con `* text=auto eol=lf`.
-- `engines.node >= 20.19.0` en `package.json`, alineado con lo que fija CI.
+- `engines.node >= 22.18.0` en `package.json`, alineado con lo que fija CI.
 
 Deuda conocida (regla escrita, gate todavía NO puesto, con su motivo):
 
