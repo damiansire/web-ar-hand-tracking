@@ -22,11 +22,13 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    # En workflow_run sólo publicamos si CI concluyó en éxito; en workflow_dispatch
-    # (disparo manual) no hay event.workflow_run, así que dejamos pasar.
+    # After CI: only a green run of a push to the default branch. By hand: only from
+    # the default branch, to publish again without waiting for CI.
     if: >-
-      ${{ github.event_name == 'workflow_dispatch' ||
+      ${{ (github.event_name == 'workflow_dispatch' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
       (github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == github.event.repository.default_branch &&
       github.event.workflow_run.conclusion == 'success') }}
     # On the job and not on the workflow: there, a run whose job is skipped would
     # still cancel a deploy in progress.
@@ -38,6 +40,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The commit that CI approved. On `workflow_run`, `github.sha` is the tip of
+          # the default branch, which may already be a newer push still being checked.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: 20
