@@ -124,6 +124,20 @@ describe("FigureRenderer: which side of the hand covers the figure", () => {
     });
   });
 
+  it("after another experience, the other hand can be in the same place", () => {
+    const leftPalmThere = seen("Left", 0.96, {
+      wrist: [0.776, 0.4],
+      index: [0.617, 0.43],
+      middle: [0.621, 0.404],
+      pinky: [0.664, 0.355],
+    });
+    withRenderer((renderer) => {
+      for (let i = 0; i < 60; i++) draw(renderer, [leftPalmThere]);
+      renderer.hide();
+      expect(draw(renderer, [RIGHT_PALM])).toBe(false);
+    });
+  });
+
   it("a hand that stays does not turn over when its label flips for a moment", () => {
     withRenderer((renderer) => {
       for (let i = 0; i < 30; i++) draw(renderer, [LEFT_PALM]);
