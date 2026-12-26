@@ -117,11 +117,12 @@ button.primary:disabled {
   border-radius: 0.2rem;
 }
 
+/* No transition: each piece of the download would restart it before it ends, and the
+   bar would stay behind the percentage written below it. */
 .progress > div {
   height: 100%;
   background: var(--accent);
   border-radius: inherit;
-  transition: width 0.2s linear;
 }
 
 .screen .progress-text {
