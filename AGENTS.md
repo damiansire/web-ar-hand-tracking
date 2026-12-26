@@ -9,6 +9,7 @@ with a hand seal, and its public page, where the seal will be tried.
 | ----------- | -------------------------------------------------------------------------------------- |
 | `src/site/` | The public page. What a person reads there is in `texts.ts`, in English and in Spanish |
 | `smoke/`    | The build, opened in a real browser                                                    |
+| `docs/`     | [`choices.md`](docs/choices.md): what was compared, what was chosen and what is open   |
 
 The extension gets its own folder when it arrives. What the page and the extension share goes in a folder
 that does not import from either of them.
@@ -28,7 +29,8 @@ that does not import from either of them.
 - What a person reads goes in `texts.ts`, in both languages. Comments, commits and documentation are in
   English.
 - A comment says why, not what.
-- No number that nobody regenerates goes in the documentation.
+- No number that nobody regenerates goes in the documentation. `docs/choices.md` is the exception: each
+  number there is what one measurement gave on its date, not a promise.
 
 ## Before a pull request
 
