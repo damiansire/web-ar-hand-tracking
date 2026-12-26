@@ -74,8 +74,17 @@ export interface HandTrackerDeps {
   now?: () => number;
 }
 
+/**
+ * The script of the worker did not load (a 404 right after a deploy, no connection). It
+ * says nothing about the GPU, so it must not end in the CPU attempt.
+ */
+class WorkerLoadError extends Error {
+  override readonly name = "WorkerLoadError";
+}
+
 export class HandTracker {
-  private worker!: Worker;
+  /** `null` until the files are here: see `attempt`. */
+  private worker: Worker | null = null;
   // Back-pressure de un solo cuadro en vuelo (lógica pura testeada).
   private gate = new BackPressure();
   private ready = false;
@@ -115,11 +124,6 @@ export class HandTracker {
     this.downloadFiles = deps.downloadFiles ?? downloadModelFiles;
     this.captureBitmap = deps.createImageBitmap ?? createImageBitmap;
     this.now = deps.now ?? (() => performance.now());
-    this.createWorker();
-  }
-
-  private createWorker(): void {
-    this.worker = this.workerFactory();
   }
 
   /**
@@ -134,37 +138,52 @@ export class HandTracker {
     onProgress({ phase: "starting" });
     try {
       await this.attempt(files, false, GPU_START_LIMIT_MS);
-    } catch {
+    } catch (err: unknown) {
       this.throwIfDisposed();
-      this.worker.terminate(); // pudo quedar colgado en la init de GPU
-      this.createWorker();
+      if (err instanceof WorkerLoadError) throw err;
+      this.worker?.terminate(); // pudo quedar colgado en la init de GPU
       this.gate.reset(); // worker nuevo: no hay nada en vuelo
       await this.attempt(files, true, CPU_START_LIMIT_MS);
     }
   }
 
-  /** A disposed tracker must not touch its dead worker nor create another one. */
+  /** A disposed tracker must not create a worker that nobody would stop. */
   private throwIfDisposed(): void {
     if (this.disposed) throw new Error("El detector se descartó mientras cargaba.");
   }
 
+  /**
+   * One start of the detector, in a worker of its own. The worker is created here and
+   * not before: if its script does not load, the `error` event fires only once, and
+   * during the download nobody would be listening.
+   */
   private attempt(
     files: ModelFiles,
     forceCpu: boolean,
     timeoutMs: number,
   ): Promise<void> {
+    const worker = this.workerFactory();
+    this.worker = worker;
     return new Promise((resolve, reject) => {
       let settled = false;
       const cleanup = () => {
-        this.worker.removeEventListener("message", onMessage);
-        this.worker.removeEventListener("error", onError);
+        worker.removeEventListener("message", onMessage);
+        worker.removeEventListener("error", onError);
         clearTimeout(timer);
       };
       const onError = (e: ErrorEvent) => {
         if (settled) return;
         settled = true;
         cleanup();
-        reject(new Error(`Worker error: ${e.message || "no se pudo cargar el worker"}`));
+        // An exception inside the worker always brings a message; a script that did
+        // not load is a plain `Event` without one.
+        reject(
+          e.message
+            ? new Error(`Worker error: ${e.message}`)
+            : new WorkerLoadError(
+                "No se pudo cargar una parte de la página. Recargala y probá de nuevo.",
+              ),
+        );
       };
       const onMessage = (event: MessageEvent<WorkerResponse>) => {
         const msg = event.data;
@@ -174,13 +193,13 @@ export class HandTracker {
           cleanup();
           this.ready = true;
           this.delegate = msg.delegate;
-          this.worker.addEventListener("message", this.onResult);
+          worker.addEventListener("message", this.onResult);
           // Listeners PERMANENTES de fallo del worker. `cleanup()` acaba de sacar
           // los de la init, y sin estos un worker que muere después del ready
           // (abort de WASM, cuelgue del delegate GPU) no genera ninguna señal: el
           // gate de back-pressure queda tomado y el tracking se congela mudo.
-          this.worker.addEventListener("error", this.onWorkerFailure);
-          this.worker.addEventListener("messageerror", this.onWorkerFailure);
+          worker.addEventListener("error", this.onWorkerFailure);
+          worker.addEventListener("messageerror", this.onWorkerFailure);
           resolve();
         } else if (msg.type === "init-error") {
           if (settled) return;
@@ -199,8 +218,8 @@ export class HandTracker {
           ),
         );
       }, timeoutMs);
-      this.worker.addEventListener("message", onMessage);
-      this.worker.addEventListener("error", onError);
+      worker.addEventListener("message", onMessage);
+      worker.addEventListener("error", onError);
       const req: WorkerRequest = {
         type: "init",
         ...files,
@@ -215,7 +234,7 @@ export class HandTracker {
           true,
         ),
       };
-      this.worker.postMessage(req);
+      worker.postMessage(req);
     });
   }
 
@@ -237,7 +256,8 @@ export class HandTracker {
    * lo descarta (mejor saltear cuadros que acumular latencia).
    */
   async track(source: HTMLVideoElement, timestamp: number): Promise<void> {
-    if (!this.ready) return;
+    const { worker } = this;
+    if (!this.ready || worker === null) return;
     this.releaseIfStalled();
     if (!this.gate.tryAcquire()) return; // dropea si hay uno en vuelo
     const vw = source.videoWidth;
@@ -270,7 +290,7 @@ export class HandTracker {
       }
       const req: WorkerRequest = { type: "frame", bitmap, timestamp };
       this.inflightSentAt = this.now();
-      this.worker.postMessage(req, [bitmap]);
+      worker.postMessage(req, [bitmap]);
     } catch {
       this.inflightSentAt = null;
       this.gate.release();
@@ -381,8 +401,8 @@ export class HandTracker {
   dispose(): void {
     this.disposed = true;
     this.loading.abort();
-    this.worker.removeEventListener("error", this.onWorkerFailure);
-    this.worker.removeEventListener("messageerror", this.onWorkerFailure);
-    this.worker.terminate();
+    this.worker?.removeEventListener("error", this.onWorkerFailure);
+    this.worker?.removeEventListener("messageerror", this.onWorkerFailure);
+    this.worker?.terminate();
   }
 }

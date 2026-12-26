@@ -45,6 +45,11 @@ class FakeWorker {
   emitError(message: string): void {
     for (const cb of this.listeners.get("error") ?? []) cb({ message });
   }
+
+  /** The script did not load: the browser fires a plain `Event`, without a message. */
+  emitLoadFailure(): void {
+    for (const cb of this.listeners.get("error") ?? []) cb({ type: "error" });
+  }
 }
 
 const FILES: ModelFiles = {
@@ -123,8 +128,8 @@ describe("HandTracker", () => {
         createWorker: () => new FakeWorker() as unknown as Worker,
         downloadFiles: async () => FILES,
       });
-      const worker = FakeWorker.instances.at(-1)!;
       const { started } = await startInit(tracker);
+      const worker = FakeWorker.instances.at(-1)!;
       worker.emit({ type: "ready", delegate: "GPU" });
       await started;
 
@@ -423,11 +428,11 @@ describe("HandTracker: la descarga no gasta el tiempo de arranque", () => {
     const phases: LoadProgress[] = [];
     const ready = tracker.init((p) => phases.push(p));
     await minutes(10);
-    const worker = FakeWorker.instances[0]!;
-    expect(worker.posted).toHaveLength(0);
+    expect(FakeWorker.instances).toHaveLength(0);
 
     finish();
     await vi.advanceTimersByTimeAsync(14_999);
+    const worker = FakeWorker.instances[0]!;
     expect(phases).toEqual([{ phase: "starting" }]);
     expect(worker.terminated).toBe(false);
     expect(worker.posted).toMatchObject([{ type: "init", forceCpu: false }]);
@@ -459,8 +464,33 @@ describe("HandTracker: la descarga no gasta el tiempo de arranque", () => {
     const ready = tracker.init();
     fail(new Error("sin conexión"));
     await expect(ready).rejects.toThrow("sin conexión");
+    expect(FakeWorker.instances).toHaveLength(0);
+  });
+
+  it("a worker whose script does not load fails at once and never tries the CPU", async () => {
+    const { tracker, finish } = openDownload();
+    const ready = expect(tracker.init()).rejects.toThrow("Recargala");
+    await minutes(1); // the files take a while: the worker must not exist yet
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+    FakeWorker.instances[0]!.emitLoadFailure();
+    await ready; // without moving the clock: nobody waits for the 15 s
     expect(FakeWorker.instances).toHaveLength(1);
-    expect(FakeWorker.instances[0]!.posted).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("an exception inside the worker does try the CPU", async () => {
+    const { tracker, finish } = openDownload();
+    const ready = tracker.init();
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+    FakeWorker.instances[0]!.emitError("wasm abort");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(FakeWorker.instances[0]!.terminated).toBe(true);
+    const retry = FakeWorker.instances[1]!;
+    expect(retry.posted).toMatchObject([{ type: "init", forceCpu: true }]);
+    retry.emit({ type: "ready", delegate: "CPU" });
+    await ready;
   });
 
   it("says what to do when neither the GPU nor the CPU start", async () => {
@@ -478,7 +508,7 @@ describe("HandTracker: la descarga no gasta el tiempo de arranque", () => {
     expect(download.mock.calls[0]![0].signal.aborted).toBe(true);
     finish(); // even if the last byte had already arrived
     await ready;
-    expect(FakeWorker.instances[0]!.posted).toHaveLength(0);
+    expect(FakeWorker.instances).toHaveLength(0);
   });
 
   it("dispose() while the worker starts does not create another worker", async () => {
