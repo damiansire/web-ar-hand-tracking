@@ -31,6 +31,20 @@ export const TASKS_VISION_VERSION = "0.10.35";
 export const MEDIAPIPE_BUNDLE_SHA256 =
   "sha256-f7pPmAcpfiKTcTGN9Xfpb8nxs9k+eQdeN5it4vx5DJ4=";
 
+/**
+ * Size in bytes of the files of the package the page downloads, already decompressed.
+ * jsDelivr sends them compressed, so the response cannot say how much is left; the
+ * version is pinned, so it can be written here. `config.test.ts` compares them with
+ * `node_modules`, and `node scripts/pin-mediapipe-digest.mjs --write` updates them.
+ */
+export const MEDIAPIPE_FILE_BYTES = {
+  "vision_bundle.cjs": 137566,
+  "wasm/vision_wasm_internal.js": 322044,
+  "wasm/vision_wasm_internal.wasm": 11153617,
+  "wasm/vision_wasm_nosimd_internal.js": 321847,
+  "wasm/vision_wasm_nosimd_internal.wasm": 10481398,
+} as const;
+
 export const MEDIAPIPE = {
   /**
    * Bundle CJS de MediaPipe que el worker carga con `importScripts`. Se usa un
@@ -40,7 +54,7 @@ export const MEDIAPIPE = {
   bundle: `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${TASKS_VISION_VERSION}/vision_bundle.cjs`,
   /** Hash esperado de `bundle` (ver `MEDIAPIPE_BUNDLE_SHA256`). */
   bundleSha256: MEDIAPIPE_BUNDLE_SHA256,
-  /** Fileset WASM (SIMD / no-SIMD) que resuelve MediaPipe en runtime. */
+  /** Carpeta del WASM; `inference/model-files.ts` elige la variante SIMD o no-SIMD. */
   wasmBase: `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${TASKS_VISION_VERSION}/wasm`,
   /** Modelo de detección de manos (float16, 1 mano). */
   handLandmarkerModel:

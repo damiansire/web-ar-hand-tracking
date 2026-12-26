@@ -24,18 +24,20 @@ interface WorkerLandmark {
   readonly z: number;
 }
 
-/** Arranque del worker: URLs de los assets de MediaPipe y gate de delegate. */
+/** Arranque del worker: los archivos de MediaPipe ya descargados y gate de delegate. */
 interface WorkerInitRequest {
   type: "init";
-  bundleUrl: string;
+  /** The files come down in the page (`model-files.ts`): the worker does not use the network. */
+  bundle: Blob;
   /**
    * Hash SRI (`sha256-<base64>`) que el bundle debe cumplir para ejecutarse. El
    * worker aborta si no coincide: se ejecuta codigo de terceros en el mismo
    * contexto que los cuadros de la camara, asi que la rama por defecto DENIEGA.
    */
   bundleSha256: string;
-  wasmBase: string;
-  modelUrl: string;
+  wasmLoader: Blob;
+  wasmBinary: Blob;
+  model: Blob;
   forceCpu: boolean;
   /**
    * El hilo principal ya resolvió la parte de la decisión que depende del

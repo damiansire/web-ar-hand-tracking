@@ -26,7 +26,7 @@ test.describe("pipeline cámara → worker → render", () => {
     // "Cargando el modelo de IA…" primero (descarga real del modelo de MediaPipe).
     await expect(page.getByText("Cargando el modelo de IA…")).toBeVisible();
 
-    // El worker descarga MediaPipe + el modelo (~unos segundos) antes de que
+    // La página descarga MediaPipe + el modelo (~unos segundos) antes de que
     // aparezca la vista AR; timeout generoso acorde al de la config.
     const canvas = page.locator("canvas.ar-canvas");
     await expect(canvas).toBeVisible({ timeout: 45_000 });
@@ -63,6 +63,18 @@ test.describe("pipeline cámara → worker → render", () => {
         { timeout: 20_000 },
       )
       .toBeGreaterThan(0);
+  });
+
+  test("si se corta la descarga, avisa y deja reintentar", async ({ page }) => {
+    await page.addInitScript(installFakeCamera);
+    await page.route("**/*.task", (route) => route.abort("connectionreset"));
+    await page.goto("/");
+    await page.getByRole("button", { name: "Activar cámara" }).click();
+
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("Se cortó la descarga");
+    await page.getByRole("button", { name: "Reintentar" }).click();
+    await expect(page.getByRole("button", { name: "Activar cámara" })).toBeVisible();
   });
 
   test("con cámara denegada, la app degrada a la pantalla de error sin crashear", async ({
