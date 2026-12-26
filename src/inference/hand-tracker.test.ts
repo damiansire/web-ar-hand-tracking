@@ -1,5 +1,7 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import type { LoadProgress } from "../domain/load-progress";
 import { HandTracker } from "./hand-tracker";
+import type { downloadModelFiles, ModelFiles } from "./model-files";
 import type { WorkerRequest, WorkerResponse } from "./protocol";
 
 /**
@@ -45,14 +47,33 @@ class FakeWorker {
   }
 }
 
-function makeTracker(captureBitmap?: typeof createImageBitmap, now?: () => number) {
+const FILES: ModelFiles = {
+  bundle: new Blob(["bundle"]),
+  wasmLoader: new Blob(["loader"]),
+  wasmBinary: new Blob(["wasm"]),
+  model: new Blob(["model"]),
+};
+
+function makeTracker(
+  captureBitmap?: typeof createImageBitmap,
+  now?: () => number,
+  downloadFiles: typeof downloadModelFiles = async () => FILES,
+) {
   FakeWorker.instances = [];
   const tracker = new HandTracker({
     createWorker: () => new FakeWorker() as unknown as Worker,
+    downloadFiles,
     createImageBitmap: captureBitmap ?? (vi.fn() as unknown as typeof createImageBitmap),
     ...(now ? { now } : {}),
   });
   return { tracker, worker: () => FakeWorker.instances.at(-1)! };
+}
+
+/** Starts the tracker and waits until its files are here and the worker got its 'init'. */
+async function startInit(tracker: HandTracker) {
+  const started = tracker.init();
+  await new Promise((resolve) => setImmediate(resolve));
+  return { started };
 }
 
 /** Tracker ya inicializado (init + ready), con el 'init' descartado de `posted`. */
@@ -61,7 +82,7 @@ async function readyTracker(
   now?: () => number,
 ) {
   const { tracker, worker } = makeTracker(captureBitmap, now);
-  const started = tracker.init();
+  const { started } = await startInit(tracker);
   worker().emit({ type: "ready", delegate: "GPU" });
   await started;
   const w = worker();
@@ -100,9 +121,10 @@ describe("HandTracker", () => {
     try {
       const tracker = new HandTracker({
         createWorker: () => new FakeWorker() as unknown as Worker,
+        downloadFiles: async () => FILES,
       });
       const worker = FakeWorker.instances.at(-1)!;
-      const started = tracker.init();
+      const { started } = await startInit(tracker);
       worker.emit({ type: "ready", delegate: "GPU" });
       await started;
 
@@ -116,7 +138,7 @@ describe("HandTracker", () => {
 
   it("init: postea 'init' y resuelve al recibir 'ready'", async () => {
     const { tracker, worker } = makeTracker();
-    const ready = tracker.init();
+    const { started: ready } = await startInit(tracker);
     const w = worker();
     expect(w.posted[0]?.type).toBe("init");
     w.emit({ type: "ready", delegate: "GPU" });
@@ -129,6 +151,7 @@ describe("HandTracker", () => {
     try {
       const { tracker } = makeTracker();
       const ready = tracker.init();
+      await vi.advanceTimersByTimeAsync(0);
       const first = FakeWorker.instances[0]!;
       // No respondemos: dejamos vencer el timeout de GPU (15s).
       await vi.advanceTimersByTimeAsync(15000);
@@ -149,10 +172,10 @@ describe("HandTracker", () => {
 
   it("init: 'init-error' en GPU reintenta CPU; 'init-error' también ahí → rechaza", async () => {
     const { tracker } = makeTracker();
-    const ready = tracker.init();
+    const { started: ready } = await startInit(tracker);
     // Primer intento (GPU) falla: dispara el reintento forzando CPU.
     FakeWorker.instances[0]!.emit({ type: "init-error", message: "gpu boom" });
-    await Promise.resolve(); // deja correr el .catch que recrea el worker
+    await new Promise((resolve) => setImmediate(resolve)); // recrea el worker
     expect(FakeWorker.instances.length).toBe(2);
     // Segundo intento (CPU) también falla: ahora sí rechaza.
     FakeWorker.instances[1]!.emit({ type: "init-error", message: "cpu boom" });
@@ -164,7 +187,7 @@ describe("HandTracker", () => {
       fakeBitmap(),
     ) as unknown as typeof createImageBitmap;
     const { tracker, worker } = makeTracker(capture);
-    const r = tracker.init();
+    const { started: r } = await startInit(tracker);
     worker().emit({ type: "ready", delegate: "GPU" });
     await r;
     const w = worker();
@@ -183,7 +206,7 @@ describe("HandTracker", () => {
       .mockRejectedValueOnce(new Error("captura falló"))
       .mockResolvedValueOnce(fakeBitmap()) as unknown as typeof createImageBitmap;
     const { tracker, worker } = makeTracker(capture);
-    const r = tracker.init();
+    const { started: r } = await startInit(tracker);
     worker().emit({ type: "ready", delegate: "GPU" });
     await r;
 
@@ -199,7 +222,7 @@ describe("HandTracker", () => {
       () => new Promise<ImageBitmap>((res) => (resolveCapture = res)),
     ) as unknown as typeof createImageBitmap;
     const { tracker, worker } = makeTracker(capture);
-    const r = tracker.init();
+    const { started: r } = await startInit(tracker);
     worker().emit({ type: "ready", delegate: "GPU" });
     await r;
     const w = worker();
@@ -220,7 +243,7 @@ describe("HandTracker", () => {
       fakeBitmap(),
     ) as unknown as typeof createImageBitmap;
     const { tracker, worker } = makeTracker(capture);
-    const r = tracker.init();
+    const { started: r } = await startInit(tracker);
     worker().emit({ type: "ready", delegate: "GPU" });
     await r;
     const w = worker();
@@ -247,7 +270,7 @@ describe("HandTracker", () => {
       fakeBitmap(),
     ) as unknown as typeof createImageBitmap;
     const { tracker, worker } = makeTracker(capture);
-    const r = tracker.init();
+    const { started: r } = await startInit(tracker);
     worker().emit({ type: "ready", delegate: "GPU" });
     await r;
     const w = worker();
@@ -363,5 +386,109 @@ describe("HandTracker: watchdog y señalización de fallos", () => {
     await tracker.track(fakeVideo(), 2);
     worker.emit({ type: "result", timestamp: 2, hands: [] });
     expect(tracker.getHealth().consecutiveDetectErrors).toBe(0);
+  });
+});
+
+/**
+ * The limit for starting the detector used to include the download: under 15 Mbps or so
+ * the page left the GPU for the CPU, and under 2 Mbps it did not load at all.
+ */
+describe("HandTracker: la descarga no gasta el tiempo de arranque", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  /** A download that stays open until the test finishes it. */
+  function openDownload() {
+    let finish!: (files: ModelFiles) => void;
+    let fail!: (reason: Error) => void;
+    const download = vi.fn<typeof downloadModelFiles>(
+      () =>
+        new Promise((resolve, reject) => {
+          finish = resolve;
+          fail = reject;
+        }),
+    );
+    const { tracker } = makeTracker(undefined, undefined, download);
+    return {
+      tracker,
+      download,
+      finish: () => finish(FILES),
+      fail: (reason: Error) => fail(reason),
+    };
+  }
+  const minutes = (n: number) => vi.advanceTimersByTimeAsync(n * 60_000);
+
+  it("a ten minute download still starts on the GPU, with its whole 15 s", async () => {
+    const { tracker, finish } = openDownload();
+    const phases: LoadProgress[] = [];
+    const ready = tracker.init((p) => phases.push(p));
+    await minutes(10);
+    const worker = FakeWorker.instances[0]!;
+    expect(worker.posted).toHaveLength(0);
+
+    finish();
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(phases).toEqual([{ phase: "starting" }]);
+    expect(worker.terminated).toBe(false);
+    expect(worker.posted).toMatchObject([{ type: "init", forceCpu: false }]);
+
+    worker.emit({ type: "ready", delegate: "GPU" });
+    await ready;
+    expect(tracker.delegate).toBe("GPU");
+    expect(FakeWorker.instances).toHaveLength(1);
+  });
+
+  it("the CPU retry gets the same files, without another download", async () => {
+    const { tracker, download, finish } = openDownload();
+    const ready = tracker.init();
+    finish();
+    await vi.advanceTimersByTimeAsync(15_000);
+    const retry = FakeWorker.instances[1]!;
+    expect(retry.posted).toMatchObject([{ type: "init", forceCpu: true }]);
+    const [request] = retry.posted;
+    if (request?.type !== "init") throw new Error("the retry was not started");
+    expect(request.model).toBe(FILES.model);
+    expect(request.wasmBinary).toBe(FILES.wasmBinary);
+    expect(download).toHaveBeenCalledTimes(1);
+    retry.emit({ type: "ready", delegate: "CPU" });
+    await ready;
+  });
+
+  it("a failed download is reported as it is and never tries the CPU", async () => {
+    const { tracker, fail } = openDownload();
+    const ready = tracker.init();
+    fail(new Error("sin conexión"));
+    await expect(ready).rejects.toThrow("sin conexión");
+    expect(FakeWorker.instances).toHaveLength(1);
+    expect(FakeWorker.instances[0]!.posted).toHaveLength(0);
+  });
+
+  it("says what to do when neither the GPU nor the CPU start", async () => {
+    const { tracker, finish } = openDownload();
+    const ready = expect(tracker.init()).rejects.toThrow("no terminó de arrancar");
+    finish();
+    await minutes(1);
+    await ready;
+  });
+
+  it("dispose() while it downloads cancels it and starts nothing", async () => {
+    const { tracker, download, finish } = openDownload();
+    const ready = expect(tracker.init()).rejects.toThrow("se descartó");
+    tracker.dispose();
+    expect(download.mock.calls[0]![0].signal.aborted).toBe(true);
+    finish(); // even if the last byte had already arrived
+    await ready;
+    expect(FakeWorker.instances[0]!.posted).toHaveLength(0);
+  });
+
+  it("dispose() while the worker starts does not create another worker", async () => {
+    const { tracker, finish } = openDownload();
+    const ready = expect(tracker.init()).rejects.toThrow("se descartó");
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+    tracker.dispose();
+    await minutes(1);
+    await ready;
+    expect(FakeWorker.instances).toHaveLength(1);
   });
 });

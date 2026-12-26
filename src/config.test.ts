@@ -1,7 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { TASKS_VISION_VERSION, MEDIAPIPE, MEDIAPIPE_BUNDLE_SHA256 } from "./config";
+import {
+  TASKS_VISION_VERSION,
+  MEDIAPIPE,
+  MEDIAPIPE_BUNDLE_SHA256,
+  MEDIAPIPE_FILE_BYTES,
+} from "./config";
 
 /**
  * `@mediapipe/tasks-vision` está en `dependencies` pero ningún módulo lo importa:
@@ -56,5 +61,17 @@ describe("integridad del bundle de MediaPipe", () => {
   it("el hash viaja al worker en el formato SRI que espera", () => {
     expect(MEDIAPIPE.bundleSha256).toBe(MEDIAPIPE_BUNDLE_SHA256);
     expect(MEDIAPIPE_BUNDLE_SHA256).toMatch(/^sha256-[A-Za-z0-9+/]{43}=$/);
+  });
+});
+
+// The loading percentage is computed from these sizes: an old one after a version bump
+// would show a percentage that is not true.
+describe("tamaño de los archivos de MediaPipe", () => {
+  it.each(Object.entries(MEDIAPIPE_FILE_BYTES))("%s", (path, bytes) => {
+    const installed = new URL(
+      `../node_modules/@mediapipe/tasks-vision/${path}`,
+      import.meta.url,
+    );
+    expect(statSync(installed).size).toBe(bytes);
   });
 });

@@ -21,6 +21,7 @@ import {
   type InferenceLatencyStats,
 } from "./inference/hand-tracker";
 import { FrameRateLimiter } from "./domain/frame-limiter";
+import type { LoadProgress } from "./domain/load-progress";
 import type { ARScene } from "./render/ar-scene";
 import { permissionScreen, loadingScreen, errorScreen } from "./ui/screens";
 import { arView, type ARView } from "./ui/ar-view";
@@ -113,16 +114,18 @@ function render(): void {
       cleanup();
       renderError(cameraMessage, () => dispatch({ type: "RETRY" }));
       break;
-    case "loading-model":
-      appEl.appendChild(loadingScreen());
+    case "loading-model": {
+      const { root, setProgress } = loadingScreen();
+      appEl.appendChild(root);
       // Precargamos el chunk de Three.js en paralelo con la descarga del modelo,
       // así su parseo no cae de golpe al pasar a la vista AR (menos "freeze").
       // Un fallo acá NO se reporta a propósito: es una optimización opcional y el
       // mismo import se vuelve a hacer (y a manejar) en `renderAR`. Sin el catch
       // sería una promesa rechazada sin dueño.
       import("./render/ar-scene").catch(() => {});
-      startModel();
+      startModel(setProgress);
       break;
+    }
     case "ready":
       // Nunca `void`: si `renderAR` rechaza (chunk que no baja, fallo inesperado
       // del montaje) la pantalla queda en blanco para siempre y el error se
@@ -171,18 +174,21 @@ function showFatal(message: string): void {
   appEl.appendChild(root);
 }
 
-async function startModel(): Promise<void> {
-  tracker = new HandTracker();
+async function startModel(onProgress: (progress: LoadProgress) => void): Promise<void> {
+  const current = new HandTracker();
+  tracker = current;
   // Un worker que se muere despues del ready, o una deteccion que falla en bucle,
   // dejaban la app viva pero ciega: figura clavada, camara prendida y ningun
   // aviso. Ahora eso degrada al mismo estado de error explicito que el resto.
-  tracker.onInferenceFailure((message) => {
+  current.onInferenceFailure((message) => {
     dispatch({ type: "INFERENCE_FAILED", message });
   });
   try {
-    await tracker.init();
+    await current.init(onProgress);
+    if (tracker !== current) return;
     dispatch({ type: "MODEL_LOADED" });
   } catch (err) {
+    if (tracker !== current) return; // disposed while it was loading: nobody is waiting
     dispatch({
       type: "MODEL_ERROR",
       message: err instanceof Error ? err.message : "No se pudo cargar el modelo.",

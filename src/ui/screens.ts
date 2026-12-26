@@ -3,6 +3,8 @@
  * DOM. No usan innerHTML con datos dinámicos y devuelven los nodos relevantes
  * para que `main.ts` enganche los listeners.
  */
+import { describeProgress, type LoadProgress } from "../domain/load-progress";
+
 export interface PermissionScreen {
   root: HTMLElement;
   button: HTMLButtonElement;
@@ -18,17 +20,45 @@ export function permissionScreen(): PermissionScreen {
   return { root, button };
 }
 
-export function loadingScreen(): HTMLElement {
+export interface LoadingScreen {
+  root: HTMLElement;
+  setProgress(progress: LoadProgress): void;
+}
+
+export function loadingScreen(): LoadingScreen {
   const root = card(
     "Cargando el modelo de IA…",
-    "Descargando el detector de manos. Esto puede tardar unos segundos la primera vez.",
+    "El detector de manos se descarga la primera vez. Puede tardar, según tu conexión.",
   );
   // Región live "polite": un lector de pantalla anuncia el cambio de estado sin
   // interrumpir, ya que el DOM se reemplaza en silencio (replaceChildren).
   root.setAttribute("aria-live", "polite");
   root.setAttribute("aria-busy", "true");
-  root.appendChild(spinner());
-  return root;
+
+  const bar = document.createElement("div");
+  bar.className = "progress";
+  bar.setAttribute("role", "progressbar");
+  bar.setAttribute("aria-label", "Descarga del detector de manos");
+  const fill = document.createElement("div");
+  bar.appendChild(fill);
+  const status = document.createElement("p");
+  status.className = "progress-text";
+  // The bar already tells a screen reader how far it is; reading every new percentage
+  // out loud would not let it say anything else.
+  status.setAttribute("aria-live", "off");
+  root.append(spinner(), bar, status);
+
+  const setProgress = (progress: LoadProgress): void => {
+    const { text, fraction } = describeProgress(progress);
+    status.textContent = text;
+    // Hidden and not removed: the card keeps its size when the total is not known.
+    bar.style.visibility = fraction === null ? "hidden" : "visible";
+    if (fraction === null) return;
+    fill.style.width = `${fraction * 100}%`;
+    bar.setAttribute("aria-valuenow", String(Math.floor(fraction * 100)));
+  };
+  setProgress({ phase: "connecting" });
+  return { root, setProgress };
 }
 
 export interface ErrorScreen {

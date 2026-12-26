@@ -8,8 +8,10 @@
 import type { NormalizedLandmark } from "../domain/hand-tracking";
 import type { WorkerRequest, WorkerResponse } from "./protocol";
 import { MEDIAPIPE } from "../config";
+import type { LoadProgress } from "../domain/load-progress";
 import { supportsGpuDelegate } from "../domain/platform";
 import { BackPressure } from "./back-pressure";
+import { downloadModelFiles, type ModelFiles } from "./model-files";
 import { RollingStats } from "../domain/perf-metrics";
 
 /** Snapshot de latencia de inferencia (ida y vuelta al worker), en ms. */
@@ -50,13 +52,22 @@ const MAX_STALLS = 3;
 const MAX_DETECT_ERRORS = 30;
 
 /**
- * Inyectables para test: una fábrica de `Worker` fake y un `createImageBitmap`
+ * Time to start the detector (compile the WASM, load the model, warm up the delegate)
+ * once its files are here. The download is not included: it has its own watchdog.
+ */
+const GPU_START_LIMIT_MS = 15_000;
+const CPU_START_LIMIT_MS = 30_000;
+
+/**
+ * Inyectables para test: una fábrica de `Worker` fake, la descarga y un `createImageBitmap`
  * stub. En producción se usan los reales (Worker clásico + global del browser),
  * así no cambia el comportamiento.
  */
 export interface HandTrackerDeps {
   /** Fábrica del Worker (cada llamada debe devolver una instancia nueva). */
   createWorker?: () => Worker;
+  /** Descarga de los archivos de MediaPipe (por defecto, la real). */
+  downloadFiles?: typeof downloadModelFiles;
   /** Captura del cuadro como ImageBitmap (por defecto el global del browser). */
   createImageBitmap?: typeof createImageBitmap;
   /** Reloj monótono en ms (por defecto `performance.now`), inyectable para test. */
@@ -71,6 +82,9 @@ export class HandTracker {
   private disposed = false;
   private listener: HandsListener | null = null;
   private readonly workerFactory: () => Worker;
+  private readonly downloadFiles: typeof downloadModelFiles;
+  /** Cancels the download if the tracker is disposed while it loads. */
+  private readonly loading = new AbortController();
   private readonly captureBitmap: typeof createImageBitmap;
   /** Delegate efectivamente usado, para diagnóstico. */
   delegate: "GPU" | "CPU" | null = null;
@@ -98,6 +112,7 @@ export class HandTracker {
     this.workerFactory =
       deps.createWorker ??
       (() => new Worker(new URL("./hand-landmarker.worker.ts", import.meta.url)));
+    this.downloadFiles = deps.downloadFiles ?? downloadModelFiles;
     this.captureBitmap = deps.createImageBitmap ?? createImageBitmap;
     this.now = deps.now ?? (() => performance.now());
     this.createWorker();
@@ -108,20 +123,36 @@ export class HandTracker {
   }
 
   /**
-   * Arranca el worker y resuelve cuando el modelo quedó cargado. Intenta GPU
-   * primero; si no responde a tiempo (algunos navegadores cuelgan el worker con
-   * el delegate GPU), recrea el worker y reintenta forzando CPU.
+   * Descarga los archivos, arranca el worker y resuelve cuando el modelo quedó
+   * cargado. Intenta GPU primero; si no responde a tiempo (algunos navegadores
+   * cuelgan el worker con el delegate GPU), recrea el worker y reintenta forzando
+   * CPU con los mismos archivos. Una descarga lenta o fallida nunca lleva a CPU.
    */
-  init(): Promise<void> {
-    return this.attempt(false, 15000).catch(() => {
+  async init(onProgress: (progress: LoadProgress) => void = () => {}): Promise<void> {
+    const files = await this.downloadFiles({ onProgress, signal: this.loading.signal });
+    this.throwIfDisposed();
+    onProgress({ phase: "starting" });
+    try {
+      await this.attempt(files, false, GPU_START_LIMIT_MS);
+    } catch {
+      this.throwIfDisposed();
       this.worker.terminate(); // pudo quedar colgado en la init de GPU
       this.createWorker();
       this.gate.reset(); // worker nuevo: no hay nada en vuelo
-      return this.attempt(true, 30000);
-    });
+      await this.attempt(files, true, CPU_START_LIMIT_MS);
+    }
   }
 
-  private attempt(forceCpu: boolean, timeoutMs: number): Promise<void> {
+  /** A disposed tracker must not touch its dead worker nor create another one. */
+  private throwIfDisposed(): void {
+    if (this.disposed) throw new Error("El detector se descartó mientras cargaba.");
+  }
+
+  private attempt(
+    files: ModelFiles,
+    forceCpu: boolean,
+    timeoutMs: number,
+  ): Promise<void> {
     return new Promise((resolve, reject) => {
       let settled = false;
       const cleanup = () => {
@@ -162,16 +193,18 @@ export class HandTracker {
         if (settled) return;
         settled = true;
         cleanup();
-        reject(new Error("timeout"));
+        reject(
+          new Error(
+            "El detector de manos no terminó de arrancar. Cerrá otras pestañas o programas pesados y reintentá.",
+          ),
+        );
       }, timeoutMs);
       this.worker.addEventListener("message", onMessage);
       this.worker.addEventListener("error", onError);
       const req: WorkerRequest = {
         type: "init",
-        bundleUrl: MEDIAPIPE.bundle,
+        ...files,
         bundleSha256: MEDIAPIPE.bundleSha256,
-        wasmBase: MEDIAPIPE.wasmBase,
-        modelUrl: MEDIAPIPE.handLandmarkerModel,
         forceCpu,
         // Gate por navegador (la lógica testeada): el worker confirma luego con
         // su `hasWebGl2()` real, por eso acá asumimos WebGL2 presente. `navigator`
@@ -347,6 +380,7 @@ export class HandTracker {
 
   dispose(): void {
     this.disposed = true;
+    this.loading.abort();
     this.worker.removeEventListener("error", this.onWorkerFailure);
     this.worker.removeEventListener("messageerror", this.onWorkerFailure);
     this.worker.terminate();

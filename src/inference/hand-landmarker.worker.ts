@@ -33,9 +33,11 @@ interface MpHandLandmarker {
   ): { landmarks?: WorkerLandmark[][] };
 }
 interface MpModule {
-  FilesetResolver: { forVisionTasks(wasmBase: string): Promise<unknown> };
   HandLandmarker: {
-    createFromOptions(fileset: unknown, options: unknown): Promise<MpHandLandmarker>;
+    createFromOptions(
+      fileset: { wasmLoaderPath: string; wasmBinaryPath: string },
+      options: unknown,
+    ): Promise<MpHandLandmarker>;
   };
 }
 
@@ -45,44 +47,31 @@ function post(message: WorkerResponseMessage, transfer?: Transferable[]): void {
   (self as DedicatedWorkerGlobalScope).postMessage(message, transfer ?? []);
 }
 
-/** Digest SHA-256 del texto, en formato SRI (`sha256-<base64>`). */
-async function sha256Sri(text: string): Promise<string> {
-  const encoded = new TextEncoder().encode(text);
-  // Se copia a un ArrayBuffer propio en vez de asertar el tipo del buffer que
-  // devuelve TextEncoder (puede ser compartido): una sola copia, en la init.
-  const data = new ArrayBuffer(encoded.byteLength);
-  new Uint8Array(data).set(encoded);
-  const digest = await crypto.subtle.digest("SHA-256", data);
+/** Digest SHA-256 del archivo, en formato SRI (`sha256-<base64>`). */
+async function sha256Sri(file: Blob): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
   let binary = "";
   for (const byte of new Uint8Array(digest)) binary += String.fromCharCode(byte);
   return `sha256-${btoa(binary)}`;
 }
 
-async function loadMediaPipe(
-  bundleUrl: string,
-  expectedSha256: string,
-): Promise<MpModule> {
+async function loadMediaPipe(bundle: Blob, expectedSha256: string): Promise<MpModule> {
   // El bundle .cjs del CDN se sirve con Content-Type `application/node`, que el
-  // navegador rechaza en `importScripts` (exige un MIME de JavaScript). Lo
-  // bajamos con fetch (CORS habilitado) y lo cargamos desde un Blob URL
-  // mismo-origen con MIME correcto.
-  const code = await fetch(bundleUrl).then((r) => {
-    if (!r.ok) throw new Error(`No se pudo descargar MediaPipe (${r.status}).`);
-    return r.text();
-  });
+  // navegador rechaza en `importScripts` (exige un MIME de JavaScript). Por eso
+  // llega como Blob con el MIME correcto y se carga desde un Blob URL mismo-origen.
   // Integridad ANTES de ejecutar. Este es el unico punto de la app donde corre
   // codigo de terceros, y lo hace en el mismo contexto que los cuadros de la
   // camara: el pin de version fija QUE se pide, no QUE llega, y el atributo
   // `integrity` de <script> no aplica a este camino (fetch + Blob). Un CDN
   // comprometido, un TLS interceptado o un republish del paquete se ejecutaban
   // sin una sola comprobacion. La rama por defecto DENIEGA.
-  const actual = await sha256Sri(code);
+  const actual = await sha256Sri(bundle);
   if (actual !== expectedSha256) {
     throw new Error(
       `El bundle de MediaPipe no coincide con su hash esperado (${expectedSha256}; recibido ${actual}). No se ejecuta.`,
     );
   }
-  const blobUrl = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+  const blobUrl = URL.createObjectURL(bundle);
   // Shim de CommonJS: el bundle es CJS y asigna a `module.exports`. Acotamos el
   // cast al global del worker a esta forma mínima (CJS module shim), sin `any`.
   const g = self as unknown as { module: { exports: unknown }; exports: unknown };
@@ -139,27 +128,41 @@ function warmUp(lm: MpHandLandmarker): void {
   }
 }
 
-async function init(
-  bundleUrl: string,
-  bundleSha256: string,
-  wasmBase: string,
-  modelUrl: string,
-  forceCpu: boolean,
-  allowGpu: boolean,
-): Promise<void> {
-  const mp = await loadMediaPipe(bundleUrl, bundleSha256);
-  const fileset = await mp.FilesetResolver.forVisionTasks(wasmBase);
+async function init({
+  bundle,
+  bundleSha256,
+  wasmLoader,
+  wasmBinary,
+  model,
+  forceCpu,
+  allowGpu,
+}: WorkerInitRequest): Promise<void> {
+  const mp = await loadMediaPipe(bundle, bundleSha256);
   // GPU es mucho más rápido, pero en algunos navegadores el delegate GPU dentro
   // de un worker cuelga el hilo. El hilo principal ya resolvió el gate por
   // navegador (`allowGpu`, lógica testeada en ../domain/platform); acá lo
   // combinamos con el `hasWebGl2()` real del worker y con `forceCpu` (un intento
   // previo de GPU que no respondió a tiempo).
   const delegate = !forceCpu && allowGpu && hasWebGl2() ? "GPU" : "CPU";
-  const lm = await mp.HandLandmarker.createFromOptions(fileset, {
-    baseOptions: { modelAssetPath: modelUrl, delegate },
-    runningMode: "VIDEO",
-    numHands: 2,
-  });
+  // MediaPipe asks for its files by URL, so it gets URLs of the blobs it was given.
+  const wasmLoaderPath = URL.createObjectURL(wasmLoader);
+  const wasmBinaryPath = URL.createObjectURL(wasmBinary);
+  const modelAssetPath = URL.createObjectURL(model);
+  let lm: MpHandLandmarker;
+  try {
+    lm = await mp.HandLandmarker.createFromOptions(
+      { wasmLoaderPath, wasmBinaryPath },
+      {
+        baseOptions: { modelAssetPath, delegate },
+        runningMode: "VIDEO",
+        numHands: 2,
+      },
+    );
+  } finally {
+    URL.revokeObjectURL(wasmLoaderPath);
+    URL.revokeObjectURL(wasmBinaryPath);
+    URL.revokeObjectURL(modelAssetPath);
+  }
   // El `ready` solo se emite con el pipeline CALIENTE: ver `warmUp`.
   warmUp(lm);
   landmarker = lm;
@@ -193,14 +196,7 @@ self.onmessage = (event: MessageEvent<WorkerRequestMessage>) => {
   const msg = event.data;
   switch (msg.type) {
     case "init":
-      init(
-        msg.bundleUrl,
-        msg.bundleSha256,
-        msg.wasmBase,
-        msg.modelUrl,
-        msg.forceCpu,
-        msg.allowGpu,
-      ).catch((err: unknown) => {
+      init(msg).catch((err: unknown) => {
         post({
           type: "init-error",
           message: err instanceof Error ? err.message : String(err),

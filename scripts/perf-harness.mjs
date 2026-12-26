@@ -180,12 +180,13 @@ function installFakeCamera() {
  * concede la cámara mockeada, espera a la vista AR, deja `WARMUP_MS` sin
  * contar y muestrea `window.__arPerfSnapshot()` durante `SAMPLE_MS`.
  *
- * Timeout de espera generoso (90s): `HandTracker.init()` intenta GPU primero
- * (timeout interno 15s) y si no responde reintenta forzando CPU (timeout
- * interno 30s) — hasta 45s de fallback interno de la propia app antes de
- * siquiera considerar que algo está mal. Bajo contención de CPU (descarga del
- * modelo + compilación WASM + init del delegate compartiendo la máquina), ese
- * fallback interno puede tardar su presupuesto completo.
+ * Timeout de espera generoso (90s): `HandTracker.init()` descarga los archivos
+ * (sin límite total: sólo corta si no llega nada), intenta GPU primero (timeout
+ * interno 15s) y si no responde reintenta forzando CPU (timeout interno 30s) —
+ * hasta 45s de fallback interno de la propia app, más la descarga, antes de
+ * siquiera considerar que algo está mal. Bajo contención de CPU (compilación WASM
+ * + init del delegate compartiendo la máquina), ese fallback interno puede tardar
+ * su presupuesto completo.
  */
 async function runCondition(name, browser, base, spoofUserAgent = null) {
   console.log(

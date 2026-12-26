@@ -109,6 +109,26 @@ button.primary:disabled {
   }
 }
 
+.progress {
+  height: 0.4rem;
+  margin-top: 1.5rem;
+  overflow: hidden;
+  background: var(--border);
+  border-radius: 0.2rem;
+}
+
+.progress > div {
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+  transition: width 0.2s linear;
+}
+
+.screen .progress-text {
+  margin: 0.75rem 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
 /* --- vista de realidad aumentada --- */
 .ar-view {
   position: fixed;
