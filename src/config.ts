@@ -15,48 +15,61 @@
 export const TASKS_VISION_VERSION = "0.10.35";
 
 /**
- * Hash del bundle que el worker está autorizado a ejecutar, en formato SRI.
+ * Lo que la página está autorizada a ejecutar: tamaño (ya descomprimido) y hash SRI de
+ * cada archivo del paquete que se baja del CDN.
  *
- * El bundle se baja con `fetch` y se ejecuta desde un Blob URL, camino en el que
+ * Los archivos se bajan con `fetch` y se ejecutan desde un Blob URL, camino en el que
  * el atributo `integrity` de `<script>` no aplica: el pin de versión fija QUÉ se
  * pide, no QUÉ llega. Sin esta comprobación, cualquier respuesta 200 del CDN se
  * ejecutaba en el mismo contexto que los cuadros de la cámara (fail-open), lo que
- * choca de frente con la promesa de privacidad del README.
+ * choca de frente con la promesa de privacidad del README. `inference/model-files.ts`
+ * los comprueba a todos antes de crear el worker.
  *
- * El valor es el SHA-256 del archivo del paquete npm instalado (jsDelivr sirve
- * ese archivo tal cual, byte a byte); `config.test.ts` lo recalcula desde
- * `node_modules` y falla si difiere, así que no puede quedar viejo en silencio.
- * Para regenerarlo tras un bump: `node scripts/pin-mediapipe-digest.mjs`.
+ * The size is for the loading percentage: jsDelivr sends the files compressed, so the
+ * response cannot say how much is left.
+ *
+ * Los valores salen del paquete npm instalado (jsDelivr sirve esos archivos tal cual,
+ * byte a byte); `config.test.ts` los recalcula desde `node_modules` y falla si
+ * difieren, así que no pueden quedar viejos en silencio. Para regenerarlos tras un
+ * bump: `node scripts/pin-mediapipe-digest.mjs --write`.
  */
-export const MEDIAPIPE_BUNDLE_SHA256 =
-  "sha256-f7pPmAcpfiKTcTGN9Xfpb8nxs9k+eQdeN5it4vx5DJ4=";
-
-/**
- * Size in bytes of the files of the package the page downloads, already decompressed.
- * jsDelivr sends them compressed, so the response cannot say how much is left; the
- * version is pinned, so it can be written here. `config.test.ts` compares them with
- * `node_modules`, and `node scripts/pin-mediapipe-digest.mjs --write` updates them.
- */
-export const MEDIAPIPE_FILE_BYTES = {
-  "vision_bundle.cjs": 137566,
-  "wasm/vision_wasm_internal.js": 322044,
-  "wasm/vision_wasm_internal.wasm": 11153617,
-  "wasm/vision_wasm_nosimd_internal.js": 321847,
-  "wasm/vision_wasm_nosimd_internal.wasm": 10481398,
+export const MEDIAPIPE_FILES = {
+  "vision_bundle.cjs": {
+    bytes: 137566,
+    sha256: "sha256-f7pPmAcpfiKTcTGN9Xfpb8nxs9k+eQdeN5it4vx5DJ4=",
+  },
+  "wasm/vision_wasm_internal.js": {
+    bytes: 322044,
+    sha256: "sha256-5/2YWOjo8iHZuW7dwR+OB38mPgt7vXnTy+iCsTQnT4w=",
+  },
+  "wasm/vision_wasm_internal.wasm": {
+    bytes: 11153617,
+    sha256: "sha256-alxkWEwqthx2O24gSvvbx84cr39SFhhzIryo35T2Rrw=",
+  },
+  "wasm/vision_wasm_nosimd_internal.js": {
+    bytes: 321847,
+    sha256: "sha256-Q40f6P9/TZRgJbwhHCkVQ8A32KN4XtTu5g8fUhsjYpY=",
+  },
+  "wasm/vision_wasm_nosimd_internal.wasm": {
+    bytes: 10481398,
+    sha256: "sha256-ijCS00x50/V+a6hZIQXoqQ9rB8J4kf/s0UzKQov9PjE=",
+  },
 } as const;
 
-export const MEDIAPIPE = {
-  /**
-   * Bundle CJS de MediaPipe que el worker carga con `importScripts`. Se usa un
-   * worker clásico (no módulo) porque MediaPipe necesita `importScripts`, que no
-   * existe en un worker de tipo módulo.
-   */
-  bundle: `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${TASKS_VISION_VERSION}/vision_bundle.cjs`,
-  /** Hash esperado de `bundle` (ver `MEDIAPIPE_BUNDLE_SHA256`). */
-  bundleSha256: MEDIAPIPE_BUNDLE_SHA256,
-  /** Carpeta del WASM; `inference/model-files.ts` elige la variante SIMD o no-SIMD. */
-  wasmBase: `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${TASKS_VISION_VERSION}/wasm`,
-  /** Modelo de detección de manos (float16, 1 mano). */
-  handLandmarkerModel:
-    "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+/** De dónde se bajan los archivos de `MEDIAPIPE_FILES`. */
+export const MEDIAPIPE_PACKAGE_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${TASKS_VISION_VERSION}`;
+
+/**
+ * Modelo de detección de manos (float16, versión 1).
+ *
+ * It is not in the npm package, so there is no second copy to compare it with: the size
+ * and the hash are those of the published file, whose URL carries its version and has
+ * not changed since 2023. If the URL changes, the page refuses the new file (and the
+ * `e2e` job fails) until both are updated:
+ * `curl -s <url> | openssl dgst -sha256 -binary | base64`.
+ */
+export const HAND_LANDMARKER_MODEL = {
+  url: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+  bytes: 7819105,
+  sha256: "sha256-+8KjAIDDxVcJO13fwzRpgTLrNBBEzO4yLM+LzzYHzeE=",
 } as const;

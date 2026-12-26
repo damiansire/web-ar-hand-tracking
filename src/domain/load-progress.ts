@@ -8,7 +8,7 @@ export type LoadProgress =
   | {
       readonly phase: "downloading";
       readonly receivedBytes: number;
-      /** `null` when the size of at least one file is not known. */
+      /** `null` when it is not known: see `DownloadMeter`. */
       readonly totalBytes: number | null;
     }
   | { readonly phase: "starting" };
@@ -16,24 +16,18 @@ export type LoadProgress =
 /** Adds up the bytes of several files that arrive at the same time. */
 export class DownloadMeter {
   private receivedBytes = 0;
-  private readonly expectedBytes: number | null;
+  private readonly expectedBytes: number;
 
-  constructor(sizes: ReadonlyArray<number | null>) {
-    let total: number | null = 0;
-    for (const size of sizes) {
-      total = total === null || size === null ? null : total + size;
-    }
-    this.expectedBytes = total;
+  constructor(sizes: readonly number[]) {
+    this.expectedBytes = sizes.reduce((total, size) => total + size, 0);
   }
 
   add(bytes: number): LoadProgress {
     this.receivedBytes += bytes;
-    // More bytes than announced means the announced size was wrong. No percentage is
+    // More bytes than expected means the expected size was wrong. No percentage is
     // better than one stuck at 100% while the download goes on.
     const totalBytes =
-      this.expectedBytes !== null && this.receivedBytes <= this.expectedBytes
-        ? this.expectedBytes
-        : null;
+      this.receivedBytes <= this.expectedBytes ? this.expectedBytes : null;
     return { phase: "downloading", receivedBytes: this.receivedBytes, totalBytes };
   }
 }

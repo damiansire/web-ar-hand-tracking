@@ -7,7 +7,6 @@
  */
 import type { NormalizedLandmark } from "../domain/hand-tracking";
 import type { WorkerRequest, WorkerResponse } from "./protocol";
-import { MEDIAPIPE } from "../config";
 import type { LoadProgress } from "../domain/load-progress";
 import { supportsGpuDelegate } from "../domain/platform";
 import { BackPressure } from "./back-pressure";
@@ -223,7 +222,6 @@ export class HandTracker {
       const req: WorkerRequest = {
         type: "init",
         ...files,
-        bundleSha256: MEDIAPIPE.bundleSha256,
         forceCpu,
         // Gate por navegador (la lógica testeada): el worker confirma luego con
         // su `hasWebGl2()` real, por eso acá asumimos WebGL2 presente. `navigator`

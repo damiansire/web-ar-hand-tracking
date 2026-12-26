@@ -47,30 +47,12 @@ function post(message: WorkerResponseMessage, transfer?: Transferable[]): void {
   (self as DedicatedWorkerGlobalScope).postMessage(message, transfer ?? []);
 }
 
-/** Digest SHA-256 del archivo, en formato SRI (`sha256-<base64>`). */
-async function sha256Sri(file: Blob): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
-  let binary = "";
-  for (const byte of new Uint8Array(digest)) binary += String.fromCharCode(byte);
-  return `sha256-${btoa(binary)}`;
-}
-
-async function loadMediaPipe(bundle: Blob, expectedSha256: string): Promise<MpModule> {
+function loadMediaPipe(bundle: Blob): MpModule {
   // El bundle .cjs del CDN se sirve con Content-Type `application/node`, que el
   // navegador rechaza en `importScripts` (exige un MIME de JavaScript). Por eso
   // llega como Blob con el MIME correcto y se carga desde un Blob URL mismo-origen.
-  // Integridad ANTES de ejecutar. Este es el unico punto de la app donde corre
-  // codigo de terceros, y lo hace en el mismo contexto que los cuadros de la
-  // camara: el pin de version fija QUE se pide, no QUE llega, y el atributo
-  // `integrity` de <script> no aplica a este camino (fetch + Blob). Un CDN
-  // comprometido, un TLS interceptado o un republish del paquete se ejecutaban
-  // sin una sola comprobacion. La rama por defecto DENIEGA.
-  const actual = await sha256Sri(bundle);
-  if (actual !== expectedSha256) {
-    throw new Error(
-      `El bundle de MediaPipe no coincide con su hash esperado (${expectedSha256}; recibido ${actual}). No se ejecuta.`,
-    );
-  }
+  // Es código de terceros en el mismo contexto que los cuadros de la cámara: su hash
+  // ya se comprobó en `model-files.ts`, que no deja crear el worker si no coincide.
   const blobUrl = URL.createObjectURL(bundle);
   // Shim de CommonJS: el bundle es CJS y asigna a `module.exports`. Acotamos el
   // cast al global del worker a esta forma mínima (CJS module shim), sin `any`.
@@ -130,14 +112,13 @@ function warmUp(lm: MpHandLandmarker): void {
 
 async function init({
   bundle,
-  bundleSha256,
   wasmLoader,
   wasmBinary,
   model,
   forceCpu,
   allowGpu,
 }: WorkerInitRequest): Promise<void> {
-  const mp = await loadMediaPipe(bundle, bundleSha256);
+  const mp = loadMediaPipe(bundle);
   // GPU es mucho más rápido, pero en algunos navegadores el delegate GPU dentro
   // de un worker cuelga el hilo. El hilo principal ya resolvió el gate por
   // navegador (`allowGpu`, lógica testeada en ../domain/platform); acá lo
