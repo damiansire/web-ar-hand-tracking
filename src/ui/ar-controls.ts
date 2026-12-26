@@ -8,7 +8,12 @@
  *    más una fila de muestras de color.
  * Cada control muestra un ícono universal; el nombre queda como tooltip
  * bilingüe (es / en) para entenderlo sin saber español.
+ *
+ * In a small window (`COMPACT`) the two sections do not fit side by side: the sliders,
+ * and the colors that hang from the toggles, move to a panel under the bar that opens
+ * with one more button.
  */
+import { COMPACT } from "./compact";
 import { ICONS, type IconName } from "./icons";
 import { DEFAULT_CONTROLS as DEFAULTS, type ControlsState } from "../domain/controls";
 
@@ -92,9 +97,55 @@ export class ARControls extends HTMLElement {
         .ico svg { display: block; }
         .val { color: #f45e61; font-variant-numeric: tabular-nums; }
         input[type="range"] { width: 100%; accent-color: #f45e61; cursor: pointer; }
+
+        /* Only for small windows: the button that opens the panel, and the colors */
+        .settings, .color-row { display: none; }
+
+        @media ${COMPACT} {
+          :host {
+            display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+            /* The bottom one is the room of the bars of figures and experiences. */
+            box-sizing: border-box;
+            padding: max(0.6rem, env(safe-area-inset-top))
+              max(0.5rem, env(safe-area-inset-right))
+              calc(max(0.6rem, env(safe-area-inset-bottom)) + 7.4rem)
+              max(0.5rem, env(safe-area-inset-left));
+          }
+          .topbar { position: static; transform: none; flex: none; padding: 0.5rem; }
+          .iconbtn { width: 2.75rem; height: 2.75rem; }
+          .settings { display: flex; }
+          .iconbtn[aria-expanded="true"] { border-color: #f9fafb; }
+          .swatch { display: none; }
+
+          .sliders {
+            position: static; box-sizing: border-box;
+            min-height: 0; overflow-y: auto; /* on the smallest phones it scrolls */
+            width: min(100%, 46rem); max-width: none; padding: 0.25rem 0.8rem;
+            display: none; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+            gap: 0 1.25rem;
+          }
+          .sliders.open { display: grid; }
+          .row { flex-direction: row; align-items: center; gap: 0.6rem; min-height: 2.75rem; }
+          .row label { display: contents; }
+          .val { order: 1; width: 2.6rem; justify-content: flex-end; text-align: right; }
+          input[type="range"] { flex: 1; min-width: 0; height: 2.75rem; margin: 0; }
+          .color-row:not([hidden]) { display: flex; }
+          .color-row input {
+            flex: 1; min-width: 0; height: 2.75rem; margin: 0.2rem 0; padding: 0;
+            cursor: pointer; background: none;
+            border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 0.4rem;
+          }
+          .color-row input::-webkit-color-swatch-wrapper { padding: 0; }
+          .color-row input::-webkit-color-swatch { border: none; border-radius: 0.3rem; }
+          .color-row input::-moz-color-swatch { border: none; border-radius: 0.3rem; }
+        }
+        /* A phone standing up: two rows of five */
+        @media (max-width: 560px) {
+          .topbar { max-width: 15.35rem; }
+        }
       </style>
       <div class="topbar surface" role="group" aria-label="Opciones / Options"></div>
-      <div class="sliders surface" role="group" aria-label="Ajustes / Settings"></div>
+      <div class="sliders surface" id="sliders" role="group" aria-label="Ajustes / Settings"></div>
     `;
     const topbar = shadow.querySelector(".topbar") as HTMLElement;
     const sliders = shadow.querySelector(".sliders") as HTMLElement;
@@ -147,14 +198,25 @@ export class ARControls extends HTMLElement {
       const btn = iconButton(icon, title);
       item.append(btn);
       const swatch = colorKey && colorTitle ? this.makeColor(colorKey, colorTitle) : null;
-      if (swatch) {
+      let colorRow: HTMLElement | null = null;
+      if (swatch && colorKey && colorTitle) {
         swatch.className = "swatch"; // absoluto: cuelga debajo sin agrandar la barra
         item.append(swatch);
+        // The same color in the panel of small windows. Only one of the two is visible.
+        const inPanel = this.makeColor(colorKey, colorTitle);
+        swatch.addEventListener("input", () => (inPanel.value = swatch.value));
+        inPanel.addEventListener("input", () => (swatch.value = inPanel.value));
+        colorRow = el("div", "row color-row");
+        const drop = iconEl("color");
+        drop.classList.add("val");
+        colorRow.append(iconEl(icon), inPanel, drop);
+        sliders.append(colorRow);
       }
       const sync = () => {
         const on = this.state[key];
         btn.setAttribute("aria-pressed", String(on));
         if (swatch) swatch.style.display = on ? "" : "none";
+        if (colorRow) colorRow.hidden = !on;
       };
       sync();
       btn.addEventListener("click", () => {
@@ -216,6 +278,17 @@ export class ARControls extends HTMLElement {
       "bgColor",
       "Color de fondo / Background color",
     );
+
+    const settings = iconButton("settings", "Ajustes / Settings");
+    settings.setAttribute("aria-controls", "sliders");
+    settings.setAttribute("aria-expanded", "false");
+    settings.addEventListener("click", () => {
+      const open = sliders.classList.toggle("open");
+      settings.setAttribute("aria-expanded", String(open));
+    });
+    const settingsItem = el("div", "item settings");
+    settingsItem.append(settings);
+    topbar.append(settingsItem);
   }
 
   /** Estado actual de los controles (para consumidores como "sacar foto"). */

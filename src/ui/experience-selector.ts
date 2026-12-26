@@ -10,6 +10,7 @@ import {
   isExperienceKind,
   type ExperienceKind,
 } from "../domain/experiences";
+import { COMPACT } from "./compact";
 import { ICONS } from "./icons";
 
 // Nombre en inglés para el tooltip bilingüe (el ícono es el cue principal).
@@ -50,6 +51,10 @@ export class ExperienceSelector extends HTMLElement {
         button[aria-pressed="true"] {
           border-color: #f45e61;
           background: rgba(244, 94, 97, 0.85);
+        }
+        @media ${COMPACT} {
+          .bar { gap: 0.3rem; padding: 0.6rem 0; }
+          button { width: 3rem; height: 3rem; }
         }
       </style>
       <div class="bar" role="group" aria-label="Elegir experiencia / Choose experience"></div>

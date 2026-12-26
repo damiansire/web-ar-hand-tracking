@@ -9,6 +9,7 @@ import {
   isFigureKind,
   type FigureKind,
 } from "../domain/figures";
+import { COMPACT } from "./compact";
 import { ICONS } from "./icons";
 
 // Nombre en inglés para el tooltip bilingüe (el ícono es el cue principal).
@@ -51,6 +52,11 @@ export class FigureSelector extends HTMLElement {
         button[aria-pressed="true"] {
           border-color: #f45e61;
           background: rgba(244, 94, 97, 0.85);
+        }
+        @media ${COMPACT} {
+          /* One row down to 320 px: 7 buttons and whatever is left for the gaps. */
+          .bar { gap: min(0.3rem, (100vw - 19.3rem) / 6); padding: 0.3rem 0; }
+          button { width: 2.75rem; height: 2.75rem; }
         }
       </style>
       <div class="bar" role="group" aria-label="Elegir figura / Choose figure"></div>
