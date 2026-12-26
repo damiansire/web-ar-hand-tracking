@@ -1,61 +1,36 @@
 {
   "name": "web-ar-hand-tracking",
-  "version": "1.0.0",
-  "description": "Web-based Augmented Reality app featuring hand-tracking with MediaPipe (in a Web Worker) and 3D figures rendered with Three.js.",
-  "type": "module",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Vanish from a video call with a hand seal. A browser extension in the making.",
   "license": "MIT",
-  "author": "Damian Sire <damiansire@gmail.com>",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/damiansire/web-ar-hand-tracking.git"
   },
-  "bugs": "https://github.com/damiansire/web-ar-hand-tracking/issues",
-  "keywords": [
-    "augmented-reality",
-    "mediapipe",
-    "three-js",
-    "hand-tracking",
-    "webworker",
-    "computer-vision"
-  ],
-  "sideEffects": [
-    "**/*.css",
-    "./src/ui/ar-controls.ts",
-    "./src/ui/figure-selector.ts",
-    "./src/ui/experience-selector.ts"
-  ],
-  "engines": {
-    "node": ">=22.18.0"
-  },
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "start": "vite",
+    "build": "tsc && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "smoke": "playwright test",
     "lint": "eslint .",
-    "test": "vitest run --coverage",
-    "test:watch": "vitest",
-    "smoke:webgpu": "node scripts/webgpu-smoke.mjs",
-    "smoke:webgpu:chrome": "node scripts/webgpu-smoke-chrome.mjs",
-    "test:e2e": "playwright test",
-    "perf:harness": "node scripts/perf-harness.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
-  "dependencies": {
-    "@mediapipe/tasks-vision": "0.10.35",
-    "three": "^0.188.0"
+  "prettier": {
+    "printWidth": 100,
+    "singleQuote": true
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
-    "@types/three": "^0.188.0",
-    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
-    "eslint-config-prettier": "^10.2.0",
-    "globals": "^17.15.1",
-    "playwright": "^1.61.1",
     "prettier": "^3.10.3",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0",

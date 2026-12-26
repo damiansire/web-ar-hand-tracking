@@ -1,0 +1,45 @@
+# AGENTS.md
+
+Guide for agents, and people, that change this repository: a browser extension to vanish from a video call
+with a hand seal, and its public page, where the seal will be tried.
+
+## Map
+
+| Folder      | What it has                                                                            |
+| ----------- | -------------------------------------------------------------------------------------- |
+| `src/site/` | The public page. What a person reads there is in `texts.ts`, in English and in Spanish |
+| `smoke/`    | The build, opened in a real browser                                                    |
+
+The extension gets its own folder when it arrives. What the page and the extension share goes in a folder
+that does not import from either of them.
+
+## Rules
+
+- **Nothing leaves the computer of the person.** No analytics, no fonts or models from another site. The
+  smoke test fails when the page asks anything from another origin; do the same in every new page.
+- **If something fails, the call gets the normal camera.** Every wait has a limit, and what happens when it
+  runs out is to let the camera through. An answer that is only late is not a failure: it must not show
+  somebody who is already gone.
+- **One seal, held for one second.** It must not go off while somebody talks: a change to how it is read is
+  measured again, with people doing the seal and with people talking.
+- **No picture of a person or of a room in the repository,** not even as a test.
+- Code from others comes in with its license notice and only when the license allows it. No drawings, sounds
+  or music from a series, and no name of one in what a person reads.
+- What a person reads goes in `texts.ts`, in both languages. Comments, commits and documentation are in
+  English.
+- A comment says why, not what.
+- No number that nobody regenerates goes in the documentation.
+
+## Before a pull request
+
+```bash
+npm run lint && npm run format:check && npm test && npm run build && npm run smoke
+```
+
+`npm run smoke` opens the last build, so it goes after `npm run build`. The first time it needs
+`npx playwright install --only-shell chromium`.
+
+`master` only takes pull requests, merged with rebase, so every commit has to work alone. It asks for the
+checks `build`, `smoke` and `hygiene`, which are the names of the jobs: renaming one leaves every pull request
+waiting for a check that never comes. Commits follow
+[Conventional Commits](https://www.conventionalcommits.org/).

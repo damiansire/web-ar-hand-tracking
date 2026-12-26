@@ -1,0 +1,80 @@
+:root {
+  color-scheme: dark;
+  --night: #0d0f14;
+  --paper: #f1eee6;
+  --mist: #a9adb8;
+  --seal: #ff6b4a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  display: grid;
+  grid-template: 1fr auto / minmax(0, 44rem);
+  justify-content: center;
+  padding: clamp(1.5rem, 6vw, 5rem);
+  gap: 2.5rem;
+  background: var(--night);
+  color: var(--mist);
+  font:
+    400 1.0625rem/1.6 system-ui,
+    sans-serif;
+}
+
+main {
+  align-self: center;
+}
+
+.status {
+  margin: 0;
+  color: var(--seal);
+  font-weight: 600;
+}
+
+h1 {
+  margin: 0.5rem 0 1.25rem;
+  color: var(--paper);
+  font-size: clamp(2.25rem, 7vw, 4.25rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  /* The title is two lines, and each one ends where texts.ts says. */
+  white-space: pre-line;
+}
+
+.lead {
+  color: var(--paper);
+  font-size: 1.1875rem;
+}
+
+ul {
+  margin: 1.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  padding: 0.75rem 0;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+  color: var(--paper);
+}
+
+li:last-child {
+  border-bottom: 1px solid rgb(255 255 255 / 12%);
+}
+
+a {
+  display: inline-block;
+  padding: 0.25rem 0;
+  color: var(--paper);
+  text-underline-offset: 0.25em;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--seal);
+  outline-offset: 4px;
+}
