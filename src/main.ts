@@ -333,7 +333,7 @@ async function renderAR(): Promise<void> {
   onResize = () => scene?.resize();
   window.addEventListener("resize", onResize);
 
-  tracker?.onHands((hands) => scene?.setHands(hands));
+  tracker?.onHands((hands, handedness) => scene?.setHands(hands, handedness));
 
   startFrameLoop(view.video);
 }

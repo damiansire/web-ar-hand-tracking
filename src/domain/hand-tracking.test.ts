@@ -5,6 +5,7 @@ import {
   pickAnchor,
   handPerspectiveScale,
   palmWinding,
+  backFacing,
   ANCHOR_LANDMARK_INDEX,
   WRIST_LANDMARK_INDEX,
   INDEX_MCP_INDEX,
@@ -133,5 +134,10 @@ describe("palmWinding", () => {
   it("sin mano válida → 0", () => {
     expect(palmWinding(undefined)).toBe(0);
     expect(palmWinding([lm(0, 0)])).toBe(0);
+  });
+
+  it("the same triangle is the back of one hand and the palm of the other", () => {
+    expect(backFacing(hand(), false)).toBeCloseTo(palmWinding(hand()));
+    expect(backFacing(hand(), true)).toBeCloseTo(-palmWinding(hand()));
   });
 });

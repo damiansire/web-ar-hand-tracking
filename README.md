@@ -38,10 +38,9 @@ hand with a single figure). Each mode decides internally how it uses the hands:
 Choose between 6 3D figures that follow the hand (with **perspective**: closer =
 bigger), adjust size/speed/opacity/material/color, show edges or wireframe,
 shadow, **two hands** at once, colored background, **occlusion** (the figure goes
-behind when you flip your hand — _calibrated for the right hand_: with the left
-hand, occlusion triggers on the palm instead of the back), and **take a photo**
-(downloads a PNG). When there's no hand, the figure stays as a preview in the
-corner.
+behind when you show the back of your hand, left or right; with two hands, only
+behind the first one detected), and **take a photo** (downloads a PNG). When there's
+no hand, the figure stays as a preview in the corner.
 
 ## How it works
 

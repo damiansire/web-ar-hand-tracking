@@ -1,7 +1,13 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import type { WorkerRequest, WorkerResponse, WireLandmark } from "./protocol";
+import type {
+  WorkerRequest,
+  WorkerResponse,
+  WireHandedness,
+  WireLandmark,
+} from "./protocol";
 import type { NormalizedLandmark } from "../domain/hand-tracking";
+import type { Handedness } from "../domain/hand-side";
 
 /**
  * El worker de inferencia es un script clásico (sin imports/exports) y antes eso
@@ -36,6 +42,8 @@ const _landmarkIsAmbient: Equal<WireLandmark, WorkerLandmark> = true;
 // El cable y el dominio tienen que hablar del mismo landmark: `hands` se entrega
 // tal cual a `HandsListener`, tipado con el `NormalizedLandmark` del dominio.
 const _landmarkMatchesDomain: Equal<WireLandmark, NormalizedLandmark> = true;
+const _handednessIsAmbient: Equal<WireHandedness, WorkerHandedness> = true;
+const _handednessMatchesDomain: Equal<WireHandedness, Handedness> = true;
 
 const WORKER_SOURCE = readFileSync(
   new URL("./hand-landmarker.worker.ts", import.meta.url),
@@ -47,7 +55,12 @@ describe("contrato worker ↔ protocol", () => {
     // El verdadero check es de compilación (arriba); el assert existe para que el
     // test corra en runtime y los `const` no queden como no usados.
     expect(
-      _reqIsAmbient && _resIsAmbient && _landmarkIsAmbient && _landmarkMatchesDomain,
+      _reqIsAmbient &&
+        _resIsAmbient &&
+        _landmarkIsAmbient &&
+        _landmarkMatchesDomain &&
+        _handednessIsAmbient &&
+        _handednessMatchesDomain,
     ).toBe(true);
   });
 
@@ -59,6 +72,7 @@ describe("contrato worker ↔ protocol", () => {
       /\binterface\s+WorkerInitRequest\b/,
       /\binterface\s+WorkerFrameRequest\b/,
       /\binterface\s+WorkerLandmark\b/,
+      /\binterface\s+WorkerHandedness\b/,
       /\btype\s+WorkerRequestMessage\b/,
       /\btype\s+WorkerResponseMessage\b/,
     ].filter((re) => re.test(WORKER_SOURCE));

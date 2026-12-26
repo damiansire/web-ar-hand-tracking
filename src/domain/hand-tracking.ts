@@ -123,13 +123,8 @@ export function pickAnchor(
  * Devuelve 0 si la mano no es válida. No depende del espejado de la pantalla
  * (la orientación física es invariante al espejo).
  *
- * OJO con la lateralidad: para una mano dada el signo es estable, pero NO es
- * invariante a izquierda/derecha (el triángulo muñeca→índice→meñique gira al
- * revés en la otra mano). Esta función devuelve el winding CRUDO y no resuelve
- * ese signo absoluto: para hacerlo haría falta la lateralidad (handedness) de
- * MediaPipe, que el único consumidor (ar-scene) decidió NO usar para evitar el
- * parpadeo Left↔Right. En consecuencia, palma/dorso quedan calibrados para la
- * mano DERECHA del usuario y se invierten con la mano izquierda.
+ * The sign alone does not say palm or back: the triangle turns the other way in the
+ * other hand. `backFacing` puts the two together.
  */
 export function palmWinding(hand: readonly NormalizedLandmark[] | undefined): number {
   const wrist = hand?.[WRIST_LANDMARK_INDEX];
@@ -144,6 +139,18 @@ export function palmWinding(hand: readonly NormalizedLandmark[] | undefined): nu
   const la = Math.hypot(ax, ay);
   const lb = Math.hypot(bx, by);
   return la && lb ? cross / (la * lb) : 0;
+}
+
+/**
+ * How much the back of the hand faces the camera, from -1 (the palm does) to 1.
+ * Around 0 the hand is edge-on.
+ */
+export function backFacing(
+  hand: readonly NormalizedLandmark[] | undefined,
+  isLeft: boolean,
+): number {
+  const winding = palmWinding(hand);
+  return isLeft ? -winding : winding;
 }
 
 export function handPerspectiveScale(

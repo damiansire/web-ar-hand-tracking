@@ -30,7 +30,10 @@ interface MpHandLandmarker {
   detectForVideo(
     bitmap: ImageBitmap,
     timestamp: number,
-  ): { landmarks?: WorkerLandmark[][] };
+  ): {
+    landmarks?: WorkerLandmark[][];
+    handedness?: { categoryName: string; score: number }[][];
+  };
 }
 interface MpModule {
   HandLandmarker: {
@@ -150,6 +153,20 @@ async function init({
   post({ type: "ready", delegate });
 }
 
+/**
+ * The best label of one hand. It is the hand of the person, not of the screen: the
+ * frames come here without the mirror, which is only CSS. Checked with photos that have
+ * a known hand, because the documentation of the old MediaPipe Hands says the opposite.
+ */
+function handednessOf(
+  labels: { categoryName: string; score: number }[] | undefined,
+): WorkerHandedness {
+  const best = labels?.[0];
+  if (best?.categoryName === "Left") return { side: "Left", score: best.score };
+  if (best?.categoryName === "Right") return { side: "Right", score: best.score };
+  return { side: "Right", score: 0.5 }; // not known: it does not count as a vote
+}
+
 function detect(bitmap: ImageBitmap, timestamp: number): void {
   if (!landmarker) {
     bitmap.close();
@@ -157,7 +174,9 @@ function detect(bitmap: ImageBitmap, timestamp: number): void {
   }
   try {
     const result = landmarker.detectForVideo(bitmap, timestamp);
-    post({ type: "result", timestamp, hands: result.landmarks ?? [] });
+    const hands = result.landmarks ?? [];
+    const handedness = hands.map((_, i) => handednessOf(result.handedness?.[i]));
+    post({ type: "result", timestamp, hands, handedness });
   } catch (err: unknown) {
     // Si la detección falla (pérdida de contexto WebGL, OOM/WASM, bitmap
     // inválido) avisamos al cliente para que baje `busy`; si no, el

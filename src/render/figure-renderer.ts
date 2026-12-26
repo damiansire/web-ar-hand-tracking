@@ -49,11 +49,12 @@ import type { FigureKind } from "../domain/figures";
 import { DEFAULT_CONTROLS, hexToNumber } from "../domain/controls";
 import {
   anchorOf,
+  backFacing,
   handPerspectiveScale,
   landmarkToScreenInto,
-  palmWinding,
 } from "../domain/hand-tracking";
 import type { MutScreenPoint, NormalizedLandmark } from "../domain/hand-tracking";
+import { HandSide, type Handedness } from "../domain/hand-side";
 import {
   applyFacingHysteresis,
   cornerTarget,
@@ -107,6 +108,7 @@ interface FigureSlot {
 /** Parámetros del cuadro (estado de la escena + controles relevantes a las figuras). */
 export interface FigureFrameParams {
   hands: NormalizedLandmark[][];
+  handedness: readonly Handedness[]; // one per hand, in the same order
   figure: FigureKind;
   mirrored: boolean;
   sizeScale: number;
@@ -156,6 +158,7 @@ export class FigureRenderer {
 
   private figure: FigureKind = "cube";
   private facingBack = false; // estado con histéresis (palma/dorso) de la mano 0
+  private side = new HandSide(); // left or right, also of hand 0
 
   // Scratch reusable del hot loop (alloc-free).
   private mat = new Matrix4();
@@ -511,17 +514,18 @@ export class FigureRenderer {
     const hand0 = p.figure !== "none" ? p.hands[0] : undefined;
     const hasHand0 = anchorOf(hand0) !== null;
     if (hand0 && hasHand0) {
-      // Señal de orientación = winding crudo del triángulo de la palma.
-      // NO usamos la lateralidad (handedness) de MediaPipe: parpadea Left↔Right
-      // con la mano quieta y eso invertía la orientación (el "todo troto").
-      // El winding en cambio es estable: negativo con la palma, positivo con el
-      // dorso (para la mano derecha del usuario). Histéresis con zona muerta
-      // para no parpadear cuando la mano está casi de canto (señal ~0).
+      // The label of a single result is not enough to know the side: it flips now and
+      // then with the hand still, and the figure would jump behind it (see `HandSide`).
+      this.side.observe(hand0, p.handedness[0]);
+      // Histéresis con zona muerta para no parpadear cuando la mano está casi de
+      // canto (señal ~0).
       this.facingBack = applyFacingHysteresis(
         this.facingBack,
-        palmWinding(hand0),
+        backFacing(hand0, this.side.isLeft),
         FACING_DEADZONE,
       );
+    } else {
+      this.side.forget();
     }
 
     if (hand0 && hasHand0 && p.occlusionEnabled && this.facingBack) {

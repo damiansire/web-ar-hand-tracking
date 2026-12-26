@@ -37,6 +37,7 @@ function hand(nx: number, ny: number, span = 0.18): NormalizedLandmark[] {
 function params(overrides: Partial<FigureFrameParams> = {}): FigureFrameParams {
   return {
     hands: [],
+    handedness: [],
     figure: "cube",
     mirrored: false,
     sizeScale: 1,
