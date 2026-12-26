@@ -31,6 +31,7 @@ export type IconName =
   | "background"
   | "occlusion"
   | "camera"
+  | "settings"
   // --- experiencias creativas ---
   | "figuras"
   | "dibujo"
@@ -96,6 +97,11 @@ export const ICONS: Record<IconName, string> = {
   ),
   camera: svg(
     '<path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L19 6h0a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/>',
+  ),
+
+  // settings: two sliders
+  settings: svg(
+    '<path d="M4 7h7M17 7h3M4 17h3M13 17h7"/><circle cx="14" cy="7" r="3"/><circle cx="10" cy="17" r="3"/>',
   ),
 
   // --- experiencias creativas ---

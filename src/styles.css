@@ -265,6 +265,33 @@ button.primary:disabled {
   transform: scale(0.94);
 }
 
+/* --- small windows ---
+   Same sizes as COMPACT in src/ui/compact.ts (compact.test.ts compares them). The
+   camera button stops being in the corner, where it covered the last experience, and
+   closes the row of experiences: five buttons of 3rem and the camera, 20rem in total,
+   centred like the figures above. */
+@media (max-width: 900px), (max-height: 500px) {
+  .ar-experience {
+    right: 3.8rem;
+  }
+
+  .ar-capture {
+    right: calc(50% - 10rem);
+    bottom: calc(max(0.6rem, env(safe-area-inset-bottom)) + 0.5rem);
+  }
+
+  .ar-selector {
+    bottom: calc(max(0.6rem, env(safe-area-inset-bottom)) + 4rem);
+  }
+
+  /* above the bars: at the top it would be behind the options */
+  .ar-hint {
+    top: auto;
+    bottom: calc(max(0.6rem, env(safe-area-inset-bottom)) + 7.6rem);
+    width: max-content;
+  }
+}
+
 /* --- accesibilidad: foco visible por teclado --- */
 /* Los botones usan appearance:none/border:none sobre fondo oscuro, así que sin
    esto el foco de teclado quedaba invisible. :focus-visible sólo se activa en
