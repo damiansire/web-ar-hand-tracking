@@ -330,6 +330,8 @@ export class FigureRenderer {
     }
     this.shadows.visible = false;
     this.occluderMesh.visible = false;
+    // Nobody follows the hand meanwhile: on the way back it can be the other one.
+    this.side.forget();
   }
 
   /** Compone la matriz de instancia (translate * rotate(spin) * scale) en `this.mat`. */
