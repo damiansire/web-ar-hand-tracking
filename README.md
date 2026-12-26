@@ -141,6 +141,10 @@ is. A slow download has no time limit: it only fails after 20 seconds without
 receiving anything. The limit for starting the detector on the GPU (15 seconds
 before it falls back to the CPU) begins when the files have arrived.
 
+Every file is compared with the SHA-256 pinned in `src/config.ts` before anything
+runs, and a single difference stops the load. After changing the version of
+MediaPipe, `node scripts/pin-mediapipe-digest.mjs --write` updates the pins.
+
 The worker is **classic** (not a module worker) and loads MediaPipe with
 `importScripts`: MediaPipe requires it, and this way the same code runs the same
 in the dev server and in the build. Details in

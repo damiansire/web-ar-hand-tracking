@@ -1,19 +1,37 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MEDIAPIPE, MEDIAPIPE_FILE_BYTES } from "../config";
+import { createHash } from "node:crypto";
+import { HAND_LANDMARKER_MODEL, MEDIAPIPE_FILES, MEDIAPIPE_PACKAGE_URL } from "../config";
 import type { LoadProgress } from "../domain/load-progress";
 import {
   downloadModelFiles,
   DownloadError,
+  pinnedFiles,
   STALL_LIMIT_MS,
   type ModelFiles,
+  type RemoteFile,
+  type RemoteFiles,
 } from "./model-files";
+
+/** The fake network sends zeros, so each file is pinned to that many zeros. */
+function zeros(url: string, type: string, bytes: number): RemoteFile {
+  const digest = createHash("sha256").update(new Uint8Array(bytes)).digest("base64");
+  return { url, type, bytes, sha256: `sha256-${digest}` };
+}
+
+const FILES: RemoteFiles = {
+  bundle: zeros("/bundle.cjs", "text/javascript", 100),
+  wasmLoader: zeros("/loader.js", "text/javascript", 200),
+  wasmBinary: zeros("/binary.wasm", "application/wasm", 300),
+  model: zeros("/model.task", "application/octet-stream", 1000),
+};
 
 /** One file on the fake network: the test decides when each byte arrives. */
 interface Transfer {
   readonly url: string;
   readonly signal: AbortSignal;
   respond(init?: ResponseInit): void;
-  send(bytes: number): void;
+  /** `bytes` times the same value: zero, unless the test wants another content. */
+  send(bytes: number, value?: number): void;
   end(): void;
   cut(): void;
 }
@@ -38,14 +56,15 @@ function fakeNetwork() {
           url: String(input),
           signal,
           respond: (responseInit) => resolve(new Response(body, responseInit)),
-          send: (bytes) => controller.enqueue(new Uint8Array(bytes)),
+          send: (bytes, value = 0) =>
+            controller.enqueue(new Uint8Array(bytes).fill(value)),
           end: () => controller.close(),
           cut: () => fail(new TypeError("network error")),
         });
       }),
   );
   const find = (part: string): Transfer => {
-    const found = transfers.find((t) => t.url.includes(part));
+    const found = transfers.find((t) => t.url.endsWith(part));
     if (!found) throw new Error(`nobody asked for ${part}`);
     return found;
   };
@@ -53,20 +72,22 @@ function fakeNetwork() {
 }
 
 /** Starts a download and keeps its outcome, so that a rejection always has an owner. */
-function start(network: ReturnType<typeof fakeNetwork>, hasSimd = true) {
+function start(network: ReturnType<typeof fakeNetwork>) {
   const progress: LoadProgress[] = [];
   const cancel = new AbortController();
   let outcome: ModelFiles | Error | null = null;
-  downloadModelFiles({
+  const settled = downloadModelFiles({
     onProgress: (p) => progress.push(p),
     signal: cancel.signal,
     fetch: network.fetchFile,
-    hasSimd,
+    files: FILES,
   }).then(
-    (files) => (outcome = files),
-    (err: unknown) => (outcome = err instanceof Error ? err : new Error(String(err))),
+    (files) => void (outcome = files),
+    (err: unknown) => {
+      outcome = err instanceof Error ? err : new Error(String(err));
+    },
   );
-  return { progress, cancel, outcome: () => outcome };
+  return { progress, cancel, settled, outcome: () => outcome };
 }
 
 const seconds = (n: number) => vi.advanceTimersByTimeAsync(n * 1000);
@@ -84,8 +105,11 @@ describe("downloadModelFiles", () => {
       await seconds(19);
       network.find(".task").send(10);
     }
+    network.find(".cjs").send(100);
+    network.find(".js").send(200);
+    network.find(".wasm").send(300);
     for (const t of network.transfers) t.end();
-    await seconds(0);
+    await download.settled;
 
     const files = download.outcome();
     if (files === null || files instanceof Error) throw new Error("should have finished");
@@ -154,52 +178,62 @@ describe("downloadModelFiles", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("knows the total from the pinned sizes and the length of the model", async () => {
+  it("knows the total from the first byte", async () => {
     const network = fakeNetwork();
     const download = start(network);
-    for (const t of network.transfers) {
-      t.respond(t.url.includes(".task") ? { headers: { "content-length": "7000" } } : {});
-    }
+    network.find(".wasm").respond();
     await seconds(0);
-    network.find(".wasm").send(500);
+    network.find(".wasm").send(50);
     await seconds(0);
 
-    expect(download.progress[0]).toEqual({ phase: "connecting" });
-    expect(download.progress.at(-1)).toEqual({
-      phase: "downloading",
-      receivedBytes: 500,
-      totalBytes:
-        MEDIAPIPE_FILE_BYTES["vision_bundle.cjs"] +
-        MEDIAPIPE_FILE_BYTES["wasm/vision_wasm_internal.js"] +
-        MEDIAPIPE_FILE_BYTES["wasm/vision_wasm_internal.wasm"] +
-        7000,
-    });
-  });
-
-  it.each<[string, Record<string, string>]>([
-    ["does not say it", {}],
-    ["compresses it", { "content-length": "7000", "content-encoding": "gzip" }],
-  ])("has no total when the server of the model %s", async (_, headers) => {
-    const network = fakeNetwork();
-    const download = start(network);
-    for (const t of network.transfers) t.respond({ headers });
-    await seconds(0);
-    network.find(".task").send(500);
-    await seconds(0);
-    expect(download.progress.at(-1)).toMatchObject({
-      receivedBytes: 500,
-      totalBytes: null,
-    });
-  });
-
-  it("asks for the build without SIMD where the browser does not have it", () => {
-    const network = fakeNetwork();
-    start(network, false);
-    expect(network.transfers.map((t) => t.url)).toEqual([
-      MEDIAPIPE.bundle,
-      `${MEDIAPIPE.wasmBase}/vision_wasm_nosimd_internal.js`,
-      `${MEDIAPIPE.wasmBase}/vision_wasm_nosimd_internal.wasm`,
-      MEDIAPIPE.handLandmarkerModel,
+    expect(download.progress).toEqual([
+      { phase: "connecting" },
+      { phase: "downloading", receivedBytes: 50, totalBytes: 1600 },
     ]);
+  });
+
+  it.each(["bundle", "wasmLoader", "wasmBinary", "model"] as const)(
+    "refuses a %s that is not the pinned one, whatever the size",
+    async (name) => {
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      const network = fakeNetwork();
+      const download = start(network);
+      for (const t of network.transfers) t.respond();
+      await seconds(0);
+      const tampered = network.find(FILES[name].url);
+      tampered.send(FILES[name].bytes - 1);
+      tampered.send(1, 7); // the last byte is not a zero
+      tampered.end();
+      // The other three are still on their way: one is enough to stop.
+      await download.settled;
+
+      expect(download.outcome()).toBeInstanceOf(DownloadError);
+      expect(String(download.outcome())).toContain("no se ejecutó");
+      expect(network.transfers.map((t) => t.signal.aborted)).toEqual(Array(4).fill(true));
+      expect(logged.mock.calls[0]?.[0]).toContain(FILES[name].url);
+      logged.mockRestore();
+    },
+  );
+});
+
+describe("pinnedFiles", () => {
+  it.each([
+    [true, "wasm/vision_wasm_internal"],
+    [false, "wasm/vision_wasm_nosimd_internal"],
+  ] as const)("SIMD %s: %s, each file with its own pin", (hasSimd, wasm) => {
+    const files = pinnedFiles(hasSimd);
+    expect(files.bundle).toMatchObject({
+      url: `${MEDIAPIPE_PACKAGE_URL}/vision_bundle.cjs`,
+      ...MEDIAPIPE_FILES["vision_bundle.cjs"],
+    });
+    expect(files.wasmLoader).toMatchObject({
+      url: `${MEDIAPIPE_PACKAGE_URL}/${wasm}.js`,
+      ...MEDIAPIPE_FILES[`${wasm}.js`],
+    });
+    expect(files.wasmBinary).toMatchObject({
+      url: `${MEDIAPIPE_PACKAGE_URL}/${wasm}.wasm`,
+      ...MEDIAPIPE_FILES[`${wasm}.wasm`],
+    });
+    expect(files.model).toMatchObject(HAND_LANDMARKER_MODEL);
   });
 });

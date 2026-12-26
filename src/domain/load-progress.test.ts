@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { DownloadMeter, describeProgress, type LoadProgress } from "./load-progress";
 
 describe("DownloadMeter", () => {
-  it("adds up the files and keeps the total while every size is known", () => {
+  it("adds up the files", () => {
     const meter = new DownloadMeter([100, 300]);
     expect(meter.add(50)).toEqual({
       phase: "downloading",
@@ -16,13 +16,7 @@ describe("DownloadMeter", () => {
     });
   });
 
-  it("has no total as soon as one size is unknown", () => {
-    expect(new DownloadMeter([100, null, 300]).add(10)).toMatchObject({
-      totalBytes: null,
-    });
-  });
-
-  it("drops the total when more bytes arrive than announced", () => {
+  it("drops the total when more bytes arrive than expected", () => {
     const meter = new DownloadMeter([100]);
     expect(meter.add(100)).toMatchObject({ totalBytes: 100 });
     expect(meter.add(1)).toMatchObject({ receivedBytes: 101, totalBytes: null });

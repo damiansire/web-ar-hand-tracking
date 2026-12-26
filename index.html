@@ -17,10 +17,9 @@
           modelo .task (storage.googleapis.com). Sin telemetría: NO se carga
           ningún analytics (coherente con el pitch privacy-first).
         - img-src/media-src blob: data:: el <video> de la cámara y la "foto" PNG.
-      Nota SRI: el bundle de MediaPipe se ejecuta vía importScripts de un Blob,
-      donde el atributo integrity no aplica. Mitigación: el pin de versión exacto
-      en config.ts + esta CSP que restringe orígenes. Para SRI real, self-hostear
-      los assets de MediaPipe (ruta ya documentada en config.ts).
+      Nota SRI: MediaPipe se ejecuta vía importScripts de un Blob, donde el atributo
+      integrity no aplica. En su lugar, inference/model-files.ts compara cada archivo
+      con el hash fijado en config.ts antes de crear el worker.
     -->
     <meta
       http-equiv="Content-Security-Policy"

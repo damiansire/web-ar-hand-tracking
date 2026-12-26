@@ -6,8 +6,13 @@
  * connection it gave up on the GPU (and later on everything) while the files were still
  * on their way. Here the download is watched by lack of progress and not by total time,
  * and the CPU retry reuses the same files instead of downloading them again.
+ *
+ * This is also where the files are checked against their pinned hash. Two of them are
+ * third-party code that runs in the same worker that sees the camera, so nothing leaves
+ * this module, and no worker exists, until all of them match. A `Blob` cannot change
+ * after that, so what was checked is what runs.
  */
-import { MEDIAPIPE, MEDIAPIPE_FILE_BYTES } from "../config";
+import { HAND_LANDMARKER_MODEL, MEDIAPIPE_FILES, MEDIAPIPE_PACKAGE_URL } from "../config";
 import { DownloadMeter, type LoadProgress } from "../domain/load-progress";
 import { StallWatchdog } from "./stall-watchdog";
 
@@ -36,15 +41,20 @@ export interface DownloadOptions {
   readonly signal: AbortSignal;
   /** Injectable for tests; the browser's own by default. */
   readonly fetch?: typeof fetch;
-  readonly hasSimd?: boolean;
+  /** Injectable for tests; the pinned ones by default. */
+  readonly files?: RemoteFiles;
 }
 
-interface RemoteFile {
+export interface RemoteFile {
   readonly url: string;
   readonly type: string;
-  /** Size once decompressed, or `null` to take it from the response. */
-  readonly bytes: number | null;
+  /** Size once decompressed. */
+  readonly bytes: number;
+  /** SRI format: `sha256-<base64>`. */
+  readonly sha256: string;
 }
+
+export type RemoteFiles = Record<keyof ModelFiles, RemoteFile>;
 
 /** The module MediaPipe itself uses to find out whether the browser has WASM SIMD. */
 const SIMD_PROBE = new Uint8Array([
@@ -52,29 +62,18 @@ const SIMD_PROBE = new Uint8Array([
   253, 15, 253, 98, 11,
 ]);
 
-function remoteFiles(hasSimd: boolean): Record<keyof ModelFiles, RemoteFile> {
+export function pinnedFiles(hasSimd: boolean): RemoteFiles {
+  const packaged = (path: keyof typeof MEDIAPIPE_FILES, type: string): RemoteFile => ({
+    url: `${MEDIAPIPE_PACKAGE_URL}/${path}`,
+    type,
+    ...MEDIAPIPE_FILES[path],
+  });
   const wasm = hasSimd ? "vision_wasm_internal" : "vision_wasm_nosimd_internal";
   return {
-    bundle: {
-      url: MEDIAPIPE.bundle,
-      type: "text/javascript",
-      bytes: MEDIAPIPE_FILE_BYTES["vision_bundle.cjs"],
-    },
-    wasmLoader: {
-      url: `${MEDIAPIPE.wasmBase}/${wasm}.js`,
-      type: "text/javascript",
-      bytes: MEDIAPIPE_FILE_BYTES[`wasm/${wasm}.js`],
-    },
-    wasmBinary: {
-      url: `${MEDIAPIPE.wasmBase}/${wasm}.wasm`,
-      type: "application/wasm",
-      bytes: MEDIAPIPE_FILE_BYTES[`wasm/${wasm}.wasm`],
-    },
-    model: {
-      url: MEDIAPIPE.handLandmarkerModel,
-      type: "application/octet-stream",
-      bytes: null,
-    },
+    bundle: packaged("vision_bundle.cjs", "text/javascript"),
+    wasmLoader: packaged(`wasm/${wasm}.js`, "text/javascript"),
+    wasmBinary: packaged(`wasm/${wasm}.wasm`, "application/wasm"),
+    model: { type: "application/octet-stream", ...HAND_LANDMARKER_MODEL },
   };
 }
 
@@ -82,9 +81,8 @@ export async function downloadModelFiles({
   onProgress,
   signal,
   fetch: fetchFile = (input, init) => fetch(input, init),
-  hasSimd = WebAssembly.validate(SIMD_PROBE),
+  files = pinnedFiles(WebAssembly.validate(SIMD_PROBE)),
 }: DownloadOptions): Promise<ModelFiles> {
-  const files = remoteFiles(hasSimd);
   const abort = new AbortController();
   const cancel = (): void => abort.abort();
   signal.addEventListener("abort", cancel);
@@ -95,7 +93,9 @@ export async function downloadModelFiles({
     abort.abort();
   });
 
-  const request = async (file: RemoteFile): Promise<Response> => {
+  const meter = new DownloadMeter(Object.values(files).map((file) => file.bytes));
+
+  const load = async (file: RemoteFile): Promise<Blob> => {
     const response = await fetchFile(file.url, { signal: abort.signal });
     watchdog.kick();
     if (!response.ok) {
@@ -103,43 +103,31 @@ export async function downloadModelFiles({
         `El servidor no entregó el detector de manos (error ${response.status}). Probá de nuevo en unos minutos.`,
       );
     }
-    return response;
+    const content = await readBody(response, file.type, (bytes) => {
+      watchdog.kick();
+      onProgress(meter.add(bytes));
+    });
+    const actual = await sha256Sri(content);
+    if (actual !== file.sha256) {
+      // For whoever has to find out which file it was; the screen does not need it.
+      console.error(`${file.url}: ${actual}, expected ${file.sha256}`);
+      throw new DownloadError(
+        "El detector de manos llegó dañado o cambiado, así que no se ejecutó. Probá con otra conexión o más tarde.",
+      );
+    }
+    return content;
   };
 
   try {
     onProgress({ phase: "connecting" });
     watchdog.kick();
-    // All the responses first and the bodies after: that way the total is known from the
-    // first byte that is shown, and the text does not change its unit halfway.
     const [bundle, wasmLoader, wasmBinary, model] = await Promise.all([
-      request(files.bundle),
-      request(files.wasmLoader),
-      request(files.wasmBinary),
-      request(files.model),
+      load(files.bundle),
+      load(files.wasmLoader),
+      load(files.wasmBinary),
+      load(files.model),
     ]);
-    const meter = new DownloadMeter([
-      files.bundle.bytes ?? announcedBytes(bundle),
-      files.wasmLoader.bytes ?? announcedBytes(wasmLoader),
-      files.wasmBinary.bytes ?? announcedBytes(wasmBinary),
-      files.model.bytes ?? announcedBytes(model),
-    ]);
-    const read = (response: Response, file: RemoteFile): Promise<Blob> =>
-      readBody(response, file.type, (bytes) => {
-        watchdog.kick();
-        onProgress(meter.add(bytes));
-      });
-    const blobs = await Promise.all([
-      read(bundle, files.bundle),
-      read(wasmLoader, files.wasmLoader),
-      read(wasmBinary, files.wasmBinary),
-      read(model, files.model),
-    ]);
-    return {
-      bundle: blobs[0],
-      wasmLoader: blobs[1],
-      wasmBinary: blobs[2],
-      model: blobs[3],
-    };
+    return { bundle, wasmLoader, wasmBinary, model };
   } catch (err: unknown) {
     // One file is enough to fail: the others are not worth the user's data any more.
     abort.abort();
@@ -160,14 +148,13 @@ export async function downloadModelFiles({
 }
 
 /**
- * Size the server announces, or `null` if it does not say or if it is the size of a
- * compressed body: what we count are the bytes that come out decompressed.
+ * SHA-256 of the file, in SRI format (`sha256-<base64>`). The `integrity` option of
+ * `fetch` does the same comparison, but it holds the response back until the last byte:
+ * there would be no progress to show, and a slow download would look like a dead one.
  */
-function announcedBytes(response: Response): number | null {
-  const encoding = response.headers.get("content-encoding");
-  if (encoding !== null && encoding !== "identity") return null;
-  const length = Number(response.headers.get("content-length") ?? NaN);
-  return Number.isInteger(length) && length > 0 ? length : null;
+async function sha256Sri(file: Blob): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return `sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}`;
 }
 
 async function readBody(

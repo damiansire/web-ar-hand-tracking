@@ -77,6 +77,25 @@ test.describe("pipeline cámara → worker → render", () => {
     await expect(page.getByRole("button", { name: "Activar cámara" })).toBeVisible();
   });
 
+  test("un archivo de MediaPipe cambiado no se ejecuta", async ({ page }) => {
+    let workers = 0;
+    page.on("worker", () => workers++);
+    await page.addInitScript(installFakeCamera);
+    // The loader is third-party code that would run next to the camera frames.
+    await page.route("**/vision_wasm_*internal.js", (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        headers: { "access-control-allow-origin": "*" },
+        body: "self.ModuleFactory = () => {};",
+      }),
+    );
+    await page.goto("/");
+    await page.getByRole("button", { name: "Activar cámara" }).click();
+
+    await expect(page.getByRole("alert")).toContainText("no se ejecutó");
+    expect(workers).toBe(0);
+  });
+
   test("con cámara denegada, la app degrada a la pantalla de error sin crashear", async ({
     page,
   }) => {
