@@ -1,33 +1,29 @@
 name: Hygiene Gate
 
-# Gate preventivo global (roastme 2026-07-17, items 1.3d + 3.3e): falla si queda
-# trackeado un .env, o un descartable de sesion tipo claude-scratch-*/temp_*/
-# rewrite<N>.py. Higiene dependiente del gate, no del habito (Netflix/Instagram).
+# Fails when something that is only for one computer gets into the repository.
 on:
   push:
-    branches: ["**"]
+    branches: ['**']
   pull_request:
 
 permissions:
   contents: read
 
 concurrency:
-  group: hygiene-gate-${{ github.ref }}
+  group: hygiene-gate-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   hygiene:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - name: Sin .env / claude-scratch-* / temp_* / rewrite[0-9]*.py trackeados
-        shell: bash
+      - name: No secrets, local folders or paths of somebody's computer
         run: |
-          set -e
-          MATCHES=$(git ls-files | grep -E '(^|/)\.env$|(^|/)claude-scratch-[^/]*$|(^|/)temp_[^/]*$|(^|/)rewrite[0-9]+\.py$' || true)
-          if [ -n "$MATCHES" ]; then
-            echo "Archivos trackeados que no deberian estar en el repo:"
-            echo "$MATCHES"
+          files=$(git -c core.quotePath=false ls-files | grep -E '(^|/)\.env($|\.)|^(\.claude|pruebas|feedback|tmp)/|(^|/)(claude-scratch-|temp_)|(^|/)rewrite[0-9]+\.py$' || true)
+          paths=$(git grep -nIE '[A-Za-z]:[\\/]+[Uu]sers[\\/]|[A-Za-z]--Users-|/(home|Users)/[A-Za-z0-9._-]+/' -- ':!.github/workflows/hygiene-gate.yml' ':!package-lock.json' || true)
+          if [ -n "$files$paths" ]; then
+            printf 'These should not be in the repository:\n%s\n%s\n' "$files" "$paths"
             exit 1
           fi
-          echo "OK: ningun patron prohibido trackeado."

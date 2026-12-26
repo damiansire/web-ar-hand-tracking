@@ -1,58 +1,66 @@
-name: Deploy
+name: Deploy to GitHub Pages
 
-# El deploy NO se dispara solo en push: espera a que el workflow de CI termine en
-# verde para el mismo commit (workflow_run con conclusion == 'success'). Así no se
-# puede publicar a producción con format/lint/typecheck/test/build en rojo —el
-# gate de calidad de CI también protege el paso a usuarios.
-#
-# Only CI runs that came from a push count: CI also runs weekly and by hand on the
-# default branch, and those have nothing new to publish.
+# After CI ends, not on push: what a check rejects is never published.
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
-    branches: [main, master]
   workflow_dispatch:
 
+# Only the `deploy` job can publish: `build` runs the install scripts of every dependency, and those
+# must not hold a token that writes to Pages.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    # After CI: only a green run of a push to the default branch. By hand: only from
-    # the default branch, to publish again without waiting for CI.
+    timeout-minutes: 15
+    # One at a time and in order, so that an older commit is never published over a newer one. The groups
+    # are on the jobs and not on the workflow because this workflow also starts, and does nothing, after the
+    # CI of a pull request: there it would take the place in the queue of a deploy that is waiting.
+    concurrency:
+      group: pages-build
+      cancel-in-progress: false
+    # CI also runs on pull requests, forks included. Without all of these conditions, a fork whose branch
+    # is called like the default one would get its code published here.
     if: >-
-      ${{ (github.event_name == 'workflow_dispatch' &&
-      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
-      (github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_branch == github.event.repository.default_branch &&
-      github.event.workflow_run.conclusion == 'success') }}
-    # On the job and not on the workflow: there, a run whose job is skipped would
-    # still cancel a deploy in progress.
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.head_branch == github.event.repository.default_branch &&
+       github.event.workflow_run.conclusion == 'success')
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The commit that CI approved, not the tip of the branch: by now there may be a newer one.
+          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Two deploys at once would fail.
     concurrency:
       group: pages
-      cancel-in-progress: true
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          # The commit that CI approved. On `workflow_run`, `github.sha` is the tip of
-          # the default branch, which may already be a newer push still being checked.
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist
       - id: deployment
         uses: actions/deploy-pages@v5

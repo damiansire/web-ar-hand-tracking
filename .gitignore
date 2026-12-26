@@ -1,14 +1,22 @@
+# Compiled output
+/dist
+
+# Node and tests
 node_modules/
-dist/
-*.local
+/test-results
+/playwright-report
+
+# Editors and system files
+.idea/
+.vscode/
 .DS_Store
-.vite/
-scripts/webgpu-smoke.png
-scripts/webgpu-smoke-chrome-*.png
-scripts/perf-harness-*.png
-# Reporte de una corrida FALLIDA del perf-harness: sirve para diagnosticarla, no
-# es evidencia de rendimiento, asi que no se versiona (la buena es results.md).
-docs/perf/results-failed.md
-test-results/
-playwright-report/
-coverage/
+Thumbs.db
+
+# Environment: nothing here needs a secret
+.env
+.env.*
+
+# Local only: captures, notes and agent sessions. A picture of a room or a person never goes in.
+/pruebas
+/feedback
+/.claude
