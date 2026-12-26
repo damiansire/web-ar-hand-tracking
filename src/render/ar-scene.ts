@@ -31,6 +31,7 @@ import { FigureRenderer } from "./figure-renderer";
 import { PerfGovernor, initialTierIndex } from "../domain/perf-governor";
 import type { FigureKind } from "../domain/figures";
 import type { NormalizedLandmark } from "../domain/hand-tracking";
+import type { Handedness } from "../domain/hand-side";
 import type { ExperienceKind } from "../domain/experiences";
 import { createExperience, type Experience, type ExperienceContext } from "./experiences";
 import { DEFAULT_CONTROLS, type ControlsState } from "../domain/controls";
@@ -71,6 +72,7 @@ export class ARScene {
 
   private figure: FigureKind = "cube";
   private hands: NormalizedLandmark[][] = [];
+  private handedness: readonly Handedness[] = [];
   private occlusionEnabled = DEFAULT_CONTROLS.occlusion;
 
   // Controles ajustables por el usuario. El estado inicial NO se transcribe acá:
@@ -253,8 +255,9 @@ export class ARScene {
     this.figureRenderer.setFigure(kind);
   }
 
-  setHands(hands: NormalizedLandmark[][]): void {
+  setHands(hands: NormalizedLandmark[][], handedness: readonly Handedness[]): void {
     this.hands = hands;
+    this.handedness = handedness;
   }
 
   /** Activa/desactiva la oclusión (figura por detrás al dar vuelta la mano). */
@@ -450,6 +453,7 @@ export class ARScene {
     this.figureRenderer.frame(
       {
         hands: this.hands,
+        handedness: this.handedness,
         figure: this.figure,
         mirrored: this.mirrored,
         sizeScale: this.sizeScale,

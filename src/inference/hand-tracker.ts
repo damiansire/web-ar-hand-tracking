@@ -6,6 +6,7 @@
  * cuadro en vuelo) y entregar los últimos landmarks vía callback.
  */
 import type { NormalizedLandmark } from "../domain/hand-tracking";
+import type { Handedness } from "../domain/hand-side";
 import type { WorkerRequest, WorkerResponse } from "./protocol";
 import type { LoadProgress } from "../domain/load-progress";
 import { supportsGpuDelegate } from "../domain/platform";
@@ -34,7 +35,11 @@ export interface InferenceHealth {
   readonly lastError: string | null;
 }
 
-export type HandsListener = (hands: NormalizedLandmark[][]) => void;
+/** The hands of one result and, in the same order, the label of each one. */
+export type HandsListener = (
+  hands: NormalizedLandmark[][],
+  handedness: readonly Handedness[],
+) => void;
 
 /** Aviso de que la inferencia dejó de funcionar (mensaje accionable para el usuario). */
 export type InferenceFailureListener = (message: string) => void;
@@ -304,7 +309,7 @@ export class HandTracker {
       // errores CONSECUTIVOS (una detección suelta que falla no es una avería).
       this.consecutiveDetectErrors = 0;
       this.stalls = 0;
-      this.listener?.(msg.hands);
+      this.listener?.(msg.hands, msg.handedness);
     } else if (msg.type === "detect-error") {
       // El cuadro en vuelo falló en el worker: liberamos el back-pressure para
       // no quedar trabados, y dejamos que el próximo cuadro reintente. No

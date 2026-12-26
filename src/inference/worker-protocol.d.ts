@@ -24,6 +24,12 @@ interface WorkerLandmark {
   readonly z: number;
 }
 
+/** Which hand of the person it is, and how sure the detector is (0.5 to 1). */
+interface WorkerHandedness {
+  readonly side: "Left" | "Right";
+  readonly score: number;
+}
+
 /** Arranque del worker: los archivos de MediaPipe ya descargados y gate de delegate. */
 interface WorkerInitRequest {
   type: "init";
@@ -59,4 +65,10 @@ type WorkerResponseMessage =
   | { type: "ready"; delegate: "GPU" | "CPU" }
   | { type: "init-error"; message: string }
   | { type: "detect-error"; timestamp: number; message: string }
-  | { type: "result"; timestamp: number; hands: WorkerLandmark[][] };
+  | {
+      type: "result";
+      timestamp: number;
+      hands: WorkerLandmark[][];
+      /** One per hand, in the same order. */
+      handedness: WorkerHandedness[];
+    };

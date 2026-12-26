@@ -15,3 +15,6 @@ export type WorkerResponse = WorkerResponseMessage;
 
 /** Landmark normalizado tal como viaja por el MessageChannel. */
 export type WireLandmark = WorkerLandmark;
+
+/** The label of one hand (left or right) as it crosses the MessageChannel. */
+export type WireHandedness = WorkerHandedness;

@@ -254,15 +254,21 @@ describe("HandTracker", () => {
     const w = worker();
     w.posted.length = 0;
 
-    const hands: number[] = [];
-    tracker.onHands(() => hands.push(1));
+    const results: unknown[] = [];
+    tracker.onHands((hands, handedness) => results.push({ hands, handedness }));
 
     await tracker.track(fakeVideo(), 1); // postea frame, gate ocupado
     expect(w.posted.some((m) => m.type === "frame")).toBe(true);
 
     const landmarks = [[{ x: 0.1, y: 0.2, z: 0 }]];
-    w.emit({ type: "result", timestamp: 1, hands: landmarks });
-    expect(hands).toEqual([1]); // listener notificado
+    const handedness = [{ side: "Left", score: 0.9 }] as const;
+    w.emit({
+      type: "result",
+      timestamp: 1,
+      hands: landmarks,
+      handedness: [...handedness],
+    });
+    expect(results).toEqual([{ hands: landmarks, handedness }]); // listener notificado
 
     // Gate liberado: el próximo track vuelve a postear.
     w.posted.length = 0;
@@ -389,7 +395,7 @@ describe("HandTracker: watchdog y señalización de fallos", () => {
     expect(tracker.getHealth().consecutiveDetectErrors).toBe(1);
 
     await tracker.track(fakeVideo(), 2);
-    worker.emit({ type: "result", timestamp: 2, hands: [] });
+    worker.emit({ type: "result", timestamp: 2, hands: [], handedness: [] });
     expect(tracker.getHealth().consecutiveDetectErrors).toBe(0);
   });
 });
