@@ -27,7 +27,8 @@ npm ci
 npm start
 ```
 
-[`AGENTS.md`](AGENTS.md) has the map and the rules.
+[`AGENTS.md`](AGENTS.md) has the map and the rules, and [`docs/choices.md`](docs/choices.md) how the seal is
+going to be read and how the picture gets into the call, with what was measured to decide it.
 
 ## Before this
 
