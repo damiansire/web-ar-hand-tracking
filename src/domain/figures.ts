@@ -3,13 +3,7 @@
  * Es data pura (sin Three.js) para poder testearla y reutilizarla en la UI.
  */
 export type FigureKind =
-  | "none"
-  | "square"
-  | "cube"
-  | "cylinder"
-  | "cone"
-  | "torus"
-  | "sphere";
+  "none" | "square" | "cube" | "cylinder" | "cone" | "torus" | "sphere";
 
 export interface FigureDef {
   readonly kind: FigureKind;

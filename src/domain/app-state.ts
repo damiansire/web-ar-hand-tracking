@@ -7,11 +7,7 @@
  * la UI sólo re-renderiza cuando el status realmente cambia.
  */
 export type AppStatus =
-  | "requesting-permission"
-  | "permission-denied"
-  | "loading-model"
-  | "ready"
-  | "error";
+  "requesting-permission" | "permission-denied" | "loading-model" | "ready" | "error";
 
 export interface AppState {
   readonly status: AppStatus;
