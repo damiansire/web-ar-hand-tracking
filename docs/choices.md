@@ -23,8 +23,30 @@ Only 15 of the 20 last long enough to count for one second. With 0.4 seconds, ti
 
 **Why the hand points lose:** with the fingers interlocked, MediaPipe takes the two hands for one. For nine of the ten people it found both in about a third of the pictures at most, and for four of them in none. Sealwork reads 10 anyway because it was also trained with one hand missing. **Why the ram counts:** it is almost the same seal, and one of the ten people does a tiger that the model calls ram.
 
-The rule: it starts at a score of 0.5, holds down to 0.3, forgives 250 ms, and needs one second. Ten readings
-per second are enough. One reading takes 21 ms on one thread of the processor, outside the browser.
+The rule: it starts at a score of 0.5, holds down to 0.3, forgives up to 250 ms between two good readings if
+there was a bad one in the middle, and needs one second. The next seal counts after two bad readings in a row,
+more than 250 ms after the last good one: one alone can be a mistake of the model, and would count the same
+seal twice. It is in `src/seal/rule.ts`.
+
+**In the browser** the model gives the same: in 200 pictures of those videos, no score moved more than 0.01.
+The page itself, with each seal played as its camera, also read 15 of 15. What changes is the time:
+
+| What runs the model, in Chrome                       | Middle time | One in twenty is over | Download, without the model |
+| ---------------------------------------------------- | ----------- | --------------------- | --------------------------- |
+| **ONNX Runtime Web, on one thread of the processor** | **78 ms**   | **94 ms**             | 15 MB                       |
+| The same, on four threads                            | 36 ms       | 38 ms                 | 15 MB                       |
+| ONNX Runtime Web with WebGPU, on the RTX 3060        | 13 ms       | 18 ms                 | 29 MB                       |
+
+One thread wins because it works the same everywhere: GitHub Pages cannot send the headers that more threads
+need, and WebGPU downloads twice as much and would share the graphics with the drawing. The Iris Xe was not
+measured with WebGPU.
+
+**How often it looks:** every 300 ms, and every 100 ms from the first sign of a seal until it is over. So the
+second starts to count up to 0.3 seconds after the hands are up. Ten times per second all
+the time would keep a thread busy for most of the call. With a third of the readings, the same videos give the
+same: 15 of 15, and none alone in 72 minutes. They also do with one every 300 ms the whole time, so a computer
+three times slower should still read it, only without forgiving a bad reading in the middle. One that takes more than a second for each reading cannot: the result
+that the person copies says how long each one took.
 
 **Limits:**
 
@@ -42,8 +64,7 @@ The drawing happens in a worker of the extension, which is another site for the 
 nor an `ImageBitmap` crosses from one to the other: only copied pixels do.
 
 **What we do differently:** jutsucam sends the frames to the extension and back during the whole call. Here
-the camera goes through untouched, and the extension only gets a copy ten times per second to look for the
-seal. The full trip starts with the seal and ends when the person is back.
+the camera goes through untouched, and the extension only gets the copies it needs to look for the seal. The full trip starts with the seal and ends when the person is back.
 
 | At 1280x720, on the Iris Xe                       | Middle value | One in twenty is over |
 | ------------------------------------------------- | ------------ | --------------------- |

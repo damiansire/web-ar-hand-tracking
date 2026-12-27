@@ -1,1 +1,3 @@
 * text=auto eol=lf
+# Thousands of lines from others, copied as they are: nobody reads them as a change.
+src/site/public/licenses-onnxruntime.txt -diff linguist-vendored

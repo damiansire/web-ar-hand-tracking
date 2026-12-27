@@ -26,6 +26,9 @@
     "printWidth": 100,
     "singleQuote": true
   },
+  "dependencies": {
+    "onnxruntime-web": "^1.31.1"
+  },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
