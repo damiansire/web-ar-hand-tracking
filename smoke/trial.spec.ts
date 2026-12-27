@@ -12,6 +12,8 @@ interface Seen {
   seal: boolean;
   /** As when a phone goes from lying down to standing up. */
   turned: boolean;
+  /** How far the person is from the middle, in pixels. */
+  aside: number;
 }
 
 declare global {
@@ -19,6 +21,10 @@ declare global {
     seen: Seen;
     /** Every camera the page got. */
     cameras: MediaStream[];
+    /** How many times something that is not a tone was heard. */
+    noises: number;
+    /** From now on, the clock of the page goes this many times faster. */
+    setSpeed: (speed: number) => void;
   }
 }
 
@@ -28,8 +34,19 @@ const SKIN = [233, 180, 143];
 async function fakeCamera(page: Page): Promise<void> {
   await page.addInitScript(
     ({ hands, skin }) => {
-      window.seen = { person: true, seal: false, turned: false };
+      window.seen = { person: true, seal: false, turned: false, aside: 0 };
       window.cameras = [];
+      window.noises = 0;
+      const real = performance.now.bind(performance);
+      const clock = { from: 0, base: 0, speed: 1 };
+      performance.now = () => clock.base + (real() - clock.from) * clock.speed;
+      window.setSpeed = (speed) => {
+        Object.assign(clock, { base: performance.now(), from: real(), speed });
+      };
+      window.AudioBufferSourceNode.prototype.start = function (when) {
+        window.noises++;
+        AudioScheduledSourceNode.prototype.start.call(this, when);
+      };
       const seal = new Image();
       seal.src = `data:image/svg+xml,${encodeURIComponent(hands)}`;
       const canvas = document.createElement('canvas');
@@ -42,7 +59,7 @@ async function fakeCamera(page: Page): Promise<void> {
         pencil.fillRect(x, y, width, height);
       };
       const draw = () => {
-        const { person, seal: doesSeal, turned } = window.seen;
+        const { person, seal: doesSeal, turned, aside } = window.seen;
         if (canvas.width !== (turned ? 720 : 1280)) {
           canvas.width = turned ? 720 : 1280;
           canvas.height = turned ? 1280 : 720;
@@ -60,6 +77,7 @@ async function fakeCamera(page: Page): Promise<void> {
         }
         box('#6e3f35', 0, 560, 1280, 160);
         if (!person) return;
+        pencil.translate(aside, 0);
         pencil.fillStyle = `rgb(${skin.join(' ')})`;
         pencil.beginPath();
         pencil.ellipse(640, 190, 120, 150, 0, 0, 7);
@@ -89,22 +107,107 @@ const see = (page: Page, seen: Partial<Seen>) =>
 
 const press = (page: Page, name: string) => page.getByRole('button', { name }).click();
 
-/** Whether there is a face where the person sits, in what the page shows and not in the camera. */
+/** The colour of one pixel of what the page shows, and not of the camera. */
+const colourAt = (page: Page, x: number, y: number) =>
+  page.evaluate(
+    ([x, y]) => {
+      const cover = document.querySelector('canvas');
+      const video = document.querySelector('video');
+      const shown = cover?.hidden === false ? cover : video;
+      const pencil = new OffscreenCanvas(1280, 720).getContext('2d');
+      if (!shown || !pencil) throw new Error('Nothing is shown');
+      pencil.drawImage(shown, 0, 0, 1280, 720);
+      const [red = 0, green = 0, blue = 0] = pencil.getImageData(x, y, 1, 1).data;
+      return [red, green, blue] as const;
+    },
+    [x, y] as const,
+  );
+
+/** How near to white is the whitest pixel around here, from 0 to 255. Smoke is grey in its folds. */
+const whitestNear = (page: Page, x: number, y: number) =>
+  page.evaluate(
+    ([x, y]) => {
+      const cover = document.querySelector('canvas');
+      const video = document.querySelector('video');
+      const shown = cover?.hidden === false ? cover : video;
+      const pencil = new OffscreenCanvas(1280, 720).getContext('2d');
+      if (!shown || !pencil) throw new Error('Nothing is shown');
+      pencil.drawImage(shown, 0, 0, 1280, 720);
+      const { data } = pencil.getImageData(x - 24, y - 24, 48, 48);
+      let whitest = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        whitest = Math.max(whitest, Math.min(...data.subarray(i, i + 3)));
+      }
+      return whitest;
+    },
+    [x, y] as const,
+  );
+
+/** Whether there is a face where the person sits. */
 const expectFace = (page: Page, isThere: boolean) =>
   expect
     .poll(async () => {
-      const colour = await page.evaluate(() => {
-        const cover = document.querySelector('canvas');
-        const video = document.querySelector('video');
-        const shown = cover?.hidden === false ? cover : video;
-        const pencil = new OffscreenCanvas(1280, 720).getContext('2d');
-        if (!shown || !pencil) throw new Error('Nothing is shown');
-        pencil.drawImage(shown, 0, 0, 1280, 720);
-        return [...pencil.getImageData(640, 190, 1, 1).data.slice(0, 3)];
-      });
+      const colour = await colourAt(page, 640, 190);
       return SKIN.every((part, i) => Math.abs(part - (colour[i] ?? 0)) < 25);
     })
     .toBe(isThere);
+
+/** Whether there is a log where the person was: what is behind it, and what they wear, is blue. */
+const expectLog = (page: Page, isThere: boolean, x = 640) =>
+  expect
+    .poll(async () => {
+      const [, green, blue] = await colourAt(page, x, 480);
+      return green > blue;
+    })
+    .toBe(isThere);
+
+/** The last colour that was painted here, once the camera is seen again. */
+const lastPainted = (page: Page, x: number, y: number) =>
+  page.evaluate(
+    ([x, y]) =>
+      new Promise<readonly number[]>((resolve) => {
+        const pencil = new OffscreenCanvas(1280, 720).getContext('2d', {
+          willReadFrequently: true,
+        });
+        let last: readonly number[] = [];
+        const look = () => {
+          const cover = document.querySelector('canvas');
+          if (!cover || !pencil || cover.hidden) {
+            resolve(last);
+            return;
+          }
+          pencil.drawImage(cover, 0, 0, 1280, 720);
+          last = [...pencil.getImageData(x, y, 1, 1).data];
+          requestAnimationFrame(look);
+        };
+        look();
+      }),
+    [x, y] as const,
+  );
+
+/**
+ * Does the seal, and waits for something almost white here. Only the window of the room is. From the moment they
+ * turn everything goes slowly, or a slow machine would paint the smoke between two looks.
+ */
+async function sealUntilSmoke(page: Page, turned: string, x = 640, y = 190): Promise<void> {
+  await page.evaluate((turned) => {
+    const hint = document.querySelector('.hint');
+    if (!hint) throw new Error('No hint');
+    const watch = new MutationObserver(() => {
+      if (hint.textContent !== turned) return;
+      window.setSpeed(0.1);
+      watch.disconnect();
+    });
+    watch.observe(hint, { childList: true, characterData: true, subtree: true });
+  }, turned);
+  await see(page, { seal: true });
+  await expect
+    .poll(() => whitestNear(page, x, y), { intervals: [50], timeout: 30_000 })
+    .toBeGreaterThan(190);
+  await page.evaluate(() => {
+    window.setSpeed(1);
+  });
+}
 
 /** Looks in every frame: `expect` looks once per second after a while, and the seal could be over. */
 const untilHeld = (page: Page, holding: string) =>
@@ -158,9 +261,12 @@ test('the seal makes the person vanish, and brings them back', async ({ page, ba
   await expect(page.getByText(texts.looking)).toBeVisible();
 
   for (let time = 0; time < 2; time++) {
-    await see(page, { seal: true });
-    await expect(page.getByText(texts.gone)).toBeVisible({ timeout: 15_000 });
+    await sealUntilSmoke(page, texts.gone);
+    await expect(page.getByText(texts.gone)).toBeVisible();
     await expectFace(page, false);
+    await expectLog(page, true);
+    // The smoke, and the log that lands and jumps.
+    expect(await page.evaluate(() => window.noises)).toBe(time * 4 + 3);
     // Still held: it does not count again until the hands go down.
     await page.waitForTimeout(1_500);
     await see(page, { seal: false });
@@ -168,12 +274,18 @@ test('the seal makes the person vanish, and brings them back', async ({ page, ba
     await expect(page.getByText(texts.gone)).toBeVisible();
     await expectFace(page, false);
 
-    await see(page, { seal: true });
-    await expect(page.getByText(texts.back)).toBeVisible({ timeout: 15_000 });
+    const last = lastPainted(page, 640, 650);
+    await sealUntilSmoke(page, texts.back);
+    await expect(page.getByText(texts.back)).toBeVisible();
     await expectFace(page, true);
+    expect(await page.evaluate(() => window.noises)).toBe(time * 4 + 4);
+    // What they wear is blue: the log went away inside the smoke, and not with it.
+    const [, green = 0, blue = 0] = await last;
+    expect(blue).toBeGreaterThan(green + 20);
     // Here again, what is seen is the camera and not a painting of it.
     await expect(page.locator('canvas')).toBeHidden();
     await see(page, { seal: false });
+    await expectLog(page, false);
     await page.waitForTimeout(1_000);
   }
   await press(page, texts.off);
@@ -222,7 +334,8 @@ test('without sound or a cut they vanish anyway, and can take another photo', as
   });
   await page.goto('./');
   await getReady(page);
-  await see(page, { seal: true });
+  // Nobody knows where the person is, and the smoke covers the corners too.
+  await sealUntilSmoke(page, texts.gone, 40, 60);
   await expect(page.getByText(texts.gone)).toBeVisible({ timeout: 15_000 });
   await expectFace(page, false);
   await see(page, { seal: false, person: false });
@@ -233,6 +346,125 @@ test('without sound or a cut they vanish anyway, and can take another photo', as
   await see(page, { person: true, seal: true });
   await expect(page.getByText(texts.gone)).toBeVisible({ timeout: 15_000 });
   await expectFace(page, false);
+});
+
+test('without graphics for the smoke they vanish anyway', async ({ page, baseURL }) => {
+  const problems = watchProblems(page, baseURL);
+  await fakeCamera(page);
+  await page.addInitScript(() => {
+    window.OffscreenCanvas = class extends OffscreenCanvas {
+      override getContext(kind: string, options?: unknown): never {
+        return (kind === 'webgl2' ? null : super.getContext(kind as '2d', options)) as never;
+      }
+    };
+  });
+  await page.goto('./');
+  await getReady(page);
+  await see(page, { seal: true });
+  await expect(page.getByText(texts.gone)).toBeVisible({ timeout: 15_000 });
+  await expectFace(page, false);
+  await expectLog(page, false);
+  expect(problems).toEqual([]);
+});
+
+test('when the graphics stop they vanish anyway', async ({ page }) => {
+  await fakeCamera(page);
+  await page.addInitScript(() => {
+    window.OffscreenCanvas = class extends OffscreenCanvas {
+      override getContext(kind: string, options?: unknown): never {
+        const pencil = super.getContext(kind as 'webgl2', options);
+        if (kind === 'webgl2') {
+          window.addEventListener('graphics-stop', () => {
+            pencil?.getExtension('WEBGL_lose_context')?.loseContext();
+          });
+        }
+        return pencil as never;
+      }
+    };
+  });
+  await page.goto('./');
+  await getReady(page);
+  await page.evaluate(() => window.dispatchEvent(new Event('graphics-stop')));
+  await see(page, { seal: true });
+  await expect(page.getByText(texts.gone)).toBeVisible({ timeout: 15_000 });
+  await expectFace(page, false);
+  // Neither the log nor its shadow on the floor.
+  await page.waitForTimeout(1_000);
+  await expectLog(page, false);
+  const [floor, underLog] = [await colourAt(page, 340, 712), await colourAt(page, 640, 712)];
+  expect(underLog).toEqual(floor);
+  expect(await page.evaluate(() => window.noises)).toBe(0);
+});
+
+test('can be ended while the graphics get ready', async ({ page, baseURL }) => {
+  const problems = watchProblems(page, baseURL);
+  await fakeCamera(page);
+  await page.addInitScript(() => {
+    // The browser of the tests cannot say that a program is not ready, so here it always says that.
+    const NOT_READY = 'KHR_parallel_shader_compile';
+    window.OffscreenCanvas = class extends OffscreenCanvas {
+      override getContext(kind: string, options?: unknown): never {
+        const gl = super.getContext(kind as 'webgl2', options);
+        if (kind !== 'webgl2' || !gl) return gl as never;
+        const extension = gl.getExtension.bind(gl) as (name: string) => unknown;
+        return Object.assign(gl, {
+          getExtension: (name: string) =>
+            name === NOT_READY ? { COMPLETION_STATUS_KHR: 0x91b1 } : extension(name),
+          getProgramParameter: () => false,
+        }) as never;
+      }
+    };
+    // It gives up after a while, and here only the button may end it.
+    AbortSignal.timeout = () => new AbortController().signal;
+  });
+  await page.goto('./');
+  await takePhoto(page);
+  await press(page, texts.empty);
+  await expect(page.getByText(texts.loading)).toBeVisible();
+  // By now the models are there, and only the graphics are missing.
+  await page.waitForTimeout(4_000);
+  await expect(page.getByText(texts.loading)).toBeVisible();
+  await press(page, texts.off);
+  await expect(page.getByText(texts.cameraOff)).toBeVisible({ timeout: 2_000 });
+  await expectAllOff(page);
+  expect(problems).toEqual([]);
+});
+
+test('for who asks for less motion there is a log, and no smoke', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await fakeCamera(page);
+  await page.goto('./');
+  await getReady(page);
+  let whitest = 0;
+  await see(page, { seal: true });
+  const gone = page.getByText(texts.gone);
+  while (!(await gone.isVisible())) await page.waitForTimeout(20);
+  for (let look = 0; look < 15; look++) {
+    whitest = Math.max(whitest, await whitestNear(page, 640, 190));
+  }
+  expect(whitest).toBeLessThan(190);
+  await expectFace(page, false);
+  await expectLog(page, true);
+  expect(await page.evaluate(() => window.noises)).toBe(0);
+});
+
+test('the smoke covers the log too when they come back in another place', async ({ page }) => {
+  await fakeCamera(page);
+  await page.goto('./');
+  await getReady(page);
+  // Without a cut the log falls in the middle, so here it is waited for much longer.
+  await page.evaluate(() => {
+    const wait = window.setTimeout.bind(window);
+    window.setTimeout = ((then: () => void, time = 0) =>
+      wait(then, time < 1_000 ? time : time * 10)) as typeof setTimeout;
+  });
+  await see(page, { seal: true, aside: -300 });
+  await expect(page.getByText(texts.gone)).toBeVisible({ timeout: 15_000 });
+  await expectLog(page, true, 340);
+  await see(page, { seal: false, aside: 300 });
+  await page.waitForTimeout(2_500);
+  await sealUntilSmoke(page, texts.back, 340, 480);
+  await expect(page.getByText(texts.back)).toBeVisible();
 });
 
 test('when the picture turns it asks for another photo, and shows nobody who is gone', async ({

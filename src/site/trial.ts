@@ -2,15 +2,20 @@ import { CutAhead, throwAway } from '../room/ahead';
 import { Cutter } from '../room/cutter';
 import { Vanish } from '../room/vanish';
 import { SealReader } from '../seal/reader';
+import { FALL } from '../ways/log';
+import { LogAndSmoke } from '../ways/log-and-smoke';
 import { CameraError, closeCamera, openCamera, showCamera, wentOff } from './camera';
 import { takePhoto } from './photo';
-import { Beeper } from './sound';
+import { Sounds } from './sound';
 import type { Stage } from './stage';
 import type { Texts } from './texts';
 import { watchVideo } from './watch';
 
 /** How long a cut can be waited for once the seal is done, in milliseconds. After that, they leave without. */
 const LATE = 1500;
+
+/** How long the graphics can take to be ready, in milliseconds. They start before the photo is taken. */
+const SLOW = 10_000;
 
 /** One trial, from asking for the camera until it is off again. `off` ends it early. */
 export async function runTrial(stage: Stage, texts: Texts, off: AbortSignal): Promise<void> {
@@ -20,7 +25,7 @@ export async function runTrial(stage: Stage, texts: Texts, off: AbortSignal): Pr
   };
   off.addEventListener('abort', end);
   // Here, and not when it is needed: some browsers only let a click start a sound.
-  const beeper = new Beeper();
+  const sounds = new Sounds();
   const reader = new SealReader();
   const cutter = new Cutter();
   // Whatever was waiting for them fails at once, so nobody waits for a model that nobody wants.
@@ -28,6 +33,7 @@ export async function runTrial(stage: Stage, texts: Texts, off: AbortSignal): Pr
     reader.close();
     cutter.close();
   });
+  const openingWay = openWay(stop.signal);
   let camera: MediaStream | undefined;
   let failure: unknown;
 
@@ -49,7 +55,7 @@ export async function runTrial(stage: Stage, texts: Texts, off: AbortSignal): Pr
         stage.film({ hint: ask, main: texts.takePhoto });
         await stage.press(stop.signal);
       }
-      const photo = await takePhoto(stage, texts, beeper, stop.signal);
+      const photo = await takePhoto(stage, texts, sounds, stop.signal);
       try {
         stage.film({ hint: texts.loading });
         await opening;
@@ -57,7 +63,9 @@ export async function runTrial(stage: Stage, texts: Texts, off: AbortSignal): Pr
         await ahead.free();
         // If it stopped working, they leave without a cut.
         await cutter.keep(await createImageBitmap(photo)).catch(() => undefined);
-        const round = { photo, reader, ahead, stop: stop.signal };
+        const way = await openingWay;
+        stop.signal.throwIfAborted();
+        const round = { photo, reader, ahead, way, sounds, stop: stop.signal };
         ask = (await comeAndGo(stage, texts, round)) === 'turned' ? texts.turned : undefined;
       } finally {
         photo.close();
@@ -72,7 +80,8 @@ export async function runTrial(stage: Stage, texts: Texts, off: AbortSignal): Pr
 
   const unplugged = camera !== undefined && wentOff(camera);
   end();
-  beeper.close();
+  sounds.close();
+  void openingWay.then((way) => way?.close());
   stage.show();
   stage.video.srcObject = null;
   if (camera) closeCamera(camera);
@@ -83,25 +92,42 @@ export async function runTrial(stage: Stage, texts: Texts, off: AbortSignal): Pr
   else stage.end(texts.cameraOff);
 }
 
+/** Without graphics for it, nobody is told: the person fades, which is also a way of leaving. */
+async function openWay(stop: AbortSignal): Promise<LogAndSmoke | undefined> {
+  let way: LogAndSmoke | undefined;
+  try {
+    way = new LogAndSmoke({ calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
+    await way.open(AbortSignal.any([stop, AbortSignal.timeout(SLOW)]));
+    return way;
+  } catch (error) {
+    way?.close();
+    if (!stop.aborted) console.info('They fade, without smoke or a log.', error);
+    return undefined;
+  }
+}
+
 interface Round {
   readonly photo: ImageBitmap;
   readonly reader: SealReader;
   readonly ahead: CutAhead;
+  readonly way: LogAndSmoke | undefined;
+  readonly sounds: Sounds;
   readonly stop: AbortSignal;
 }
 
 /** The seal makes the person vanish, and the next one brings them back. Until another photo is needed. */
 async function comeAndGo(stage: Stage, texts: Texts, round: Round): Promise<'retake' | 'turned'> {
-  const { photo, reader, ahead, stop } = round;
+  const { photo, reader, ahead, way, sounds, stop } = round;
   const { video } = stage;
   const over = new AbortController();
   const signal = AbortSignal.any([stop, over.signal]);
-  const vanish = new Vanish(photo);
+  const vanish = new Vanish(photo, way);
   const size = { width: photo.width, height: photo.height };
   let why: 'retake' | 'turned' = 'retake';
   let hint = texts.looking;
   let turning = false;
   let again = false;
+  let next = 0;
 
   /** A phone that turned has another room in the picture, and the photo is of no use. */
   const hasTurned = () =>
@@ -121,7 +147,7 @@ async function comeAndGo(stage: Stage, texts: Texts, round: Round): Promise<'ret
     stage.paint(size, (pencil) => {
       vanish.paint(pencil, video, size, now);
     });
-    if (vanish.moving(now)) requestAnimationFrame(paint);
+    if (vanish.moving(now)) next = requestAnimationFrame(paint);
   };
 
   const turn = async () => {
@@ -136,7 +162,13 @@ async function comeAndGo(stage: Stage, texts: Texts, round: Round): Promise<'ret
     vanish.turn(cut, performance.now());
     hint = vanish.gone ? texts.gone : texts.back;
     stage.hint(hint);
+    // Whoever turns again before the last one ends would be painted twice in each frame.
+    cancelAnimationFrame(next);
     paint();
+    // After painting: whatever happens to the sound, they are gone.
+    if (!way?.isLoud) return;
+    sounds.smoke();
+    if (vanish.gone) sounds.log(FALL.land / 1000);
   };
 
   signal.addEventListener('abort', () => {

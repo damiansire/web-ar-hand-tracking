@@ -1,4 +1,4 @@
-import type { Beeper } from './sound';
+import type { Sounds } from './sound';
 import type { Stage } from './stage';
 import type { Texts } from './texts';
 
@@ -12,7 +12,7 @@ const COUNT = 5;
 export async function takePhoto(
   stage: Stage,
   texts: Texts,
-  beeper: Beeper,
+  sounds: Sounds,
   signal: AbortSignal,
 ): Promise<ImageBitmap> {
   try {
@@ -20,14 +20,14 @@ export async function takePhoto(
       stage.film({ hint: texts.stepOut });
       for (let left = COUNT; left > 0; left--) {
         stage.countDown(left);
-        beeper.tick();
+        sounds.tick();
         await second(signal);
       }
       stage.countDown();
       const photo = await createImageBitmap(stage.video);
       let isEmpty = false;
       try {
-        beeper.done();
+        sounds.done();
         stage.show(photo);
         stage.film({ hint: texts.isEmpty, main: texts.empty, retake: texts.retake });
         isEmpty = (await stage.press(signal)) === 'main';
