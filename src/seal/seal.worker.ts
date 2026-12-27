@@ -1,4 +1,5 @@
 import * as ort from 'onnxruntime-web/wasm';
+import type { Failed } from '../worker/asker';
 import type { Answer, Question } from './messages';
 import modelUrl from './model/yolox-nano.onnx?url';
 import { fit, GREY, SIDE, toInput } from './picture';
@@ -37,7 +38,7 @@ async function read(picture: ImageBitmap): Promise<Answer> {
 }
 
 async function answer(question: Question): Promise<void> {
-  let answer: Answer;
+  let answer: Answer | Failed;
   try {
     answer = question.ask === 'open' ? await open() : await read(question.picture);
   } catch (error) {
