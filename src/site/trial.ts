@@ -212,6 +212,7 @@ async function comeAndGo(stage: Stage, texts: Texts, round: Round): Promise<'ret
     });
   } finally {
     over.abort();
+    sounds.hush();
     stage.show();
     vanish.close();
   }

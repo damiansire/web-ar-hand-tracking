@@ -1,6 +1,8 @@
 /** What is heard: the count, for somebody who is out of the picture, and how they leave. */
 export class Sounds {
   readonly #sound = openSound();
+  /** What is being heard, and what is to be heard later. */
+  readonly #playing = new Set<AudioScheduledSourceNode>();
 
   tick(): void {
     this.#beep(660, 0.09);
@@ -35,6 +37,12 @@ export class Sounds {
     }
   }
 
+  /** Ends all sounds, also the ones that were to come: nobody hears a log land when it is not there anymore. */
+  hush(): void {
+    for (const source of this.#playing) source.stop();
+    this.#playing.clear();
+  }
+
   close(): void {
     void this.#sound?.close();
   }
@@ -49,7 +57,7 @@ export class Sounds {
     const tone = sound.createOscillator();
     slide(tone.frequency, note, sound);
     tone.connect(fade(note, sound));
-    play(tone, note, sound);
+    this.#play(tone, note, sound);
   }
 
   /** Air, or the noise of two things that touch. */
@@ -69,7 +77,15 @@ export class Sounds {
     filter.type = note.kind;
     slide(filter.frequency, note, sound);
     air.connect(filter).connect(fade(note, sound));
-    play(air, note, sound);
+    this.#play(air, note, sound);
+  }
+
+  #play(source: AudioScheduledSourceNode, { wait, seconds }: Note, sound: AudioContext): void {
+    source.start(sound.currentTime + wait);
+    source.stop(sound.currentTime + wait + seconds);
+    // Now, and not before: one that did not start cannot be stopped.
+    this.#playing.add(source);
+    source.addEventListener('ended', () => this.#playing.delete(source));
   }
 }
 
@@ -95,15 +111,6 @@ function fade({ wait, seconds, volume }: Note, sound: AudioContext): GainNode {
   loud.gain.exponentialRampToValueAtTime(0.001, start + seconds);
   loud.connect(sound.destination);
   return loud;
-}
-
-function play(
-  source: AudioScheduledSourceNode,
-  { wait, seconds }: Note,
-  sound: AudioContext,
-): void {
-  source.start(sound.currentTime + wait);
-  source.stop(sound.currentTime + wait + seconds);
 }
 
 /** Without sound, all of this can still be seen. */
