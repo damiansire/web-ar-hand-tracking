@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="dark" />
+    <title>Vanish from the call</title>
+    <link rel="stylesheet" href="./panel.css" />
+  </head>
+  <body>
+    <header>
+      <h1></h1>
+      <button class="hide quiet" type="button"></button>
+    </header>
+    <div class="pictures" hidden>
+      <figure class="photo">
+        <img alt="" />
+        <figcaption></figcaption>
+      </figure>
+      <figure class="now">
+        <canvas></canvas>
+        <figcaption></figcaption>
+      </figure>
+      <p class="left-seconds" aria-hidden="true" hidden></p>
+    </div>
+    <div class="says">
+      <div class="drawing" role="img" hidden></div>
+      <p class="hint" role="status"></p>
+    </div>
+    <progress max="1" value="0" hidden></progress>
+    <div class="buttons">
+      <button class="main" type="button" hidden></button>
+      <button class="retake quiet" type="button" hidden></button>
+    </div>
+    <p class="privacy" hidden></p>
+    <script type="module" src="./panel.ts"></script>
+  </body>
+</html>
