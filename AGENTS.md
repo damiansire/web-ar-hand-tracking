@@ -11,12 +11,13 @@ with a hand seal, and its public page, where anybody can vanish in front of thei
 | `src/seal/`   | Reads the seal: the model, the worker that runs it and the rule that says when it counts                                         |
 | `src/room/`   | Cuts the person out with the photo of the empty room, gives that photo the light of now, and paints how they leave and come back |
 | `src/ways/`   | The ways of leaving, each with what it paints. Today, a cloud of smoke and a log                                                 |
+| `src/say/`    | How to talk to the person: in which language, and the sounds                                                                     |
 | `src/worker/` | How to ask a worker something without waiting for ever                                                                           |
 | `smoke/`      | The build, opened in a real browser                                                                                              |
 | `docs/`       | [`choices.md`](docs/choices.md): what was compared, what was chosen and what is open                                             |
 
-The extension gets its own folder when it arrives. `src/seal/`, `src/room/`, `src/ways/` and `src/worker/` are what
-the page and the extension share, so they do not import from either of them.
+The extension gets its own folder when it arrives. `src/seal/`, `src/room/`, `src/ways/`, `src/say/` and `src/worker/` are
+what the page and the extension share, so they do not import from either of them.
 
 ## Rules
 
@@ -28,7 +29,7 @@ the page and the extension share, so they do not import from either of them.
 - **One seal, held for one second.** It must not go off while somebody talks: a change to how it is read is
   measured again, with people doing the seal and with people talking.
 - **No picture of a person or of a room in the repository,** not even as a test. In `smoke/`, who is in front
-  of the camera is a drawing, with the hands of `src/site/seal.svg`.
+  of the camera is a drawing, with the hands of `src/seal/seal.svg`.
 - Code from others comes in with its license notice, in `src/site/public/licenses.txt`, and only when the
   license allows it. No drawings, sounds
   or music from a series, and no name of one in what a person reads.

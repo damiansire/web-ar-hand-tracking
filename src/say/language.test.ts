@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { pickLanguage } from './texts';
+import { pickLanguage } from './language';
 
 test.each([
   { preferred: ['es-UY', 'en'], language: 'es' },

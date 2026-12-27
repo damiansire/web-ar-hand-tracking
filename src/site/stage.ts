@@ -1,8 +1,8 @@
 import type { Size } from '../room/size';
 import { RULE } from '../seal/rule';
-import type { Look } from './watch';
+import drawing from '../seal/seal.svg?raw';
+import type { Look } from '../seal/watch';
 import { placeHands } from './place';
-import drawing from './seal.svg?raw';
 import type { Texts } from './texts';
 
 type Scene = 'invite' | 'wait' | 'film' | 'end';

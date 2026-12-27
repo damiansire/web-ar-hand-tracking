@@ -1,5 +1,5 @@
 import { capture } from '../room/capture';
-import type { Sounds } from './sound';
+import type { Sounds } from '../say/sound';
 import type { Stage } from './stage';
 import type { Texts } from './texts';
 

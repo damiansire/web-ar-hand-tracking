@@ -1,19 +1,18 @@
-import { CutAhead, throwAway } from '../room/ahead';
-import { Cutter } from '../room/cutter';
+import { CutAhead } from '../room/ahead';
 import { glance } from '../room/capture';
+import { Cutter } from '../room/cutter';
+import { Leaving, type Moment } from '../room/leaving';
 import { Vanish } from '../room/vanish';
+import { Sounds } from '../say/sound';
+import { fit } from '../seal/picture';
 import { SealReader } from '../seal/reader';
+import { watchSeal, type Glimpse, type Look } from '../seal/watch';
 import { FALL } from '../ways/log';
 import { LogAndSmoke } from '../ways/log-and-smoke';
 import { CameraError, closeCamera, openCamera, showCamera, wentOff } from './camera';
 import { takePhoto } from './photo';
-import { Sounds } from './sound';
 import type { Stage } from './stage';
 import type { Texts } from './texts';
-import { watchVideo } from './watch';
-
-/** How long a cut can be waited for once the seal is done, in milliseconds. After that, they leave without. */
-const LATE = 1500;
 
 /** How long the graphics can take to be ready, in milliseconds. They start before the photo is taken. */
 const SLOW = 10_000;
@@ -125,18 +124,7 @@ async function comeAndGo(stage: Stage, texts: Texts, round: Round): Promise<'ret
   const vanish = new Vanish(photo, way);
   const size = { width: photo.width, height: photo.height };
   let why: 'retake' | 'turned' = 'retake';
-  let hint = texts.looking;
-  let turning = false;
-  let again = false;
   let next = 0;
-
-  /** A phone that turned has another room in the picture, and the photo is of no use. */
-  const hasTurned = () =>
-    Math.abs((video.videoWidth * size.height) / (video.videoHeight * size.width) - 1) > 0.02;
-  const askForAnother = () => {
-    why = 'turned';
-    over.abort();
-  };
 
   const paint = () => {
     const now = performance.now();
@@ -151,32 +139,33 @@ async function comeAndGo(stage: Stage, texts: Texts, round: Round): Promise<'ret
     if (vanish.moving(now)) next = requestAnimationFrame(paint);
   };
 
-  const turn = async () => {
-    turning = true;
-    const cut = await ahead.take(LATE);
-    turning = false;
-    if (!signal.aborted && hasTurned()) askForAnother();
-    if (signal.aborted) {
-      throwAway(cut);
-      return;
-    }
-    vanish.turn(cut, performance.now());
-    hint = vanish.gone ? texts.gone : texts.back;
-    stage.hint(hint);
-    // Whoever turns again before the last one ends would be painted twice in each frame.
-    cancelAnimationFrame(next);
-    paint();
-    // After painting: whatever happens to the sound, they are gone.
-    if (!way?.isLoud) return;
-    sounds.smoke();
-    if (vanish.gone) sounds.log(FALL.land / 1000);
+  const scene = {
+    /** A phone that turned has another room in the picture. */
+    hasTurned: () =>
+      Math.abs((video.videoWidth * size.height) / (video.videoHeight * size.width) - 1) > 0.02,
+    askForAnother: () => {
+      why = 'turned';
+      over.abort();
+    },
+    tell: (moment: Moment) => {
+      stage.hint(texts[moment]);
+    },
+    follow: (look: Look) => {
+      stage.ring(look);
+    },
+    turned: () => {
+      // Whoever turns again before the last one ends would be painted twice in each frame.
+      cancelAnimationFrame(next);
+      paint();
+      // After painting: whatever happens to the sound, they are gone.
+      if (!way?.isLoud) return;
+      sounds.smoke();
+      if (vanish.gone) sounds.log(FALL.land / 1000);
+    },
   };
 
-  signal.addEventListener('abort', () => {
-    ahead.drop();
-  });
   stage.show();
-  stage.film({ hint, retake: texts.retake });
+  stage.film({ hint: texts.looking, retake: texts.retake });
   void stage.press(signal).then(
     () => {
       over.abort();
@@ -184,32 +173,15 @@ async function comeAndGo(stage: Stage, texts: Texts, round: Round): Promise<'ret
     () => undefined,
   );
   try {
-    await watchVideo(video, reader, signal, (look) => {
-      // Whoever starts another seal while the cut arrives thinks that the first one did not count.
-      if (turning || (again && look.held > 0)) {
-        again = true;
-        return;
-      }
-      again = false;
-      stage.ring(look);
-      if (hasTurned()) {
-        // Who is gone does not come back because of that.
-        if (!vanish.gone || look.fired) {
-          askForAnother();
-          return;
-        }
-        ahead.drop();
-        stage.hint(hint);
-        return;
-      }
-      if (look.fired) {
-        void turn();
-        return;
-      }
-      if (look.held > 0) ahead.start();
-      else ahead.drop();
-      stage.hint(look.held > 0 ? texts.holding : hint);
-    });
+    const leaving = new Leaving(vanish, ahead, scene, signal);
+    await watchSeal(
+      () => glimpse(video),
+      reader,
+      signal,
+      (look) => {
+        leaving.see(look);
+      },
+    );
   } finally {
     over.abort();
     sounds.hush();
@@ -217,4 +189,11 @@ async function comeAndGo(stage: Stage, texts: Texts, round: Round): Promise<'ret
     vanish.close();
   }
   return why;
+}
+
+/** A hidden tab may get no new pictures, and the last one would count as a seal that is held. */
+async function glimpse(video: HTMLVideoElement): Promise<Glimpse | undefined> {
+  if (document.hidden || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return undefined;
+  const at = performance.now();
+  return { picture: await glance(video, fit(video.videoWidth, video.videoHeight)), at };
 }
