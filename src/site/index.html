@@ -7,7 +7,7 @@
     <!-- Only in English: it is for searches and link previews, and nothing translates it. -->
     <meta
       name="description"
-      content="A Chrome extension in the making: do a hand seal in a video call and vanish. The others see your empty room."
+      content="A Chrome extension in the making: do a hand seal in a video call and vanish. Try the seal here, with your camera."
     />
     <title>Vanish from the call</title>
     <!-- No icon yet. Without this line the browser asks for one and gets a 404. -->
@@ -16,15 +16,49 @@
   </head>
   <body>
     <main>
-      <p class="status" data-text="status"></p>
-      <h1 data-text="title"></h1>
-      <p class="lead" data-text="lead"></p>
-      <ul data-list="ways"></ul>
-      <p data-text="next"></p>
-      <p data-text="privacy"></p>
+      <header>
+        <p class="status" data-text="status"></p>
+        <h1 data-text="title"></h1>
+        <p class="lead" data-text="lead"></p>
+      </header>
+
+      <section class="stage" data-scene="invite" tabindex="-1">
+        <video muted playsinline></video>
+        <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="track" cx="50" cy="50" r="46" />
+          <circle class="done" cx="50" cy="50" r="46" pathLength="1" />
+        </svg>
+        <div class="drawing" role="img" data-label="drawing"></div>
+        <div class="card" aria-live="polite">
+          <h2 class="headline" hidden></h2>
+          <p class="line" hidden></p>
+          <p class="result" hidden></p>
+          <div class="buttons">
+            <button class="copy" type="button" hidden></button>
+            <button class="start" type="button" hidden></button>
+          </div>
+        </div>
+        <div class="bar">
+          <p class="count"></p>
+          <p class="hint" role="status"></p>
+          <button class="give-up quiet" type="button" data-text="giveUp"></button>
+        </div>
+      </section>
+
+      <section class="how">
+        <h2 data-text="howTitle"></h2>
+        <ol data-list="how"></ol>
+        <p class="privacy" data-text="privacy"></p>
+      </section>
     </main>
+
     <footer>
-      <a href="https://github.com/damiansire/web-ar-hand-tracking" data-text="repository"></a>
+      <h2 data-text="waysTitle"></h2>
+      <ul data-list="ways"></ul>
+      <p class="links">
+        <a href="https://github.com/damiansire/web-ar-hand-tracking" data-text="repository"></a>
+        <a href="./licenses.txt" data-text="licenses"></a>
+      </p>
     </footer>
     <script type="module" src="./main.ts"></script>
   </body>

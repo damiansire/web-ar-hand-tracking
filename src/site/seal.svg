@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 330" class="seal">
+  <!-- Our own drawing. The model reads it as the seal, and smoke/ uses that: after a change, run it. -->
+  <style>
+    .seal .ink, .seal .skin { fill: none; stroke-linecap: round; stroke-linejoin: round }
+    .seal .ink { stroke: #2a1d22 }
+    .seal .skin { stroke: #e9b48f }
+    .seal .behind .skin { stroke: #cf9775 }
+    .seal .palm { fill: #e9b48f; stroke: #2a1d22; stroke-width: 3.5; stroke-linejoin: round }
+    .seal .shade { fill: #cf9775 }
+    .seal .nail { fill: #f7d9c4 }
+    .seal .crease { fill: none; stroke: #b67c5c; stroke-width: 2.5; stroke-linecap: round }
+    .seal .sleeve { fill: #3b4a70; stroke: #1b2236; stroke-width: 3.5; stroke-linejoin: round }
+    .seal .cuff { fill: none; stroke: #5b6c98; stroke-width: 3; stroke-linecap: round }
+  </style>
+  <g class="left behind">
+    <path class="ink" d="M158 150 Q161 95 170 38" stroke-width="28" />
+    <path class="skin" d="M158 150 Q161 95 170 38" stroke-width="21" />
+  </g>
+  <g class="right behind">
+    <path class="ink" d="M202 150 Q199 95 190 38" stroke-width="28" />
+    <path class="skin" d="M202 150 Q199 95 190 38" stroke-width="21" />
+  </g>
+  <g class="left">
+    <path class="palm" d="M84 268 C104 236 108 206 122 176 C134 154 160 146 179 160 L180 258 C160 260 136 276 118 300 Z" />
+    <path class="shade" d="M126 240 C146 252 164 250 178 240 L178 256 C160 258 140 268 124 288 C116 280 118 256 126 240 Z" />
+  </g>
+  <g class="right">
+    <path class="palm" d="M276 268 C256 236 252 206 238 176 C226 154 200 146 181 160 L180 258 C200 260 224 276 242 300 Z" />
+    <path class="shade" d="M234 240 C214 252 196 250 182 240 L182 256 C200 258 220 268 236 288 C244 280 242 256 234 240 Z" />
+  </g>
+  <g class="left">
+    <path class="ink" d="M143 172 Q152 108 167 52" stroke-width="30" />
+    <path class="skin" d="M143 172 Q152 108 167 52" stroke-width="23" />
+    <path class="crease" d="M147 112 Q155 109 163 113" />
+  </g>
+  <g class="right">
+    <path class="ink" d="M217 172 Q208 108 193 52" stroke-width="30" />
+    <path class="skin" d="M217 172 Q208 108 193 52" stroke-width="23" />
+    <path class="crease" d="M213 112 Q205 109 197 113" />
+  </g>
+  <g class="left">
+    <path class="ink" d="M134 163 Q178 160 238 197" stroke-width="31" />
+    <path class="skin" d="M134 163 Q178 160 238 197" stroke-width="24" />
+    <ellipse class="nail" cx="240" cy="198" rx="7.5" ry="5" transform="rotate(30 240 198)" />
+  </g>
+  <g class="right">
+    <path class="ink" d="M226 163 Q182 160 120 194" stroke-width="31" />
+    <path class="skin" d="M226 163 Q182 160 120 194" stroke-width="24" />
+    <ellipse class="nail" cx="118" cy="195" rx="7.5" ry="5" transform="rotate(-28 118 195)" />
+  </g>
+  <g class="left">
+    <path class="ink" d="M126 218 Q176 204 236 236" stroke-width="29" />
+    <path class="skin" d="M126 218 Q176 204 236 236" stroke-width="22" />
+    <ellipse class="nail" cx="238" cy="237" rx="7.5" ry="5" transform="rotate(27 238 237)" />
+  </g>
+  <g class="right">
+    <path class="ink" d="M238 218 Q186 208 132 240" stroke-width="28" />
+    <path class="skin" d="M238 218 Q186 208 132 240" stroke-width="21" />
+    <ellipse class="nail" cx="130" cy="241" rx="7.5" ry="5" transform="rotate(-28 130 241)" />
+  </g>
+  <g class="left">
+    <path class="sleeve" d="M-4 334 L-4 296 C30 280 54 262 76 240 C92 252 112 276 124 304 C108 316 96 324 86 334 Z" />
+    <path class="cuff" d="M66 252 C82 264 100 288 110 312" />
+  </g>
+  <g class="right">
+    <path class="sleeve" d="M364 334 L364 296 C330 280 306 262 284 240 C268 252 248 276 236 304 C252 316 264 324 274 334 Z" />
+    <path class="cuff" d="M294 252 C278 264 260 288 250 312" />
+  </g>
+</svg>

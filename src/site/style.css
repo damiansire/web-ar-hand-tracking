@@ -1,44 +1,65 @@
 :root {
   color-scheme: dark;
   --night: #0d0f14;
+  --panel: #171b24;
+  --line: rgb(255 255 255 / 12%);
   --paper: #f1eee6;
   --mist: #a9adb8;
   --seal: #ff6b4a;
+  --ink: #1d0d08;
+  /* On a wide screen everything grows a little, instead of leaving a small page in the middle. */
+  font-size: clamp(1rem, 0.55vw + 0.5rem, 1.4rem);
 }
 
 * {
   box-sizing: border-box;
 }
 
+/* Some of these elements have a display of their own, which would win. */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   min-height: 100svh;
   display: grid;
-  grid-template: 1fr auto / minmax(0, 44rem);
+  grid-template: 1fr auto / minmax(0, 82rem);
   justify-content: center;
-  padding: clamp(1.5rem, 6vw, 5rem);
-  gap: 2.5rem;
+  align-content: center;
+  gap: clamp(1.5rem, 4svh, 3rem);
+  padding: clamp(1.25rem, 4svh, 4rem) clamp(1.25rem, 5vw, 5rem);
   background: var(--night);
   color: var(--mist);
   font:
-    400 1.0625rem/1.6 system-ui,
+    400 1.0625rem/1.55 system-ui,
     sans-serif;
 }
 
 main {
-  align-self: center;
+  display: grid;
+  grid-template: auto auto auto / minmax(0, 1fr);
+  gap: 1.5rem 3.5rem;
+}
+
+h1,
+h2,
+p,
+ol,
+ul {
+  margin: 0;
+  padding: 0;
 }
 
 .status {
-  margin: 0;
   color: var(--seal);
   font-weight: 600;
 }
 
 h1 {
-  margin: 0.5rem 0 1.25rem;
+  margin: 0.5rem 0 1rem;
   color: var(--paper);
-  font-size: clamp(2.25rem, 7vw, 4.25rem);
+  font-size: clamp(2.1rem, 9vw, 3.4rem);
   line-height: 1.05;
   letter-spacing: -0.02em;
   text-wrap: balance;
@@ -46,25 +67,300 @@ h1 {
   white-space: pre-line;
 }
 
-.lead {
+h2 {
   color: var(--paper);
-  font-size: 1.1875rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
 }
 
-ul {
-  margin: 1.75rem 0;
-  padding: 0;
+.how ol {
+  margin: 0.75rem 0 1.25rem;
+  list-style: none;
+  counter-reset: step;
+}
+
+.how li {
+  position: relative;
+  padding: 0.3rem 0 0.3rem 2.25rem;
+  color: var(--paper);
+  counter-increment: step;
+}
+
+.how li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  color: var(--seal);
+  font-weight: 700;
+}
+
+/* The frame with the camera */
+
+.stage {
+  /* What is said during the trial goes under the video: the hands are at the bottom of the picture. */
+  --bar: 8.5rem;
+  position: relative;
+  display: grid;
+  min-height: 30rem;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: radial-gradient(circle at 50% 35%, #232a38, var(--panel) 70%);
+  color: var(--paper);
+}
+
+video {
+  position: absolute;
+  inset: 0 0 var(--bar);
+  width: 100%;
+  height: calc(100% - var(--bar));
+  object-fit: cover;
+  /* As in a mirror, which is how a person expects to see themselves. */
+  scale: -1 1;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+[data-scene='try'] video {
+  opacity: 1;
+}
+
+.drawing {
+  position: absolute;
+  left: 50%;
+  top: 6%;
+  height: 50%;
+  aspect-ratio: 360 / 330;
+  translate: -50% 0;
+  border-radius: 1rem;
+  transition:
+    left 0.45s cubic-bezier(0.3, 0.9, 0.3, 1),
+    top 0.45s cubic-bezier(0.3, 0.9, 0.3, 1),
+    height 0.45s cubic-bezier(0.3, 0.9, 0.3, 1),
+    background-color 0.45s;
+}
+
+.drawing svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* The arms end where the drawing ends: without this they look cut. */
+  mask-image: linear-gradient(black 84%, transparent);
+}
+
+/* Small and in a corner, to copy it without covering the person. */
+[data-scene='try'] .drawing {
+  --small: 5rem;
+  left: calc(100% - var(--small) / 2 - 1.1rem);
+  top: 0.75rem;
+  height: var(--small);
+  background-color: rgb(13 15 20 / 72%);
+}
+
+/* The end says more than fits on a small phone, so here the card makes the frame as tall as it needs. */
+[data-scene='end'] {
+  grid-template-rows: 38fr 62fr;
+}
+
+[data-scene='end'] .card {
+  position: relative;
+  inset: auto;
+  grid-row: 2;
+  margin: 0 1.25rem 1.25rem;
+}
+
+[data-scene='end'] .drawing {
+  top: 5%;
+  height: 32%;
+}
+
+[data-scene='invite'] .left {
+  animation: from-the-left 0.7s 0.25s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+
+[data-scene='invite'] .right {
+  animation: from-the-right 0.7s 0.25s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+
+[data-scene='wait'] .drawing {
+  animation: breathe 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes from-the-left {
+  from {
+    transform: translate(-9rem, 3rem);
+    opacity: 0;
+  }
+}
+
+@keyframes from-the-right {
+  from {
+    transform: translate(9rem, 3rem);
+    opacity: 0;
+  }
+}
+
+@keyframes breathe {
+  to {
+    scale: 1.04;
+  }
+}
+
+.card {
+  position: absolute;
+  inset: 58% 1.25rem 1.25rem;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.6rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.headline {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.result {
+  color: var(--mist);
+  font-size: 0.9375rem;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 0.4rem;
+}
+
+button {
+  min-height: 3rem;
+  padding: 0.6rem 1.5rem;
+  border: 0;
+  border-radius: 99rem;
+  background: var(--seal);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    scale 0.15s;
+}
+
+button:hover {
+  background: #ff8266;
+}
+
+button:active {
+  scale: 0.97;
+}
+
+.quiet {
+  background: rgb(255 255 255 / 14%);
+  color: var(--paper);
+}
+
+.quiet:hover {
+  background: rgb(255 255 255 / 24%);
+}
+
+.bar {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--bar);
+  /* Over the circle, which can be larger than what is left of the video. */
+  z-index: 1;
+  background: var(--panel);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  align-items: center;
+  gap: 0.6rem 1.25rem;
+  padding: 0 1.25rem;
+}
+
+.stage:not([data-scene='try']) .bar,
+[data-scene='try'] .card {
+  display: none;
+}
+
+.count {
+  color: var(--seal);
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hint {
+  grid-area: 1 / 1 / auto / span 2;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* The circle that closes around the hands. Its place comes from stage.ts. */
+.ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--size, 10rem);
+  height: var(--size, 10rem);
+  translate: calc(var(--x, 0px) - 50%) calc(var(--y, 0px) - 50%);
+  opacity: 0;
+  overflow: visible;
+  transition: opacity 0.15s;
+}
+
+/* It follows the hands only once it is on: before that it would fly in from where it was last. */
+.ring.on {
+  opacity: 1;
+  transition:
+    opacity 0.15s,
+    translate 0.12s linear,
+    width 0.12s linear,
+    height 0.12s linear;
+}
+
+.ring.on .done {
+  transition: stroke-dasharray 0.12s linear;
+}
+
+.ring circle {
+  fill: none;
+  stroke: rgb(255 255 255 / 40%);
+  stroke-width: 2;
+}
+
+.ring .done {
+  stroke: var(--seal);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: var(--held, 0) 2;
+  rotate: -90deg;
+  transform-origin: center;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 1.5rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
+}
+
+footer ul {
+  display: contents;
   list-style: none;
 }
 
-li {
-  padding: 0.75rem 0;
-  border-top: 1px solid rgb(255 255 255 / 12%);
-  color: var(--paper);
-}
-
-li:last-child {
-  border-bottom: 1px solid rgb(255 255 255 / 12%);
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
 }
 
 a {
@@ -74,7 +370,53 @@ a {
   text-underline-offset: 0.25em;
 }
 
-a:focus-visible {
-  outline: 2px solid var(--seal);
-  outline-offset: 4px;
+:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 3px;
+}
+
+@media (width >= 60rem) {
+  main {
+    grid-template: auto 1fr / minmax(0, 27rem) minmax(0, 1fr);
+    align-content: center;
+  }
+
+  h1 {
+    font-size: 2.6rem;
+  }
+
+  .stage {
+    grid-area: 1 / 2 / span 2 / auto;
+    --bar: 5rem;
+    min-height: min(38rem, 68svh);
+  }
+
+  .bar {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .hint {
+    grid-area: auto;
+  }
+
+  [data-scene='try'] .drawing {
+    --small: 7.5rem;
+  }
+
+  .how {
+    align-self: end;
+  }
+
+  .links {
+    margin-left: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

@@ -4,7 +4,7 @@
 
 A Chrome extension for Google Meet, Discord and Microsoft Teams, for people who want to leave a call in a
 cloud of smoke. It is in the making: there is nothing to install yet. What exists today is
-[the page that says what is coming](https://damiansire.github.io/web-ar-hand-tracking/).
+[the page to try the seal](https://damiansire.github.io/web-ar-hand-tracking/) with your own camera.
 
 You will hold one seal, both hands together with the index and middle fingers up, and leave in one of three
 ways: with a log in your place, broken up into crows, or swallowed by a spiral. The same seal brings you
@@ -15,8 +15,8 @@ back.
 - **Your video never leaves your computer.** Not the video, not the photo of your room, not the seal.
 - **If something fails, the call gets your normal camera.** Never a black picture.
 
-Neither can be checked before the extension exists, and each gets its test together with it. What is checked
-today, with `npm run smoke`, is that the page asks nothing from another site.
+The second one gets its test together with the extension. For the first one, `npm run smoke` already checks
+that the page asks nothing from another site, also while it reads the seal.
 
 ## Try the code
 
@@ -28,7 +28,7 @@ npm start
 ```
 
 [`AGENTS.md`](AGENTS.md) has the map and the rules, and [`docs/choices.md`](docs/choices.md) how the seal is
-going to be read and how the picture gets into the call, with what was measured to decide it.
+read and how the picture will get into the call, with what was measured to decide it.
 
 ## Before this
 

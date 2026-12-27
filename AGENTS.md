@@ -1,18 +1,19 @@
 # AGENTS.md
 
 Guide for agents, and people, that change this repository: a browser extension to vanish from a video call
-with a hand seal, and its public page, where the seal will be tried.
+with a hand seal, and its public page, where the seal can be tried.
 
 ## Map
 
-| Folder      | What it has                                                                            |
-| ----------- | -------------------------------------------------------------------------------------- |
-| `src/site/` | The public page. What a person reads there is in `texts.ts`, in English and in Spanish |
-| `smoke/`    | The build, opened in a real browser                                                    |
-| `docs/`     | [`choices.md`](docs/choices.md): what was compared, what was chosen and what is open   |
+| Folder      | What it has                                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------------------- |
+| `src/site/` | The public page, to try the seal. What a person reads there is in `texts.ts`, in English and in Spanish |
+| `src/seal/` | Reads the seal: the model, the worker that runs it and the rule that says when it counts                |
+| `smoke/`    | The build, opened in a real browser                                                                     |
+| `docs/`     | [`choices.md`](docs/choices.md): what was compared, what was chosen and what is open                    |
 
-The extension gets its own folder when it arrives. What the page and the extension share goes in a folder
-that does not import from either of them.
+The extension gets its own folder when it arrives. `src/seal/` is what the page and the extension share, so
+it does not import from either of them.
 
 ## Rules
 
@@ -23,8 +24,10 @@ that does not import from either of them.
   somebody who is already gone.
 - **One seal, held for one second.** It must not go off while somebody talks: a change to how it is read is
   measured again, with people doing the seal and with people talking.
-- **No picture of a person or of a room in the repository,** not even as a test.
-- Code from others comes in with its license notice and only when the license allows it. No drawings, sounds
+- **No picture of a person or of a room in the repository,** not even as a test. In `smoke/`, who is in front
+  of the camera is a drawing, with the hands of `src/site/seal.svg`.
+- Code from others comes in with its license notice, in `src/site/public/licenses.txt`, and only when the
+  license allows it. No drawings, sounds
   or music from a series, and no name of one in what a person reads.
 - What a person reads goes in `texts.ts`, in both languages. Comments, commits and documentation are in
   English.
