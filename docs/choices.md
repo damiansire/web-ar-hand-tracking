@@ -45,14 +45,66 @@ measured with WebGPU.
 second starts to count up to 0.3 seconds after the hands are up. Ten times per second all
 the time would keep a thread busy for most of the call. With a third of the readings, the same videos give the
 same: 15 of 15, and none alone in 72 minutes. They also do with one every 300 ms the whole time, so a computer
-three times slower should still read it, only without forgiving a bad reading in the middle. One that takes more than a second for each reading cannot: the result
-that the person copies says how long each one took.
+three times slower should still read it, only without forgiving a bad reading in the middle. One that takes more than a second for each reading cannot.
 
 **Limits:**
 
 - The rule was picked with these same videos, and the model may have been trained with some of these people. Both make 15 of 15 look better than it will be.
 - None in 72 minutes does not mean never: it still allows up to two or three per hour.
-- The page to try the seal, with three people who are not in any video, is what decides.
+- With a real camera only one person tried it, on Opera: 3 of 3, with a best score of 0.90. Nobody else is going to before the extension.
+
+## Cutting out the person: with the photo of the empty room
+
+It is needed only while the person leaves or comes back: once gone, all there is to see is the photo of the empty
+room. So one good cut is enough, not thirty per second, and there is time to make it: the second that the
+seal is held. It starts at the first sign of a seal and is thrown away if the hands go down.
+
+36 people from [PPM-100](https://github.com/ZHKKKe/PPM), whose outline is known, were put by a program in front of
+photographs of ten rooms. The photo of the empty room had another light, up to 1 pixel of movement and the noise of a
+webcam.
+
+| Way to cut, at one thread                                                                        | Wrong at the outline | People with pieces of the room around | Time   | Download  |
+| ------------------------------------------------------------------------------------------------ | -------------------- | ------------------------------------- | ------ | --------- |
+| MediaPipe's selfie segmenter (Apache 2.0)                                                        | 18%                  | 22 of 36                              | 3 ms   | 0.5 MB    |
+| [Longpipe](https://github.com/sb2702/longpipe), small (MIT)                                      | 14%                  | 8                                     | 13 ms  | 3.6 MB    |
+| Longpipe, large                                                                                  | 11%                  | 2                                     | 40 ms  | 14 MB     |
+| Longpipe, extra large                                                                            | 9%                   | 2                                     | 117 ms | 29 MB     |
+| [MODNet](https://github.com/ZHKKKe/MODNet) (Apache 2.0)                                          | 8%                   | 14                                    | 888 ms | 26 MB     |
+| **[BackgroundMattingV2](https://github.com/PeterL1n/BackgroundMattingV2) (MIT), with the photo** | **5%**               | **0**                                 | 283 ms | **10 MB** |
+
+The outline is a band of 12 pixels to each side of where the person ends. The time is outside of the browser.
+
+**It wins because it does not guess.** The others have to know what a person looks like. This one gets the photo
+of the empty room too, so a plant or a picture behind somebody is not a question. It also gives the colour of the hair
+without the room behind it.
+
+**The model:** `onnx_mobilenetv2_hd.onnx` of its release 1.0.0, with its weights in half precision, which go back to
+full precision when it opens. That halves the download, and in the browser the error came out the same to the last
+decimal. In 8 bits it was seven times slower.
+
+**In the browser** it runs with the same ONNX Runtime Web, on one thread, so it adds no dependency. At 1280x720, one
+cut takes between 0.6 and 1.1 seconds with everything around it. At 960x544 it takes three quarters of that, with a tenth more
+of error. With WebGPU this model does not run.
+
+**On the page,** six people who do the seal in public videos were put in front of the photo of a room, with 7% more light,
+and played as the camera. The 16 times they left and the 16 they came back, the cut was there when the seal was over.
+If it fails, or takes more than 1.5 seconds after the seal, the person leaves anyway: the whole picture fades into the photo.
+
+**The light:** a camera corrects itself when somebody sits down, and the photo of the room would be seen to jump. The
+photo takes the light of the moment, measured in squares where the room can be seen. With 15% less light, the
+difference with the real room went from 17 to 3, of 255.
+
+**What was left out:** saying that the photo is not of this room anymore. Comparing what can be seen of the room did not
+notice half of the times that the camera moved. When it moves, what is seen is the room of the photo, and a button takes another.
+
+**Limits:**
+
+- Nobody was filmed in their own room, with their own empty photo. A real shadow on the wall or a chair that moves was
+  not measured.
+- No slow computer was tried, only this one with Chrome held to fewer processors, while the computer was busy with other things. With two, a cut took between 1.6 and 2.7 seconds. With one, up to 7, and then the person fades together with the room.
+- One of the six moves their hands during the seal, and its score goes down to 0.24. On the busy computer they sometimes had to do it again.
+- If a phone turns, the photo has another shape, and the page asks for a new one.
+- Whoever is not in the photo vanishes: with two people in front of the camera, both do.
 
 ## Getting the picture into the call
 
@@ -74,7 +126,7 @@ the camera goes through untouched, and the extension only gets the copies it nee
 **Open:**
 
 - A call at 30 frames per second gives 33 ms to each one, and one trip in twenty takes more than 54. Whether the skipped frames show during an effect is seen with the extension in a real call.
-- On the RTX 3060, which was also drawing the desktop, some answers took more than a second. It was measured twice and happened both times. The cause is not known.
+- On the RTX 3060, which was also drawing the desktop, some answers took more than a second. It was measured twice and happened both times. On the page it was seen again: in 16 runs of half a minute, one reading of the seal took 10 seconds. The cause is not known. That is why a worker gets 15 seconds to answer, and why a page that was stopped reads the answer that was waiting instead of taking it for lost.
 - If something fails, the call gets the normal camera. When the person is already gone, that shows somebody who thinks they are out, so a late answer has to be told from a failure: while it is only late, the call keeps the photo of the empty room. How long is late is decided with the extension in a real call.
 
 ## Drawing: WebGL2, without a library
@@ -82,12 +134,3 @@ the camera goes through untouched, and the extension only gets the copies it nee
 The same scene in WebGL2 and in WebGPU took the same on the Iris Xe: 21 and 22 ms there and back. With no
 difference, WebGL2 wins because more computers have it. There is no library because each effect is one or two
 full-screen passes and one batch of pieces.
-
-## Open: cutting out the person
-
-It is needed only while the person leaves or comes back: once gone, the call gets the photo of the empty room.
-The base is MediaPipe's selfie segmenter, which on four people left pieces of the background around them when
-there were plants or pictures behind.
-
-The photo of the empty room can fix that, because what is equal to the photo is not the person. It is decided
-in the branch of the empty room, against larger models and with that photo.

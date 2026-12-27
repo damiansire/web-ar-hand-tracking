@@ -1,19 +1,21 @@
 # AGENTS.md
 
 Guide for agents, and people, that change this repository: a browser extension to vanish from a video call
-with a hand seal, and its public page, where the seal can be tried.
+with a hand seal, and its public page, where anybody can vanish in front of their own camera.
 
 ## Map
 
-| Folder      | What it has                                                                                             |
-| ----------- | ------------------------------------------------------------------------------------------------------- |
-| `src/site/` | The public page, to try the seal. What a person reads there is in `texts.ts`, in English and in Spanish |
-| `src/seal/` | Reads the seal: the model, the worker that runs it and the rule that says when it counts                |
-| `smoke/`    | The build, opened in a real browser                                                                     |
-| `docs/`     | [`choices.md`](docs/choices.md): what was compared, what was chosen and what is open                    |
+| Folder        | What it has                                                                                                                      |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `src/site/`   | The public page, to vanish in front of your camera. What a person reads there is in `texts.ts`, in English and in Spanish        |
+| `src/seal/`   | Reads the seal: the model, the worker that runs it and the rule that says when it counts                                         |
+| `src/room/`   | Cuts the person out with the photo of the empty room, gives that photo the light of now, and paints how they leave and come back |
+| `src/worker/` | How to ask a worker something without waiting for ever                                                                           |
+| `smoke/`      | The build, opened in a real browser                                                                                              |
+| `docs/`       | [`choices.md`](docs/choices.md): what was compared, what was chosen and what is open                                             |
 
-The extension gets its own folder when it arrives. `src/seal/` is what the page and the extension share, so
-it does not import from either of them.
+The extension gets its own folder when it arrives. `src/seal/`, `src/room/` and `src/worker/` are what the page
+and the extension share, so they do not import from either of them.
 
 ## Rules
 
