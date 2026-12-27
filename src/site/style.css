@@ -98,7 +98,8 @@ h2 {
 
 .stage {
   /* What is said during the trial goes under the video: the hands are at the bottom of the picture. */
-  --bar: 8.5rem;
+  --bar: 12rem;
+  container-type: inline-size;
   position: relative;
   display: grid;
   min-height: 30rem;
@@ -108,7 +109,8 @@ h2 {
   color: var(--paper);
 }
 
-video {
+video,
+.cover {
   position: absolute;
   inset: 0 0 var(--bar);
   width: 100%;
@@ -116,11 +118,14 @@ video {
   object-fit: cover;
   /* As in a mirror, which is how a person expects to see themselves. */
   scale: -1 1;
+}
+
+video {
   opacity: 0;
   transition: opacity 0.4s;
 }
 
-[data-scene='try'] video {
+[data-scene='film'] video {
   opacity: 1;
 }
 
@@ -148,29 +153,12 @@ video {
 }
 
 /* Small and in a corner, to copy it without covering the person. */
-[data-scene='try'] .drawing {
-  --small: 5rem;
+[data-scene='film'] .drawing {
+  --small: 4rem;
   left: calc(100% - var(--small) / 2 - 1.1rem);
   top: 0.75rem;
   height: var(--small);
   background-color: rgb(13 15 20 / 72%);
-}
-
-/* The end says more than fits on a small phone, so here the card makes the frame as tall as it needs. */
-[data-scene='end'] {
-  grid-template-rows: 38fr 62fr;
-}
-
-[data-scene='end'] .card {
-  position: relative;
-  inset: auto;
-  grid-row: 2;
-  margin: 0 1.25rem 1.25rem;
-}
-
-[data-scene='end'] .drawing {
-  top: 5%;
-  height: 32%;
 }
 
 [data-scene='invite'] .left {
@@ -211,27 +199,21 @@ video {
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: 0.6rem;
+  gap: 1rem;
   text-align: center;
   text-wrap: balance;
 }
 
-.headline {
-  font-size: 1.75rem;
-  line-height: 1.2;
-}
-
-.result {
-  color: var(--mist);
-  font-size: 0.9375rem;
-}
-
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem;
-  margin-top: 0.4rem;
+/* The seconds to get out of the picture, to be read from the other side of the room. */
+.left-seconds {
+  position: absolute;
+  inset: 0 0 var(--bar);
+  display: grid;
+  place-content: center;
+  font-size: clamp(8rem, 30svh, 16rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0.04em 0.25em rgb(13 15 20 / 60%);
 }
 
 button {
@@ -266,6 +248,21 @@ button:active {
   background: rgb(255 255 255 / 24%);
 }
 
+/* Over the video, whatever is on it. */
+.off {
+  position: absolute;
+  left: 1rem;
+  top: 1rem;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.9rem;
+  font-size: 0.9375rem;
+  background: rgb(13 15 20 / 72%);
+}
+
+.off:hover {
+  background: rgb(13 15 20 / 92%);
+}
+
 .bar {
   position: absolute;
   inset: auto 0 0;
@@ -273,32 +270,50 @@ button:active {
   /* Over the circle, which can be larger than what is left of the video. */
   z-index: 1;
   background: var(--panel);
-  display: grid;
-  grid-template-columns: 1fr auto;
+  display: flex;
+  flex-wrap: wrap;
   align-content: center;
   align-items: center;
-  gap: 0.6rem 1.25rem;
-  padding: 0 1.25rem;
+  gap: 0.6rem;
+  padding: 0 1rem;
 }
 
-.stage:not([data-scene='try']) .bar,
-[data-scene='try'] .card {
+.stage:not([data-scene='film']) :is(.bar, .off),
+[data-scene='film'] .card {
   display: none;
 }
 
-.count {
-  color: var(--seal);
-  font-size: 1.25rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+/* Two of them fit side by side on the smallest phone. */
+.bar button {
+  padding-inline: 1rem;
 }
 
 .hint {
-  grid-area: 1 / 1 / auto / span 2;
-  font-size: 1.25rem;
+  flex: 1 0 100%;
+  font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.3;
+}
+
+/* The text fits next to the buttons. It depends on the frame: with the texts at its side, it is narrow in a wide window. */
+@container (width >= 40rem) {
+  .stage > * {
+    --bar: 5rem;
+  }
+
+  .bar {
+    gap: 0.75rem;
+    padding: 0 1.25rem;
+  }
+
+  .bar button {
+    padding-inline: 1.5rem;
+  }
+
+  .hint {
+    flex: 1 0 0;
+    font-size: 1.25rem;
+  }
 }
 
 /* The circle that closes around the hands. Its place comes from stage.ts. */
@@ -311,6 +326,8 @@ button:active {
   translate: calc(var(--x, 0px) - 50%) calc(var(--y, 0px) - 50%);
   opacity: 0;
   overflow: visible;
+  /* It can be over a button, and nobody presses a circle. */
+  pointer-events: none;
   transition: opacity 0.15s;
 }
 
@@ -387,19 +404,10 @@ a {
 
   .stage {
     grid-area: 1 / 2 / span 2 / auto;
-    --bar: 5rem;
     min-height: min(38rem, 68svh);
   }
 
-  .bar {
-    grid-template-columns: auto 1fr auto;
-  }
-
-  .hint {
-    grid-area: auto;
-  }
-
-  [data-scene='try'] .drawing {
+  [data-scene='film'] .drawing {
     --small: 7.5rem;
   }
 

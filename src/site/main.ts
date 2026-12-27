@@ -25,14 +25,14 @@ for (const list of document.querySelectorAll<HTMLElement>('[data-list]')) {
   );
 }
 
-let giveUp = new AbortController();
+let off = new AbortController();
 const stage = new Stage(texts, {
   start: () => {
-    giveUp = new AbortController();
-    void runTrial(stage, texts, giveUp.signal);
+    off = new AbortController();
+    void runTrial(stage, texts, off.signal);
   },
-  giveUp: () => {
-    giveUp.abort();
+  off: () => {
+    off.abort();
   },
 });
 

@@ -1,0 +1,53 @@
+import type { Beeper } from './sound';
+import type { Stage } from './stage';
+import type { Texts } from './texts';
+
+/** Seconds to get out of the picture. */
+const COUNT = 5;
+
+/**
+ * Takes the photo of the empty room, until the person says that it is empty. `signal` ends it at any moment,
+ * and then it fails.
+ */
+export async function takePhoto(
+  stage: Stage,
+  texts: Texts,
+  beeper: Beeper,
+  signal: AbortSignal,
+): Promise<ImageBitmap> {
+  try {
+    for (;;) {
+      stage.film({ hint: texts.stepOut });
+      for (let left = COUNT; left > 0; left--) {
+        stage.countDown(left);
+        beeper.tick();
+        await second(signal);
+      }
+      stage.countDown();
+      const photo = await createImageBitmap(stage.video);
+      let isEmpty = false;
+      try {
+        beeper.done();
+        stage.show(photo);
+        stage.film({ hint: texts.isEmpty, main: texts.empty, retake: texts.retake });
+        isEmpty = (await stage.press(signal)) === 'main';
+      } finally {
+        if (!isEmpty) photo.close();
+      }
+      if (isEmpty) return photo;
+      stage.show();
+    }
+  } finally {
+    stage.countDown();
+  }
+}
+
+function second(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, 1000);
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(new Error('The countdown was ended'));
+    });
+  });
+}

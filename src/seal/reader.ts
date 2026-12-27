@@ -1,5 +1,6 @@
 import { Asker } from '../worker/asker';
-import type { Answer, Question, TimedReading } from './messages';
+import type { Answer, Question } from './messages';
+import type { Reading } from './scores';
 
 /**
  * How long to wait, in milliseconds. Opening downloads the model, so it depends on the connection. A reading
@@ -23,7 +24,7 @@ export class SealReader {
   }
 
   /** Takes the picture: it cannot be used after this. Wait for one reading before asking for another. */
-  async read(picture: ImageBitmap): Promise<TimedReading> {
+  async read(picture: ImageBitmap): Promise<Reading> {
     const got = await this.#asker.ask({ ask: 'read', picture }, 'reading', LIMIT.read, [picture]);
     return got.reading;
   }

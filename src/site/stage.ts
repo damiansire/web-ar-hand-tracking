@@ -1,11 +1,15 @@
+import type { Size } from '../room/size';
 import { RULE } from '../seal/rule';
 import type { Look } from './watch';
 import { placeHands } from './place';
-import { WANTED } from './result';
 import drawing from './seal.svg?raw';
 import type { Texts } from './texts';
 
-type Scene = 'invite' | 'wait' | 'try' | 'end';
+type Scene = 'invite' | 'wait' | 'film' | 'end';
+
+/** The buttons under the video, from the one that helps most. */
+const BUTTONS = ['main', 'retake'] as const;
+type Button = (typeof BUTTONS)[number];
 
 /** The frame with the camera, and everything that is drawn or said over it. */
 export class Stage {
@@ -13,30 +17,27 @@ export class Stage {
   readonly #texts: Texts;
   readonly #root: HTMLElement;
   readonly #ring: SVGElement;
-  readonly #start: HTMLButtonElement;
-  readonly #copy: HTMLButtonElement;
+  /** Covers the video with the photo of the room, or with the person leaving it. */
+  readonly #cover: HTMLCanvasElement;
+  readonly #pencil: CanvasRenderingContext2D;
 
-  constructor(texts: Texts, on: { start: () => void; giveUp: () => void }) {
+  constructor(texts: Texts, on: { start: () => void; off: () => void }) {
     this.#texts = texts;
     this.#root = find(document, '.stage', HTMLElement);
     this.video = find(this.#root, 'video', HTMLVideoElement);
     this.#ring = find(this.#root, '.ring', SVGElement);
-    this.#start = find(this.#root, '.start', HTMLButtonElement);
-    this.#copy = find(this.#root, '.copy', HTMLButtonElement);
+    this.#cover = find(this.#root, '.cover', HTMLCanvasElement);
+    const pencil = this.#cover.getContext('2d');
+    if (!pencil) throw new Error('No canvas');
+    this.#pencil = pencil;
     find(this.#root, '.drawing', HTMLElement).innerHTML = drawing;
 
-    this.#start.addEventListener('click', on.start);
-    find(this.#root, '.give-up', HTMLElement).addEventListener('click', on.giveUp);
-    this.#copy.addEventListener('click', () => {
-      const result = this.#line('.result');
-      navigator.clipboard.writeText(result.textContent).then(
-        () => {
-          this.#copy.textContent = texts.copied;
-        },
-        // The browser may not let the page copy. Selected, the person can do it.
-        () => getSelection()?.selectAllChildren(result),
-      );
+    // Holding Enter would press whatever button comes next.
+    this.#root.addEventListener('keydown', (event) => {
+      if (event.repeat && event.key === 'Enter') event.preventDefault();
     });
+    this.#line('.start').addEventListener('click', on.start);
+    this.#line('.off').addEventListener('click', on.off);
     this.#card('invite', { start: texts.start });
   }
 
@@ -44,22 +45,17 @@ export class Stage {
     this.#card('wait', { line });
   }
 
-  /** The person is on the video and can do the seal. */
-  try(hint: string): void {
-    this.count(0);
-    this.hint(hint);
-    this.#show('try', this.#hasFocus());
+  /** The camera is off, and why. */
+  end(line: string): void {
+    this.#card('end', { line, start: this.#texts.again });
   }
 
-  problem(line: string, result?: string): void {
-    this.#card('end', { line, result, start: this.#texts.again });
-  }
-
-  end(worked: boolean, result: string): void {
-    const { allOut, allOutNext, notOut, notOutNext, again } = this.#texts;
-    const line = worked ? allOutNext : notOutNext;
-    const headline = worked ? allOut : notOut;
-    this.#card('end', { headline, line, result, start: again }, this.#copy);
+  /** The person is on the video. Without its text, a button is not there. */
+  film(says: { hint: string } & Partial<Record<Button, string>>): void {
+    const hadFocus = this.#hasFocus();
+    this.hint(says.hint);
+    for (const button of BUTTONS) this.#say(`.${button}`, says[button]);
+    this.#show('film', hadFocus);
   }
 
   hint(line: string): void {
@@ -68,8 +64,50 @@ export class Stage {
     if (hint.textContent !== line) hint.textContent = line;
   }
 
-  count(outs: number): void {
-    this.#line('.count').textContent = this.#texts.count(outs, WANTED);
+  /** Which button under the video is pressed first. Fails when `signal` stops the waiting. */
+  press(signal: AbortSignal): Promise<Button> {
+    return new Promise((resolve, reject) => {
+      const pressed = new AbortController();
+      const stop = () => {
+        pressed.abort();
+        reject(new Error('Nobody waits for a button anymore'));
+      };
+      if (signal.aborted) {
+        stop();
+        return;
+      }
+      signal.addEventListener('abort', stop, { signal: pressed.signal });
+      for (const button of BUTTONS) {
+        const press = () => {
+          pressed.abort();
+          resolve(button);
+        };
+        this.#line(`.${button}`).addEventListener('click', press, { signal: pressed.signal });
+      }
+    });
+  }
+
+  /** The seconds that are left, over the video. Without them, it is over. */
+  countDown(left?: number): void {
+    this.#say('.left-seconds', left === undefined ? undefined : String(left));
+  }
+
+  /** Covers the video with a picture. Without it, the video is seen again. */
+  show(picture?: ImageBitmap): void {
+    this.#cover.hidden = !picture;
+    if (!picture) return;
+    this.paint(picture, (pencil) => {
+      pencil.drawImage(picture, 0, 0);
+    });
+  }
+
+  /** Covers the video with what `draw` paints, at this size. */
+  paint({ width, height }: Size, draw: (pencil: CanvasRenderingContext2D) => void): void {
+    // Giving it a size, even the same one, erases it.
+    if (this.#cover.width !== width) this.#cover.width = width;
+    if (this.#cover.height !== height) this.#cover.height = height;
+    draw(this.#pencil);
+    this.#cover.hidden = false;
   }
 
   /** Closes a circle around the hands while the seal is held. */
@@ -100,28 +138,18 @@ export class Stage {
     );
   }
 
-  #card(
-    scene: Scene,
-    says: { headline?: string; line?: string; result?: string | undefined; start?: string },
-    /** What helps most now. After a problem it is trying again, even with a result to copy. */
-    main = this.#start,
-  ): void {
+  #card(scene: Scene, says: { line?: string; start?: string }): void {
     const hadFocus = this.#hasFocus();
-    for (const [selector, line] of [
-      ['.headline', says.headline],
-      ['.line', says.line],
-      ['.result', says.result],
-      ['.start', says.start],
-      ['.copy', says.result && this.#texts.copy],
-    ] as const) {
-      const element = this.#line(selector);
-      element.textContent = line ?? '';
-      element.hidden = !line;
-    }
-    for (const button of [this.#start, this.#copy]) {
-      button.classList.toggle('quiet', button !== main);
-    }
+    this.#say('.line', says.line);
+    this.#say('.start', says.start);
     this.#show(scene, hadFocus);
+  }
+
+  /** Without a text, the element is not there. */
+  #say(selector: string, text: string | undefined): void {
+    const element = this.#line(selector);
+    element.textContent = text ?? '';
+    element.hidden = !text;
   }
 
   /** Asked before hiding anything: a hidden button loses it. */
@@ -133,10 +161,11 @@ export class Stage {
     this.#root.dataset['scene'] = scene;
     this.#ring.classList.remove('on');
     if (!hadFocus) return;
-    // The button that was pressed is gone, and the keyboard would start again from the top of the page.
-    const next = scene === 'try' ? '.give-up' : '.card button:not([hidden], .quiet)';
-    // While it waits there is no button, and the frame keeps the place.
-    (this.#root.querySelector<HTMLElement>(next) ?? this.#root).focus();
+    // The button that was pressed may be gone, and the keyboard would start again from the top of the page.
+    const next = scene === 'film' ? ['.main', '.retake'] : ['.start'];
+    const button = next.map((selector) => this.#line(selector)).find(({ hidden }) => !hidden);
+    // While it waits there is no button, and the frame keeps the place. Never the one that turns all off.
+    (button ?? this.#root).focus();
   }
 
   #line(selector: string): HTMLElement {

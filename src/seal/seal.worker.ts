@@ -18,7 +18,6 @@ async function open(): Promise<Answer> {
 
 async function read(picture: ImageBitmap): Promise<Answer> {
   if (!model || !pencil) throw new Error('The reader is not open');
-  const start = performance.now();
   const { width, height } = picture;
   const drawn = fit(width, height);
   pencil.fillStyle = `rgb(${String(GREY)} ${String(GREY)} ${String(GREY)})`;
@@ -33,8 +32,7 @@ async function read(picture: ImageBitmap): Promise<Answer> {
   });
   const numbers = outputs[outputName]?.data;
   if (!(numbers instanceof Float32Array)) throw new Error('The model gave no numbers');
-  const reading = readSeal(numbers, width, height);
-  return { answer: 'reading', reading: { ...reading, took: performance.now() - start } };
+  return { answer: 'reading', reading: readSeal(numbers, width, height) };
 }
 
 async function answer(question: Question): Promise<void> {
