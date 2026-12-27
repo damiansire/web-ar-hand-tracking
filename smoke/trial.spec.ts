@@ -23,6 +23,8 @@ declare global {
     cameras: MediaStream[];
     /** How many times something that is not a tone was heard. */
     noises: number;
+    /** How many pictures the page gave to the model. */
+    looks: number;
     /** From now on, the clock of the page goes this many times faster. */
     setSpeed: (speed: number) => void;
   }
@@ -37,6 +39,13 @@ async function fakeCamera(page: Page): Promise<void> {
       window.seen = { person: true, seal: false, turned: false, aside: 0 };
       window.cameras = [];
       window.noises = 0;
+      window.looks = 0;
+      window.Worker = class extends Worker {
+        override postMessage(question: { ask: string }, give?: unknown) {
+          if (question.ask === 'read') window.looks++;
+          super.postMessage(question, give as Transferable[]);
+        }
+      };
       const real = performance.now.bind(performance);
       const clock = { from: 0, base: 0, speed: 1 };
       performance.now = () => clock.base + (real() - clock.from) * clock.speed;
@@ -104,6 +113,17 @@ const see = (page: Page, seen: Partial<Seen>) =>
   page.evaluate((now) => {
     Object.assign(window.seen, now);
   }, seen);
+
+/**
+ * Waits until the page saw that the hands are down, or the next seal does not count. That takes two bad
+ * readings, and the picture of the first one may be from before: it is over when the fourth one is asked for.
+ * On a fast machine four are not enough, because the rule also asks for some time: that is the second at the end.
+ */
+async function untilHandsDown(page: Page): Promise<void> {
+  const before = await page.evaluate(() => window.looks);
+  await page.waitForFunction((before) => window.looks >= before + 4, before);
+  await page.waitForTimeout(1_000);
+}
 
 const press = (page: Page, name: string) => page.getByRole('button', { name }).click();
 
@@ -186,21 +206,23 @@ const lastPainted = (page: Page, x: number, y: number) =>
   );
 
 /**
- * Does the seal, and waits for something almost white here. Only the window of the room is. From the moment they
- * turn everything goes slowly, or a slow machine would paint the smoke between two looks.
+ * Does the seal, and waits for something almost white here. Only the window of the room is. Everything goes slowly
+ * from the moment when the circle closes, before they turn: on a slow machine the first painting of the smoke can
+ * stop the page for longer than the smoke is there.
  */
 async function sealUntilSmoke(page: Page, turned: string, x = 640, y = 190): Promise<void> {
-  await page.evaluate((turned) => {
-    const hint = document.querySelector('.hint');
-    if (!hint) throw new Error('No hint');
+  await page.evaluate(() => {
+    const ring = document.querySelector<SVGElement>('.ring');
+    if (!ring) throw new Error('No ring');
     const watch = new MutationObserver(() => {
-      if (hint.textContent !== turned) return;
+      if (ring.style.getPropertyValue('--held') !== '1') return;
       window.setSpeed(0.1);
       watch.disconnect();
     });
-    watch.observe(hint, { childList: true, characterData: true, subtree: true });
-  }, turned);
+    watch.observe(ring, { attributeFilter: ['style'] });
+  });
   await see(page, { seal: true });
+  await expect(page.getByText(turned)).toBeVisible({ timeout: 30_000 });
   await expect
     .poll(() => whitestNear(page, x, y), { intervals: [50], timeout: 30_000 })
     .toBeGreaterThan(190);
@@ -270,7 +292,7 @@ test('the seal makes the person vanish, and brings them back', async ({ page, ba
     // Still held: it does not count again until the hands go down.
     await page.waitForTimeout(1_500);
     await see(page, { seal: false });
-    await page.waitForTimeout(1_000);
+    await untilHandsDown(page);
     await expect(page.getByText(texts.gone)).toBeVisible();
     await expectFace(page, false);
 
@@ -286,7 +308,7 @@ test('the seal makes the person vanish, and brings them back', async ({ page, ba
     await expect(page.locator('canvas')).toBeHidden();
     await see(page, { seal: false });
     await expectLog(page, false);
-    await page.waitForTimeout(1_000);
+    await untilHandsDown(page);
   }
   await press(page, texts.off);
   await expect(page.getByText(texts.cameraOff)).toBeVisible();
@@ -462,7 +484,8 @@ test('the smoke covers the log too when they come back in another place', async 
   await expect(page.getByText(texts.gone)).toBeVisible({ timeout: 15_000 });
   await expectLog(page, true, 340);
   await see(page, { seal: false, aside: 300 });
-  await page.waitForTimeout(2_500);
+  await untilHandsDown(page);
+  await page.waitForTimeout(1_500);
   await sealUntilSmoke(page, texts.back, 340, 480);
   await expect(page.getByText(texts.back)).toBeVisible();
 });
@@ -485,10 +508,17 @@ test('when the picture turns it asks for another photo, and shows nobody who is 
   // While they fade.
   await see(page, { seal: false, turned: true });
   await expectRoomAsItWas();
-  // While they hold the seal to come back.
+  await untilHandsDown(page);
+  // While they hold the seal to come back. Slowly, or on a slow machine the next look is already the last one.
+  await page.evaluate(() => {
+    window.setSpeed(0.2);
+  });
   await see(page, { seal: true, turned: false });
   await untilHeld(page, texts.holding);
   await see(page, { seal: false, turned: true });
+  await page.evaluate(() => {
+    window.setSpeed(1);
+  });
   await expectRoomAsItWas();
 
   await see(page, { seal: true });
