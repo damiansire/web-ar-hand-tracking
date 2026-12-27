@@ -1,5 +1,5 @@
-/** Counts out loud, for somebody who is out of the picture and may not see the screen. */
-export class Beeper {
+/** What is heard: the count, for somebody who is out of the picture, and how they leave. */
+export class Sounds {
   readonly #sound = openSound();
 
   tick(): void {
@@ -11,26 +11,102 @@ export class Beeper {
     this.#beep(990, 0.35);
   }
 
+  /** A cloud that comes out at once. */
+  smoke(): void {
+    this.#hiss({ wait: 0, seconds: 1.1, volume: 0.6, from: 2600, to: 180, kind: 'lowpass' });
+  }
+
+  /** The log lands after this many seconds, and jumps a little. */
+  log(wait: number): void {
+    for (const [after, volume] of [
+      [0, 1],
+      [0.17, 0.3],
+    ] as const) {
+      this.#tone({ wait: wait + after, seconds: 0.22, volume: 0.5 * volume, from: 170, to: 58 });
+      this.#tone({ wait: wait + after, seconds: 0.07, volume: 0.25 * volume, from: 520, to: 390 });
+      this.#hiss({
+        wait: wait + after,
+        seconds: 0.05,
+        volume: 0.4 * volume,
+        from: 1100,
+        to: 700,
+        kind: 'bandpass',
+      });
+    }
+  }
+
   close(): void {
     void this.#sound?.close();
   }
 
   #beep(pitch: number, seconds: number): void {
-    if (!this.#sound) return;
-    const now = this.#sound.currentTime;
-    const volume = this.#sound.createGain();
-    volume.gain.setValueAtTime(0.15, now);
-    volume.gain.exponentialRampToValueAtTime(0.001, now + seconds);
-    volume.connect(this.#sound.destination);
-    const tone = this.#sound.createOscillator();
-    tone.frequency.value = pitch;
-    tone.connect(volume);
-    tone.start(now);
-    tone.stop(now + seconds);
+    this.#tone({ wait: 0, seconds, volume: 0.15, from: pitch, to: pitch });
+  }
+
+  #tone(note: Note): void {
+    const sound = this.#sound;
+    if (!sound) return;
+    const tone = sound.createOscillator();
+    slide(tone.frequency, note, sound);
+    tone.connect(fade(note, sound));
+    play(tone, note, sound);
+  }
+
+  /** Air, or the noise of two things that touch. */
+  #hiss(note: Note & { kind: BiquadFilterType }): void {
+    const sound = this.#sound;
+    if (!sound) return;
+    const noise = sound.createBuffer(
+      1,
+      Math.ceil(sound.sampleRate * note.seconds),
+      sound.sampleRate,
+    );
+    const samples = noise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    const air = sound.createBufferSource();
+    air.buffer = noise;
+    const filter = sound.createBiquadFilter();
+    filter.type = note.kind;
+    slide(filter.frequency, note, sound);
+    air.connect(filter).connect(fade(note, sound));
+    play(air, note, sound);
   }
 }
 
-/** Without sound, the seconds can still be seen. */
+/** Times are in seconds, and `from` and `to` in hertz. */
+interface Note {
+  readonly wait: number;
+  readonly seconds: number;
+  readonly volume: number;
+  readonly from: number;
+  readonly to: number;
+}
+
+function slide(pitch: AudioParam, { wait, seconds, from, to }: Note, sound: AudioContext): void {
+  const start = sound.currentTime + wait;
+  pitch.setValueAtTime(from, start);
+  pitch.exponentialRampToValueAtTime(to, start + seconds);
+}
+
+function fade({ wait, seconds, volume }: Note, sound: AudioContext): GainNode {
+  const start = sound.currentTime + wait;
+  const loud = sound.createGain();
+  loud.gain.setValueAtTime(volume, start);
+  loud.gain.exponentialRampToValueAtTime(0.001, start + seconds);
+  loud.connect(sound.destination);
+  return loud;
+}
+
+function play(
+  source: AudioScheduledSourceNode,
+  { wait, seconds }: Note,
+  sound: AudioContext,
+): void {
+  source.start(sound.currentTime + wait);
+  source.stop(sound.currentTime + wait + seconds);
+}
+
+/** Without sound, all of this can still be seen. */
 function openSound(): AudioContext | undefined {
   try {
     return new AudioContext();

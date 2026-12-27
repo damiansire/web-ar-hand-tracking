@@ -5,6 +5,8 @@ export function watchProblems(page: Page, home = ''): string[] {
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
   page.on('console', (message) => {
+    // Without a graphics card, the browser complains of being slow. That is not a problem of the page.
+    if (message.text().includes('GL Driver Message (OpenGL, Performance')) return;
     if (['error', 'warning'].includes(message.type())) problems.push(message.text());
   });
   // The page promises that nothing leaves the device.
