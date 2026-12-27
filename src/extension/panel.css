@@ -1,0 +1,189 @@
+:root {
+  color-scheme: dark;
+  --panel: #171b24;
+  --paper: #f1eee6;
+  --mist: #a9adb8;
+  --seal: #ff6b4a;
+  --ink: #1d0d08;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  background: var(--panel);
+  color: var(--paper);
+  font:
+    400 15px/1.4 system-ui,
+    sans-serif;
+  /* Pressing twice in a hurry would paint a word blue. */
+  user-select: none;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+h1 {
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pictures {
+  position: relative;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 8px;
+}
+
+:is(img, canvas) {
+  display: block;
+  width: 100%;
+  /* From before there is a picture: the button under it cannot move while somebody presses it. */
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #0d0f14;
+  /* As in a mirror, which is how a person expects to see themselves. */
+  scale: -1 1;
+}
+
+figcaption {
+  margin-top: 4px;
+  color: var(--mist);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Alone, there is nothing to tell it from. */
+figure:not(:has(~ figure:not([hidden])), figure:not([hidden]) ~ figure) figcaption {
+  display: none;
+}
+
+/* To be read from the other side of the room. */
+.left-seconds {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  font-size: 120px;
+  font-weight: 800;
+  text-shadow: 0 4px 24px rgb(13 15 20 / 70%);
+}
+
+/* Small, because behind it there are people. */
+.says {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.drawing {
+  flex: none;
+  height: 56px;
+}
+
+.drawing svg {
+  display: block;
+  height: 100%;
+  mask-image: linear-gradient(black 84%, transparent);
+}
+
+progress {
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 12%);
+}
+
+progress::-webkit-progress-bar {
+  background: none;
+}
+
+progress::-webkit-progress-value {
+  background: var(--seal);
+  transition: width 0.1s linear;
+}
+
+.hint {
+  font-weight: 600;
+  text-wrap: pretty;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.buttons:not(:has(button:not([hidden]))) {
+  display: none;
+}
+
+button {
+  min-height: 40px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--seal);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #ff8266;
+}
+
+/* It fills while the pointer is on it, and a click counts when it is full. */
+.slow,
+.slow:hover {
+  background: linear-gradient(var(--seal) 0 0) 0 0 / 0 100% no-repeat #c9907f;
+}
+
+.slow:is(:hover, :focus-visible) {
+  background-size: 100% 100%;
+  transition: background-size 0.5s linear;
+}
+
+.quiet {
+  background: rgb(255 255 255 / 14%);
+  color: var(--paper);
+}
+
+.quiet:hover {
+  background: rgb(255 255 255 / 24%);
+}
+
+.hide {
+  min-height: 28px;
+  padding: 2px 12px;
+  font-size: 13px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+}
+
+.privacy {
+  color: var(--mist);
+  font-size: 13px;
+}

@@ -1,11 +1,26 @@
 <!doctype html>
 <title>A call</title>
+<style>
+  /* Next to the panel, and not under it. A video that is out of the screen does not play. */
+  body {
+    margin: 0 0 0 370px;
+    background: #202124;
+  }
+  video {
+    display: block;
+    width: 480px;
+    height: 270px;
+  }
+</style>
 <!-- What the person sees of themselves, and what arrives to the others. -->
 <video id="self" muted autoplay playsinline></video>
 <video id="others" muted autoplay playsinline></video>
 <script>
   // Kept from the beginning, as a call can do: the extension has to be there before.
   const { getUserMedia } = MediaDevices.prototype;
+  // As any call, it paints all the time. The drawn camera gives no pictures while its page does not.
+  const paint = () => requestAnimationFrame(paint);
+  paint();
   window.join = async (constraints = { video: { width: 1280, height: 720 }, audio: true }) => {
     const stream = await getUserMedia.call(navigator.mediaDevices, constraints);
     document.querySelector('#self').srcObject = stream;
