@@ -120,13 +120,23 @@ and rocks until it is still. Its light is the one of the photo: how bright, of w
 camera starts and the log once each time that somebody leaves. After that it is a picture that moves. At first it was painted
 again for each frame, and its program took 3.1 seconds to be ready. Now all of it takes between 0.2 and 0.6 seconds.
 
-| At 1280x720, on the RTX 3060                    | Time       |
-| ----------------------------------------------- | ---------- |
-| To start, when the seal is over                 | 3 to 12 ms |
-| The slowest frame of 18 times, at 60 per second | 24 ms      |
+| At 1280x720, on the RTX 3060                    | Time      |
+| ----------------------------------------------- | --------- |
+| To start, when the seal is over                 | 2 to 8 ms |
+| The slowest frame of 36 times, at 60 per second | 25 ms     |
 
 **Nobody waits long for it.** It gets ready while the photo is taken. If the graphics are missing or are not ready 10 seconds after the start, the person fades. Whoever asks
 their system for less motion also fades, and the log is there without falling, without smoke and without sound.
+
+**Whoever is gone stays gone when the graphics stop.** A browser can start them again at any moment, and then everything that was in
+the card is lost: what was painted, and also the photo of the room. So the photo and the log are kept in memory, and the canvas is painted
+again as soon as it can. Until then the camera is hidden, and only the colour of the frame is seen. A colour behind the canvas was not enough, because Chrome shows the camera
+first: the person was seen in 8 of 8 restarts, for almost half a second. With the camera hidden, nobody was seen in 10 of 10.
+This was on the RTX 3060, stopping the graphics on purpose.
+
+After that, Chrome does not give more pictures of the camera with `createImageBitmap`, so they are taken with a canvas, which stops the
+page for 3 ms each time and not for 0.9. While the graphics start, some pictures can be empty. They are not read, because they
+could look like hands that went down, and the same seal could count twice.
 
 **Limits:**
 

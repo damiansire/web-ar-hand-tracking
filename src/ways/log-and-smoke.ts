@@ -161,7 +161,8 @@ export class LogAndSmoke implements Way {
       },
     });
     const picture = new OffscreenCanvas(width, height);
-    picture.getContext('2d')?.drawImage(this.#canvas, 0, 0);
+    // In memory, to still have it if the graphics stop.
+    picture.getContext('2d', { willReadFrequently: true })?.drawImage(this.#canvas, 0, 0);
     return picture;
   }
 

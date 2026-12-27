@@ -129,6 +129,11 @@ video {
   opacity: 1;
 }
 
+/* When the graphics start again, Chrome shows the camera before the canvas, and somebody may be gone. */
+video:has(+ .cover:not([hidden])) {
+  visibility: hidden;
+}
+
 .drawing {
   position: absolute;
   left: 50%;

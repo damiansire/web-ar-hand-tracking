@@ -172,6 +172,29 @@ const expectFace = (page: Page, isThere: boolean) =>
     })
     .toBe(isThere);
 
+/** What the screen shows where the face goes, and not what the page thinks that it painted. */
+async function isFaceOnScreen(page: Page): Promise<boolean> {
+  const shown = page.locator('video');
+  const { width, height } = await shown.evaluate(({ clientWidth, clientHeight }) => ({
+    width: clientWidth,
+    height: clientHeight,
+  }));
+  const scale = Math.max(width / 1280, height / 720);
+  const { x, y } = (await shown.boundingBox()) ?? { x: 0, y: 0 };
+  const picture = await page.screenshot({
+    clip: { x: x + width / 2, y: y + height / 2 + (190 - 360) * scale, width: 4, height: 4 },
+  });
+  const colour = await page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const pencil = new OffscreenCanvas(4, 4).getContext('2d');
+    pencil?.drawImage(image, 0, 0);
+    return [...(pencil?.getImageData(1, 1, 1, 1).data ?? [])];
+  }, picture.toString('base64'));
+  return SKIN.every((part, i) => Math.abs(part - (colour[i] ?? 0)) < 25);
+}
+
 /** Whether there is a log where the person was: what is behind it, and what they wear, is blue. */
 const expectLog = (page: Page, isThere: boolean, x = 640) =>
   expect
@@ -416,6 +439,67 @@ test('when the graphics stop they vanish anyway', async ({ page }) => {
   const [floor, underLog] = [await colourAt(page, 340, 712), await colourAt(page, 640, 712)];
   expect(underLog).toEqual(floor);
   expect(await page.evaluate(() => window.noises)).toBe(0);
+});
+
+test('whoever is gone stays gone when the browser loses what it painted', async ({ page }) => {
+  await fakeCamera(page);
+  await page.goto('./');
+  await getReady(page);
+  expect(await isFaceOnScreen(page)).toBe(true);
+  await see(page, { seal: true });
+  await expect(page.getByText(texts.gone)).toBeVisible({ timeout: 15_000 });
+  await expectLog(page, true);
+  await see(page, { seal: false });
+  await untilHandsDown(page);
+  // Until nothing moves, or the next frame would paint it again.
+  await page.waitForTimeout(2_000);
+
+  // As in Chrome when its graphics start again. It also stops giving pictures of the camera in the quick way.
+  await page.evaluate(() => {
+    document.querySelector('canvas')?.getContext('2d')?.reset();
+    const make = window.createImageBitmap.bind(window) as (
+      ...given: unknown[]
+    ) => Promise<ImageBitmap>;
+    window.createImageBitmap = (...given: unknown[]) =>
+      given[0] instanceof HTMLVideoElement
+        ? Promise.reject(new DOMException('No graphics', 'InvalidStateError'))
+        : make(...given);
+  });
+  expect(await isFaceOnScreen(page)).toBe(false);
+  // The camera can be painted again before the canvas is, and even before its colour.
+  await expect(page.locator('video')).toBeHidden();
+  await page.locator('canvas').dispatchEvent('contextrestored');
+  await expectLog(page, true);
+  await expectFace(page, false);
+
+  await see(page, { seal: true });
+  await expect(page.getByText(texts.back)).toBeVisible({ timeout: 15_000 });
+  await expectFace(page, true);
+});
+
+test('empty pictures of the camera are not hands that went down', async ({ page }) => {
+  await fakeCamera(page);
+  await page.goto('./');
+  await getReady(page);
+  await see(page, { seal: true });
+  await expect(page.getByText(texts.gone)).toBeVisible({ timeout: 15_000 });
+  // As in Chrome while its graphics start again. They still hold the seal.
+  await page.evaluate(() => {
+    const make = window.createImageBitmap.bind(window) as (
+      ...given: unknown[]
+    ) => Promise<ImageBitmap>;
+    let left = 4;
+    window.createImageBitmap = (...given: unknown[]) =>
+      given[0] instanceof HTMLVideoElement && left-- > 0
+        ? make(new ImageData(416, 234))
+        : make(...given);
+  });
+  // Enough for the same seal to count again, also on a slow machine.
+  const before = await page.evaluate(() => window.looks);
+  await page.waitForFunction((before) => window.looks >= before + 10, before);
+  await page.waitForTimeout(3_000);
+  await expect(page.getByText(texts.gone)).toBeVisible();
+  await expectFace(page, false);
 });
 
 test('can be ended while the graphics get ready', async ({ page, baseURL }) => {

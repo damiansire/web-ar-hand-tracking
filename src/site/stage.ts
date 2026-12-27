@@ -20,6 +20,8 @@ export class Stage {
   /** Covers the video with the photo of the room, or with the person leaving it. */
   readonly #cover: HTMLCanvasElement;
   readonly #pencil: CanvasRenderingContext2D;
+  /** Paints again the last thing that was on the cover. */
+  #repaint: (() => void) | undefined;
 
   constructor(texts: Texts, on: { start: () => void; off: () => void }) {
     this.#texts = texts;
@@ -30,6 +32,10 @@ export class Stage {
     const pencil = this.#cover.getContext('2d');
     if (!pencil) throw new Error('No canvas');
     this.#pencil = pencil;
+    // The browser can lose what was painted, for example when the graphics start again.
+    this.#cover.addEventListener('contextrestored', () => {
+      if (!this.#cover.hidden) this.#repaint?.();
+    });
     find(this.#root, '.drawing', HTMLElement).innerHTML = drawing;
 
     // Holding Enter would press whatever button comes next.
@@ -106,7 +112,10 @@ export class Stage {
     // Giving it a size, even the same one, erases it.
     if (this.#cover.width !== width) this.#cover.width = width;
     if (this.#cover.height !== height) this.#cover.height = height;
-    draw(this.#pencil);
+    this.#repaint = () => {
+      draw(this.#pencil);
+    };
+    this.#repaint();
     this.#cover.hidden = false;
   }
 
