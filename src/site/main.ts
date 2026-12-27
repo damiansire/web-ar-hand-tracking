@@ -1,4 +1,6 @@
-import { pickLanguage, TEXTS, type Texts } from './texts';
+import { Stage } from './stage';
+import { pickLanguage, TEXTS } from './texts';
+import { runTrial } from './trial';
 
 const language = pickLanguage(navigator.languages);
 const texts = TEXTS[language];
@@ -6,21 +8,36 @@ document.documentElement.lang = language;
 document.title = texts.tab;
 
 for (const element of document.querySelectorAll<HTMLElement>('[data-text]')) {
-  const key = element.dataset['text'] ?? '';
-  if (!isLine(key)) throw new Error(`data-text="${key}" is not a line of texts.ts`);
-  element.textContent = texts[key];
+  element.textContent = line(element.dataset['text']);
+}
+for (const element of document.querySelectorAll<HTMLElement>('[data-label]')) {
+  element.ariaLabel = line(element.dataset['label']);
+}
+for (const list of document.querySelectorAll<HTMLElement>('[data-list]')) {
+  const key = list.dataset['list'];
+  if (key !== 'how' && key !== 'ways') throw new Error(`texts.ts has no list "${key ?? ''}"`);
+  list.replaceChildren(
+    ...texts[key].map((text) => {
+      const item = document.createElement('li');
+      item.textContent = text;
+      return item;
+    }),
+  );
 }
 
-const ways = document.querySelector('[data-list="ways"]');
-if (!ways) throw new Error('index.html has no list for the ways to vanish');
-ways.replaceChildren(
-  ...texts.ways.map((way) => {
-    const item = document.createElement('li');
-    item.textContent = way;
-    return item;
-  }),
-);
+let giveUp = new AbortController();
+const stage = new Stage(texts, {
+  start: () => {
+    giveUp = new AbortController();
+    void runTrial(stage, texts, giveUp.signal);
+  },
+  giveUp: () => {
+    giveUp.abort();
+  },
+});
 
-function isLine(key: string): key is Exclude<keyof Texts, 'ways'> {
-  return key !== 'ways' && key in texts;
+function line(key = ''): string {
+  const text: unknown = Object.entries(texts).find(([name]) => name === key)?.[1];
+  if (typeof text !== 'string') throw new Error(`"${key}" is not a line of texts.ts`);
+  return text;
 }
