@@ -1,0 +1,98 @@
+import type { Language } from '../say/language';
+
+/** Everything the panel says. Both languages have the same keys, so a missing one does not compile. */
+export interface Texts {
+  readonly name: string;
+  readonly hide: string;
+  readonly drawing: string;
+  readonly privacy: string;
+
+  readonly noCamera: string;
+  readonly first: string;
+  readonly takePhoto: string;
+  readonly stepOut: string;
+  readonly isEmpty: string;
+  readonly empty: string;
+  readonly retake: string;
+  readonly kept: string;
+  readonly seePhoto: string;
+  readonly cannotAsk: string;
+  readonly isSame: string;
+  readonly same: string;
+  readonly photo: string;
+  readonly now: string;
+  readonly turned: string;
+  readonly loading: string;
+  readonly looking: string;
+  readonly holding: string;
+  readonly gone: string;
+  readonly comeBack: string;
+  readonly back: string;
+  readonly failed: string;
+}
+
+export const TEXTS: Readonly<Record<Language, Texts>> = {
+  en: {
+    name: 'Vanish from the call',
+    hide: 'Hide',
+    drawing: 'Two hands together: index and middle fingers up, the others crossed',
+    privacy:
+      'The others see this panel only if you share this tab or your screen. The photo is kept on this computer, and the call sees it only while you are gone.',
+
+    noCamera: 'Turn your camera on in the call, and you will be able to vanish.',
+    first: 'To vanish, first a photo of your empty room. You get five seconds to step out.',
+    takePhoto: 'Take the photo',
+    stepOut: 'Step out of the picture. A sound says when it is done.',
+    isEmpty: 'This is what the others will see. Is there nobody in it?',
+    empty: 'It is empty',
+    retake: 'New photo',
+    kept: 'There is a photo of your empty room from another time.',
+    seePhoto: 'See the photo',
+    cannotAsk: 'Chrome cannot show the photo in this window. Take a new one.',
+    isSame: 'Is your room still like in the photo?',
+    same: 'It is the same',
+    photo: 'The photo',
+    now: 'Now',
+    turned: 'The picture has another shape now. Your empty room needs another photo.',
+    loading: 'Getting ready…',
+    looking: 'Do the seal and hold it for one second.',
+    holding: 'Hold it…',
+    gone: 'You are gone. Do the seal again to come back.',
+    comeBack: 'Come back',
+    back: 'You are back. Do the seal to leave again.',
+    failed:
+      'Something stopped, and the call sees your camera. To start again, turn the camera off and on in the call.',
+  },
+  es: {
+    name: 'Desaparecé de la llamada',
+    hide: 'Esconder',
+    drawing: 'Dos manos juntas: índices y mayores hacia arriba, los demás dedos cruzados',
+    privacy:
+      'Los demás ven este panel solo si compartís esta pestaña o tu pantalla. La foto queda en esta computadora, y la llamada la ve solo mientras no estás.',
+
+    noCamera: 'Prendé tu cámara en la llamada y vas a poder desaparecer.',
+    first:
+      'Para desaparecer, primero una foto de tu cuarto vacío. Tenés cinco segundos para salir.',
+    takePhoto: 'Sacar la foto',
+    stepOut: 'Salí de cuadro. Un sonido te avisa cuando está.',
+    isEmpty: 'Esto es lo que van a ver los demás. ¿No quedó nadie?',
+    empty: 'Está vacío',
+    retake: 'Otra foto',
+    kept: 'Hay una foto de tu cuarto vacío, de otra vez.',
+    seePhoto: 'Ver la foto',
+    cannotAsk: 'Chrome no puede mostrar la foto en esta ventana. Sacá otra.',
+    isSame: '¿Tu cuarto sigue como en la foto?',
+    same: 'Sigue igual',
+    photo: 'La foto',
+    now: 'Ahora',
+    turned: 'La imagen ahora tiene otra forma. Hace falta otra foto de tu cuarto vacío.',
+    loading: 'Preparando todo…',
+    looking: 'Hacé el sello y sostenelo un segundo.',
+    holding: 'Sostenelo…',
+    gone: 'Desapareciste. Hacé el sello otra vez para volver.',
+    comeBack: 'Volver',
+    back: 'Volviste. Hacé el sello para irte otra vez.',
+    failed:
+      'Algo dejó de andar, y la llamada ve tu cámara. Para empezar otra vez, apagá y prendé la cámara en la llamada.',
+  },
+};

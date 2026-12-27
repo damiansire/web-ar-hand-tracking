@@ -171,11 +171,44 @@ With the page stopped for 3 seconds, they got 2 pictures instead of 60. The came
 gives `stats`, and a photo with `ImageCapture` fails. If the browser refuses a picture, that track cannot go on: it ends, the call is told, and the
 next time that the call opens the camera it starts again.
 
-**Open:**
+**Who does what.** In the page of the call there is only what cannot be anywhere else: it copies a picture when it is asked for one, and
+shows the last cover instead of the camera while there is one. All that is slow is in a worker of the extension. When nothing
+moves, the call keeps the last cover and nobody paints: only the seal is looked for. The panel is a frame of the
+extension, so the page of the call cannot read what is in it. It can see how high it is, and guess from that what it is asking.
+It can also hide it, and get a click that was for something else. With a photo from another day, that click would give the page a room that it may have
+never seen, also without permission for the camera. So that is not asked in the panel, but in a window that hangs from the button of the extension: no page
+can draw there. First it was asked in the panel, and a click counted only if the browser said that the panel was seen. It also says so of a panel under a
+mask of CSS, or under the outline of its own frame. The window can still open under a pointer that presses many times in a row, so a click counts after 0.7
+seconds without another one, and the button fills up while they go by.
 
-- A call at 30 frames per second gives 33 ms to each one, and one trip in twenty takes more than 54. Whether the skipped frames show during an effect is seen with the extension in a real call.
-- On the RTX 3060, which was also drawing the desktop, some answers took more than a second. It was measured twice and happened both times. On the page it was seen again: in 16 runs of half a minute, one reading of the seal took 10 seconds. The cause is not known. That is why a worker gets 15 seconds to answer, and why a page that was stopped reads the answer that was waiting instead of taking it for lost.
-- If something fails, the call gets the normal camera. When the person is already gone, that shows somebody who thinks they are out, so a late answer has to be told from a failure: while it is only late, the call keeps the photo of the empty room. How long is late is decided with the extension in a real call.
+**What a script inside the page of the call can still do:** it already has the camera, so it can show the person while the panel says that they
+are gone, or stop the extension. If the person also shares their whole screen, it can see the photo of another day while the window asks about it. After "It is the same", it can draw a
+seal of its own and get the room of the photo. The photo itself is out of its reach, also for the script of the extension that is in the page.
+
+**Late is 20 seconds.** The engine gives 15 to its own workers, and says goodbye when it gives up: the camera comes back at once. The 20 are for when it
+could not say it, because it hangs or is not there anymore, and for when no picture of the camera can be read, or reading one never ends, because then no seal would bring them back. They count also before the camera is covered: the panel says that somebody is gone a moment before. Then the page of the call tells the panel, which comes back if it was hidden. If what stopped is the panel itself, nobody can say it. Every 5 seconds it says that it is there, so being slow does not count as being gone. Chrome does not tell who has the other end of a port. The time that
+a computer sleeps does not count, nor the one with the camera off. Whoever is gone also stays gone when the call opens the camera again.
+Removing the extension in the middle of a call does not bring the camera back: its panel goes on until the page closes.
+
+Measured in Chromium 161 with the RTX 3060, at 1280x720 and with a drawn camera of 20 frames per second, in a page that sends the video to itself:
+
+| While they leave                               | Middle value | One in twenty is over |
+| ---------------------------------------------- | ------------ | --------------------- |
+| From the copy of a picture until it is painted | 20 ms        | 40 ms                 |
+| Pictures of the camera that got their painting | all of them  |                       |
+
+The first one took 230 ms, and until then the call sees the camera. The graphics were stopped on purpose twice, during the smoke and after it:
+no picture of the call had the face, and none was black. With the call in a tab that nobody looks at, whoever was gone was still gone after 45 seconds, and
+the seal brought them back from there. That was in Chromium without a window, and with a drawn person as the video of the camera.
+
+**Limits:**
+
+- Nobody tried it in a call with other people. The real page of Meet lets the panel and the models in, which was seen in the page that says that a call does not exist.
+- A camera of 30 frames gives 33 ms to each one, so some are going to be skipped while they leave.
+- On the RTX 3060, which was also drawing the desktop, some answers took more than a second when the way into the call was measured, and in one of 16 runs one
+  reading of the seal took 10 seconds. The cause is not known.
+- The sound of the log is heard by the person from their own speakers, and nobody checked that the microphone does not send it to the call.
+- If the shape of the picture changes when somebody is gone, the room is seen with the shape of before until they come back.
 
 ## Drawing: WebGL2, without a library
 

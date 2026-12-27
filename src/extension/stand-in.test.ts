@@ -25,7 +25,7 @@ async function watch(pictures: string[], through: Through): Promise<unknown[]> {
     };
   });
   const camera = { stop: vi.fn() };
-  standIn(camera as unknown as MediaStreamTrack, through);
+  standIn(camera as unknown as MediaStreamTrack, through, vi.fn());
   await vi.waitFor(() => {
     expect(camera.stop).toHaveBeenCalled();
   });
@@ -44,7 +44,7 @@ test('when what changes the pictures fails, the camera goes on as it is', async 
   expect(warn).toHaveBeenCalledOnce();
 });
 
-test('if a copy cannot be made it is the camera, and a copy of what ended has ended', () => {
+test('if a copy cannot be made it is the camera, and somebody is told, but not when it has ended', () => {
   vi.spyOn(console, 'warn').mockReturnValue();
   let isFailing = false;
   vi.stubGlobal('MediaStreamTrackProcessor', function () {
@@ -62,13 +62,17 @@ test('if a copy cannot be made it is the camera, and a copy of what ended has en
     };
     return camera as unknown as MediaStreamTrack;
   };
-  const track = standIn(open(), (frame) => frame);
+  const lose = vi.fn();
+  const track = standIn(open(), (frame) => frame, lose);
   expect(track.clone()).not.toHaveProperty('isCamera');
+  expect(lose).not.toHaveBeenCalled();
   isFailing = true;
   expect(track.clone()).toHaveProperty('isCamera');
+  expect(lose).toHaveBeenCalledOnce();
   isFailing = false;
   track.stop();
   expect(track.clone()).toMatchObject({ isCamera: true, readyState: 'ended' });
+  expect(lose).toHaveBeenCalledOnce();
 });
 
 test('when the browser refuses a picture, the call is told and the camera goes off', async () => {
@@ -95,7 +99,7 @@ test('when the browser refuses a picture, the call is told and the camera goes o
     return track;
   });
   const camera = { readyState: 'live', stop: vi.fn() };
-  const track = standIn(camera as unknown as MediaStreamTrack, (frame) => frame);
+  const track = standIn(camera as unknown as MediaStreamTrack, (frame) => frame, vi.fn());
   const ended = vi.fn();
   track.addEventListener('ended', ended);
   await vi.waitFor(() => {

@@ -1,0 +1,81 @@
+/** One picture of the camera, as it can cross from the page of the call to the extension: only its pixels can. */
+export interface Pixels {
+  readonly data: ArrayBuffer;
+  readonly init: VideoFrameBufferInit;
+}
+
+/** What the page of the call gives to the engine, once for each time that it is asked to look. */
+export interface Picture extends Pixels {
+  readonly say: 'picture';
+}
+
+/** What the page of the call says to the engine. */
+export type Answer =
+  | Picture
+  /** The call has its camera as it is, and nothing that the engine paints is seen. */
+  | { readonly say: 'bye' };
+
+/** What the engine asks from the page of the call. */
+export type Order =
+  | { readonly say: 'look' }
+  /** The engine is there, even if what it waits for is late. */
+  | { readonly say: 'alive' }
+  /** From now on the call sees this, until there is another or it is uncovered. */
+  | ({ readonly say: 'cover' } & Pixels)
+  | { readonly say: 'uncover' }
+  /** The engine does nothing else, and the call has its camera as it is. */
+  | { readonly say: 'bye' };
+
+/** What the panel asks the engine. */
+export type Wish =
+  /** The end of the page of the call. `calm` is for who asks their system for less motion. */
+  | { readonly wish: 'connect'; readonly port: MessagePort; readonly calm: boolean }
+  /** Whether the panel wants to see the camera. */
+  | { readonly wish: 'preview'; readonly on: boolean }
+  /** Nobody can vanish until there is another photo. */
+  | { readonly wish: 'stop' }
+  | { readonly wish: 'photo' }
+  /** The person says that this is their room, with nobody in it. */
+  | { readonly wish: 'start'; readonly photo: Blob }
+  | { readonly wish: 'come back' };
+
+/** What the engine tells the panel. */
+export type News =
+  | { readonly news: 'preview'; readonly picture: ImageBitmap }
+  | { readonly news: 'photo'; readonly photo: Blob }
+  | { readonly news: 'looking' | 'holding' | 'gone' | 'back' }
+  /** From 0 to 1, how much of the seal is done. */
+  | { readonly news: 'held'; readonly held: number }
+  /** They leave or come back now, with sound. */
+  | { readonly news: 'smoke'; readonly leaving: boolean }
+  /** The camera gives a picture of another shape: the photo is of no use. */
+  | { readonly news: 'turned' }
+  /** The call has the camera as it is, and the engine does nothing else. */
+  | { readonly news: 'failed' };
+
+/** What the page of the call says when it opens a camera and nobody covers it yet, with a port. */
+export const HELLO = 'vanish: a camera was opened';
+
+/** What the page of the call hears when the engine stopped without a goodbye. */
+export const FAILED = 'vanish: the engine stopped';
+
+/** What the page of the call says when it shows the camera again. The engine may be there no more to tell it. */
+export const UNCOVERED = 'vanish: the call has its camera';
+
+/** Of the panel, in pixels. */
+export const WIDTH = 336;
+
+/** What the person said about the photo of another day, to the panel of that tab. */
+export interface Answered {
+  readonly tab: number;
+  readonly isSame: boolean;
+}
+
+/** What the panel says to the page where it is. */
+export type Frame =
+  | { readonly height: number }
+  | { readonly hide: true }
+  /** Something stopped, and whoever hid it does not know that they are seen. */
+  | { readonly show: true }
+  /** As `show`, and the call has to have its camera. */
+  | { readonly failed: true };
