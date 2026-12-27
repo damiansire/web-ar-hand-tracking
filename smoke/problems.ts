@@ -5,7 +5,7 @@ export function watchProblems(page: Page, home = ''): string[] {
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
   page.on('console', (message) => {
-    if (message.type() === 'error') problems.push(message.text());
+    if (['error', 'warning'].includes(message.type())) problems.push(message.text());
   });
   // The page promises that nothing leaves the device.
   page.on('request', (request) => {

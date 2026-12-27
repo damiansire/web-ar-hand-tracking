@@ -1,32 +1,39 @@
+import { CutAhead, throwAway } from '../room/ahead';
+import { Cutter } from '../room/cutter';
+import { Vanish } from '../room/vanish';
 import { SealReader } from '../seal/reader';
 import { CameraError, closeCamera, openCamera, showCamera, wentOff } from './camera';
-import { nameBrowser, Tally, WANTED } from './result';
+import { takePhoto } from './photo';
+import { Beeper } from './sound';
 import type { Stage } from './stage';
 import type { Texts } from './texts';
 import { watchVideo } from './watch';
 
-/** How long the last one stays on the screen before the end, in milliseconds. */
-const LAST = 900;
+/** How long a cut can be waited for once the seal is done, in milliseconds. After that, they leave without. */
+const LATE = 1500;
 
-/** One trial, from asking for the camera until it is off again. `giveUp` ends it early. */
-export async function runTrial(stage: Stage, texts: Texts, giveUp: AbortSignal): Promise<void> {
+/** One trial, from asking for the camera until it is off again. `off` ends it early. */
+export async function runTrial(stage: Stage, texts: Texts, off: AbortSignal): Promise<void> {
   const stop = new AbortController();
   const end = () => {
     stop.abort();
   };
-  giveUp.addEventListener('abort', end);
+  off.addEventListener('abort', end);
+  // Here, and not when it is needed: some browsers only let a click start a sound.
+  const beeper = new Beeper();
   const reader = new SealReader();
-  // Whatever was waiting for the reader fails at once, so nobody waits for a model that nobody wants.
+  const cutter = new Cutter();
+  // Whatever was waiting for them fails at once, so nobody waits for a model that nobody wants.
   stop.signal.addEventListener('abort', () => {
     reader.close();
+    cutter.close();
   });
-  const tally = new Tally();
   let camera: MediaStream | undefined;
   let failure: unknown;
 
   try {
-    // Together with the question of the camera, because it is the slow part and the person is reading.
-    const opening = reader.open();
+    // Together with the question of the camera, because it is the slow part and the person is busy.
+    const opening = Promise.all([reader.open(), cutter.open()]);
     opening.catch(() => undefined);
     stage.wait(texts.askingCamera);
     camera = await openCamera();
@@ -34,29 +41,28 @@ export async function runTrial(stage: Stage, texts: Texts, giveUp: AbortSignal):
     stage.wait(texts.startingCamera);
     await showCamera(camera, stage.video);
 
-    // From here the person sees that the camera is on, and can end it, also while the model arrives.
-    stage.try(texts.loading);
-    await opening;
-    let hint = texts.looking;
-    stage.hint(hint);
-    await watchVideo(stage.video, reader, stop.signal, (look) => {
-      if (tally.outs === WANTED) return;
-      tally.add(look);
-      stage.ring(look);
-      if (look.fired) {
-        hint = texts.out;
-        stage.count(tally.outs);
-        if (tally.outs === WANTED) {
-          hint = texts.allOut;
-          setTimeout(end, LAST);
-        }
-      } else if (look.held > 0) {
-        hint = texts.holding;
-      } else if (hint === texts.holding) {
-        hint = texts.looking;
+    const ahead = new CutAhead(cutter, () => createImageBitmap(stage.video));
+    let ask: string | undefined = texts.photoFirst;
+    while (!stop.signal.aborted) {
+      if (ask) {
+        // From here the person sees that the camera is on, and can turn it off at any moment.
+        stage.film({ hint: ask, main: texts.takePhoto });
+        await stage.press(stop.signal);
       }
-      stage.hint(hint);
-    });
+      const photo = await takePhoto(stage, texts, beeper, stop.signal);
+      try {
+        stage.film({ hint: texts.loading });
+        await opening;
+        // It takes only one thing at a time, and it can still be busy with a cut that nobody wants.
+        await ahead.free();
+        // If it stopped working, they leave without a cut.
+        await cutter.keep(await createImageBitmap(photo)).catch(() => undefined);
+        const round = { photo, reader, ahead, stop: stop.signal };
+        ask = (await comeAndGo(stage, texts, round)) === 'turned' ? texts.turned : undefined;
+      } finally {
+        photo.close();
+      }
+    }
   } catch (error) {
     // After a stop, what fails is only what was going on.
     if (!stop.signal.aborted) failure = error;
@@ -65,21 +71,116 @@ export async function runTrial(stage: Stage, texts: Texts, giveUp: AbortSignal):
   }
 
   const unplugged = camera !== undefined && wentOff(camera);
-  reader.close();
+  end();
+  beeper.close();
+  stage.show();
   stage.video.srcObject = null;
   if (camera) closeCamera(camera);
 
-  const result = tally.result(nameBrowser(navigator.userAgent));
-  if (tally.outs === WANTED) {
-    stage.end(true, texts.result(result));
-  } else if (unplugged) {
-    stage.problem(texts.problems.unplugged, texts.result({ ...result, error: texts.cameraOff }));
-  } else if (failure instanceof CameraError) {
-    stage.problem(texts.problems[failure.problem]);
-  } else if (failure !== undefined) {
-    const error = failure instanceof Error ? failure.message : '';
-    stage.problem(texts.problems.reader, texts.result({ ...result, error }));
-  } else {
-    stage.end(false, texts.result(result));
+  if (unplugged) stage.end(texts.problems.unplugged);
+  else if (failure instanceof CameraError) stage.end(texts.problems[failure.problem]);
+  else if (failure !== undefined) stage.end(texts.problems.model);
+  else stage.end(texts.cameraOff);
+}
+
+interface Round {
+  readonly photo: ImageBitmap;
+  readonly reader: SealReader;
+  readonly ahead: CutAhead;
+  readonly stop: AbortSignal;
+}
+
+/** The seal makes the person vanish, and the next one brings them back. Until another photo is needed. */
+async function comeAndGo(stage: Stage, texts: Texts, round: Round): Promise<'retake' | 'turned'> {
+  const { photo, reader, ahead, stop } = round;
+  const { video } = stage;
+  const over = new AbortController();
+  const signal = AbortSignal.any([stop, over.signal]);
+  const vanish = new Vanish(photo);
+  const size = { width: photo.width, height: photo.height };
+  let why: 'retake' | 'turned' = 'retake';
+  let hint = texts.looking;
+  let turning = false;
+  let again = false;
+
+  /** A phone that turned has another room in the picture, and the photo is of no use. */
+  const hasTurned = () =>
+    Math.abs((video.videoWidth * size.height) / (video.videoHeight * size.width) - 1) > 0.02;
+  const askForAnother = () => {
+    why = 'turned';
+    over.abort();
+  };
+
+  const paint = () => {
+    const now = performance.now();
+    if (signal.aborted) return;
+    if (vanish.here(now)) {
+      stage.show();
+      return;
+    }
+    stage.paint(size, (pencil) => {
+      vanish.paint(pencil, video, size, now);
+    });
+    if (vanish.moving(now)) requestAnimationFrame(paint);
+  };
+
+  const turn = async () => {
+    turning = true;
+    const cut = await ahead.take(LATE);
+    turning = false;
+    if (!signal.aborted && hasTurned()) askForAnother();
+    if (signal.aborted) {
+      throwAway(cut);
+      return;
+    }
+    vanish.turn(cut, performance.now());
+    hint = vanish.gone ? texts.gone : texts.back;
+    stage.hint(hint);
+    paint();
+  };
+
+  signal.addEventListener('abort', () => {
+    ahead.drop();
+  });
+  stage.show();
+  stage.film({ hint, retake: texts.retake });
+  void stage.press(signal).then(
+    () => {
+      over.abort();
+    },
+    () => undefined,
+  );
+  try {
+    await watchVideo(video, reader, signal, (look) => {
+      // Whoever starts another seal while the cut arrives thinks that the first one did not count.
+      if (turning || (again && look.held > 0)) {
+        again = true;
+        return;
+      }
+      again = false;
+      stage.ring(look);
+      if (hasTurned()) {
+        // Who is gone does not come back because of that.
+        if (!vanish.gone || look.fired) {
+          askForAnother();
+          return;
+        }
+        ahead.drop();
+        stage.hint(hint);
+        return;
+      }
+      if (look.fired) {
+        void turn();
+        return;
+      }
+      if (look.held > 0) ahead.start();
+      else ahead.drop();
+      stage.hint(look.held > 0 ? texts.holding : hint);
+    });
+  } finally {
+    over.abort();
+    stage.show();
+    vanish.close();
   }
+  return why;
 }

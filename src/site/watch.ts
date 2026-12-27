@@ -1,9 +1,9 @@
-import type { TimedReading } from '../seal/messages';
 import { fit } from '../seal/picture';
 import type { SealReader } from '../seal/reader';
 import { PACE, SealWatch, type Watched } from '../seal/rule';
+import type { Reading } from '../seal/scores';
 
-export type Look = TimedReading & Watched;
+export type Look = Reading & Watched;
 
 /** Looks for the seal in the video until `signal` says to stop. A slow computer looks less often. */
 export async function watchVideo(
