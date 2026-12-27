@@ -1,3 +1,4 @@
+import { glance } from '../room/capture';
 import { fit } from '../seal/picture';
 import type { SealReader } from '../seal/reader';
 import { PACE, SealWatch, type Watched } from '../seal/rule';
@@ -18,14 +19,16 @@ export async function watchVideo(
     let wait: number = PACE.nothing;
     // A hidden tab may get no new pictures, and the last one would count as a seal that is held.
     if (!document.hidden && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-      const { width, height } = fit(video.videoWidth, video.videoHeight);
-      const picture = await createImageBitmap(video, { resizeWidth: width, resizeHeight: height });
+      const picture = await glance(video, fit(video.videoWidth, video.videoHeight));
       const reading = await reader.read(picture);
       // It can change while the model thinks, which the types cannot know.
       if (signal.aborted as boolean) return;
-      const seen = watch.see(reading.score, at);
-      wait = seen.wait;
-      onLook({ ...reading, ...seen });
+      // An empty picture is not one without hands: the same seal would count twice.
+      if (reading) {
+        const seen = watch.see(reading.score, at);
+        wait = seen.wait;
+        onLook({ ...reading, ...seen });
+      }
     }
     await new Promise((resolve) => setTimeout(resolve, at + wait - performance.now()));
   }

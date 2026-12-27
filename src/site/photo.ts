@@ -1,3 +1,4 @@
+import { capture } from '../room/capture';
 import type { Sounds } from './sound';
 import type { Stage } from './stage';
 import type { Texts } from './texts';
@@ -24,7 +25,7 @@ export async function takePhoto(
         await second(signal);
       }
       stage.countDown();
-      const photo = await createImageBitmap(stage.video);
+      const photo = await capture(stage.video);
       let isEmpty = false;
       try {
         sounds.done();

@@ -22,8 +22,12 @@ async function read(picture: ImageBitmap): Promise<Answer> {
   const drawn = fit(width, height);
   pencil.fillStyle = `rgb(${String(GREY)} ${String(GREY)} ${String(GREY)})`;
   pencil.fillRect(0, 0, SIDE, SIDE);
+  // The camera has no holes, so this one is only seen when there is nothing in the picture.
+  pencil.clearRect(0, 0, 1, 1);
   pencil.drawImage(picture, 0, 0, drawn.width, drawn.height);
   picture.close();
+  if (pencil.getImageData(0, 0, 1, 1).data[3] === 0)
+    return { answer: 'reading', reading: undefined };
 
   const input = toInput(pencil.getImageData(0, 0, SIDE, SIDE).data);
   const [inputName = '', outputName = ''] = [model.inputNames[0], model.outputNames[0]];

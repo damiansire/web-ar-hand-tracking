@@ -1,5 +1,6 @@
 import { CutAhead, throwAway } from '../room/ahead';
 import { Cutter } from '../room/cutter';
+import { glance } from '../room/capture';
 import { Vanish } from '../room/vanish';
 import { SealReader } from '../seal/reader';
 import { FALL } from '../ways/log';
@@ -47,7 +48,7 @@ export async function runTrial(stage: Stage, texts: Texts, off: AbortSignal): Pr
     stage.wait(texts.startingCamera);
     await showCamera(camera, stage.video);
 
-    const ahead = new CutAhead(cutter, () => createImageBitmap(stage.video));
+    const ahead = new CutAhead(cutter, () => glance(stage.video));
     let ask: string | undefined = texts.photoFirst;
     while (!stop.signal.aborted) {
       if (ask) {

@@ -48,7 +48,10 @@ function pixels(picture: ImageBitmap, { width, height }: Size): Uint8ClampedArra
   canvas.height = height;
   pencil.imageSmoothingQuality = 'high';
   pencil.drawImage(picture, 0, 0, width, height);
-  return pencil.getImageData(0, 0, width, height).data;
+  const { data } = pencil.getImageData(0, 0, width, height);
+  // They leave without a cut, or their room would take the light of a black picture.
+  if (data[3] === 0) throw new Error('The picture is empty');
+  return data;
 }
 
 async function answer(question: Question): Promise<void> {

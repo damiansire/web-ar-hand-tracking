@@ -5,4 +5,6 @@ export type Question =
   { readonly ask: 'open' } | { readonly ask: 'read'; readonly picture: ImageBitmap };
 
 export type Answer =
-  { readonly answer: 'ready' } | { readonly answer: 'reading'; readonly reading: Reading };
+  | { readonly answer: 'ready' }
+  /** Without a reading, the picture was empty. */
+  | { readonly answer: 'reading'; readonly reading: Reading | undefined };

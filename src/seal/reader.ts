@@ -23,8 +23,11 @@ export class SealReader {
     await this.#asker.ask({ ask: 'open' }, 'ready', LIMIT.open);
   }
 
-  /** Takes the picture: it cannot be used after this. Wait for one reading before asking for another. */
-  async read(picture: ImageBitmap): Promise<Reading> {
+  /**
+   * Takes the picture: it cannot be used after this. Wait for one reading before asking for another. There is
+   * none when the picture was empty.
+   */
+  async read(picture: ImageBitmap): Promise<Reading | undefined> {
     const got = await this.#asker.ask({ ask: 'read', picture }, 'reading', LIMIT.read, [picture]);
     return got.reading;
   }
