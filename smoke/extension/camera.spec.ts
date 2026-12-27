@@ -100,6 +100,23 @@ test('the camera goes off when nobody uses it, and not before', async ({ call })
   await expectToMove(call, '#self');
 });
 
+test('the camera goes off when the call forgets it without stopping it', async ({ call }) => {
+  await call.evaluate(async () => {
+    await navigator.mediaDevices.getUserMedia({ video: true });
+  });
+  expect(await cameraStates(call)).toEqual(['live']);
+  const browser = await call.context().newCDPSession(call);
+  await expect
+    .poll(
+      async () => {
+        await browser.send('HeapProfiler.collectGarbage');
+        return cameraStates(call);
+      },
+      { timeout: 20_000 },
+    )
+    .toEqual(['ended']);
+});
+
 test('a copy is that camera too, with its own size', async ({ call }) => {
   await join(call);
   await call.evaluate(async () => {

@@ -1,0 +1,10 @@
+/* A window of its own, that hangs from the button of the extension. */
+body {
+  width: 336px;
+}
+
+/* It fills, as `question.ts` says, and then it can be pressed. */
+.main,
+.main:hover {
+  background: linear-gradient(var(--seal) 0 0) no-repeat #c9907f;
+}

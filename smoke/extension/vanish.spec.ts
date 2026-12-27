@@ -1,0 +1,559 @@
+import { expect, type FrameLocator, type Page } from '@playwright/test';
+import { FAILED } from '../../src/extension/messages';
+import { TEXTS } from '../../src/extension/texts';
+import { see, SKIN } from '../drawn-camera';
+import { test } from './call';
+
+const texts = TEXTS.en;
+
+test.use({ isDrawn: true, locale: 'en' });
+test.slow();
+
+const panelOf = (call: Page): FrameLocator => call.frameLocator('iframe');
+
+async function press(call: Page, name: string): Promise<void> {
+  const button = panelOf(call).getByRole('button', { name });
+  await button.waitFor();
+  // As fast as a person at most: right after the panel grows, Chrome still gives its clicks to the page behind it.
+  await call.waitForTimeout(500);
+  await button.click();
+}
+
+/** Runs this in the question about the photo: a window of the extension, which Playwright does not take for a page. */
+async function inQuestion(call: Page, expression: string): Promise<unknown> {
+  const browser = await call.context().browser()?.newBrowserCDPSession();
+  if (!browser) throw new Error('No browser');
+  try {
+    const find = async () => {
+      const { targetInfos } = await browser.send('Target.getTargets');
+      // Its title is there once it has loaded: what is asked before is never answered.
+      return targetInfos.find(
+        ({ url, title }) => url.includes('/question.html') && title === texts.name,
+      )?.targetId;
+    };
+    await expect.poll(find).toBeDefined();
+    const targetId = (await find()) ?? '';
+    const { sessionId } = await browser.send('Target.attachToTarget', { targetId });
+    const answer = new Promise<unknown>((resolve, reject) => {
+      browser.on('Target.receivedMessageFromTarget', ({ message }) => {
+        const { result, error } = JSON.parse(message) as {
+          result?: { result: { value: unknown } };
+          error?: unknown;
+        };
+        if (result) resolve(result.result.value);
+        if (error) reject(new Error(JSON.stringify(error)));
+      });
+    });
+    const params = { expression, awaitPromise: true, returnByValue: true };
+    const message = JSON.stringify({ id: 1, method: 'Runtime.evaluate', params });
+    await browser.send('Target.sendMessageToTarget', { sessionId, message });
+    return await answer;
+  } finally {
+    await browser.detach();
+  }
+}
+
+/** Presses after reading it. It answers before, because the window closes. */
+const SAME = `new Promise((resolve) => {
+  const isThere = setInterval(() => {
+    if (!document.images[0]?.naturalWidth) return;
+    clearInterval(isThere);
+    setTimeout(() => document.querySelector('.main').click(), 1_500);
+    resolve();
+  }, 50);
+})`;
+
+const pressSame = async (call: Page) => {
+  await press(call, texts.seePhoto);
+  await inQuestion(call, SAME);
+};
+
+const expectToSay = (call: Page, text: string) =>
+  expect(panelOf(call).getByText(text)).toBeVisible({ timeout: 30_000 });
+
+const join = (call: Page) =>
+  call.evaluate(async () => {
+    window.call = await window.join();
+  });
+
+/** The colour of one place of the picture that arrives to the others, through a connection as the one of a call. */
+const colourAt = (call: Page, x: number, y: number) =>
+  call.evaluate(
+    ([x, y]) => {
+      const others = document.querySelector<HTMLVideoElement>('#others');
+      const pencil = new OffscreenCanvas(1280, 720).getContext('2d');
+      if (!others || !pencil) throw new Error('Nothing arrives');
+      pencil.drawImage(others, 0, 0, 1280, 720);
+      return [...pencil.getImageData(x, y, 1, 1).data.subarray(0, 3)];
+    },
+    [x, y] as const,
+  );
+
+const isFace = (colour: readonly number[]) =>
+  SKIN.every((part, i) => Math.abs(part - (colour[i] ?? 0)) < 30);
+
+/** On a busy computer, what is sent can take some seconds to arrive. */
+const expectFace = (call: Page, isThere: boolean) =>
+  expect
+    .poll(async () => isFace(await colourAt(call, 640, 190)), { timeout: 15_000 })
+    .toBe(isThere);
+
+/** What they wear is blue, and what is behind the log too. */
+const expectLog = (call: Page) =>
+  expect
+    .poll(async () => {
+      const [, green = 0, blue = 0] = await colourAt(call, 640, 480);
+      return green > blue;
+    })
+    .toBe(true);
+
+/** The button of the extension is out of the page, where a test cannot press it. */
+async function pressButton(call: Page): Promise<void> {
+  // It can start later than the page.
+  const extension =
+    call.context().serviceWorkers()[0] ?? (await call.context().waitForEvent('serviceworker'));
+  await extension.evaluate(async () => {
+    const { tabs, action } = chrome as unknown as {
+      tabs: { query: (which: object) => Promise<object[]> };
+      action: { onClicked: { dispatch: (tab?: object) => void } };
+    };
+    const [tab] = await tabs.query({ active: true });
+    action.onClicked.dispatch(tab);
+  });
+}
+
+/** Opens the camera, takes the photo of the room, and waits until the seal is looked for. */
+async function getReady(call: Page): Promise<void> {
+  await join(call);
+  await expectToSay(call, texts.first);
+  await see(call, { person: false });
+  await press(call, texts.takePhoto);
+  await expectToSay(call, texts.isEmpty);
+  await see(call, { person: true });
+  await press(call, texts.empty);
+  await expectToSay(call, texts.looking);
+  await expectFace(call, true);
+}
+
+async function vanish(call: Page): Promise<void> {
+  await see(call, { seal: true });
+  await expectToSay(call, texts.gone);
+  await expectFace(call, false);
+  await expectLog(call);
+}
+
+test('the seal makes the person vanish from the call, and brings them back', async ({ call }) => {
+  await getReady(call);
+  // Nobody does the seal, and nothing happens.
+  await call.waitForTimeout(2_000);
+  await expectToSay(call, texts.looking);
+  await expectFace(call, true);
+
+  await vanish(call);
+  // The same seal, still held, does not count twice.
+  await call.waitForTimeout(2_000);
+  await see(call, { seal: false });
+  await call.waitForTimeout(2_000);
+  await expectToSay(call, texts.gone);
+  await expectFace(call, false);
+
+  await see(call, { seal: true });
+  await expectToSay(call, texts.back);
+  await expectFace(call, true);
+  // What arrives now is the camera again, that moves, and not a painting of it.
+  await see(call, { seal: false, aside: 300 });
+  await expect.poll(async () => isFace(await colourAt(call, 940, 190))).toBe(true);
+});
+
+test('they can come back with a button too', async ({ call }) => {
+  await getReady(call);
+  await vanish(call);
+  await press(call, texts.comeBack);
+  await expectToSay(call, texts.back);
+  // In the middle of the smoke, and then nothing covers them.
+  await panelOf(call).getByRole('button', { name: texts.retake }).click();
+  await expectFace(call, true);
+  await call.waitForTimeout(1_000);
+  await expectFace(call, true);
+});
+
+test('with a small camera they can vanish too, also if it gets larger', async ({ call }) => {
+  await see(call, { small: true });
+  await getReady(call);
+  await see(call, { small: false });
+  await vanish(call);
+});
+
+test('whoever is gone stays gone when the graphics stop, and can come back', async ({ call }) => {
+  await getReady(call);
+  await vanish(call);
+  await see(call, { seal: false });
+  const browser = await call.context().newCDPSession(call);
+  await browser.send('Browser.crashGpuProcess' as never);
+  for (let i = 0; i < 15; i++) {
+    const colour = await colourAt(call, 640, 190);
+    expect(isFace(colour), String(colour)).toBe(false);
+    await call.waitForTimeout(200);
+  }
+  await expectToSay(call, texts.gone);
+  await press(call, texts.comeBack);
+  await expectToSay(call, texts.back);
+  await expectFace(call, true);
+});
+
+test('when the engine fails while they are gone, they know that they are seen', async ({
+  call,
+}) => {
+  await getReady(call);
+  await vanish(call);
+  const engine = call.workers().find((worker) => worker.url().includes('engine.worker'));
+  if (!engine) throw new Error('No engine');
+  await engine.evaluate(() => {
+    setTimeout(() => {
+      throw new Error('Not today');
+    });
+  });
+  await expectToSay(call, texts.failed);
+  await expectFace(call, true);
+});
+
+test('when the engine hangs while they are gone, they know that they are seen', async ({
+  call,
+}) => {
+  await getReady(call);
+  await vanish(call);
+  await press(call, texts.hide);
+  const engine = call.workers().find((worker) => worker.url().includes('engine.worker'));
+  if (!engine) throw new Error('No engine');
+  await engine.evaluate(() => {
+    setTimeout(() => {
+      const end = Date.now() + 120_000;
+      while (Date.now() < end);
+    });
+  });
+  await expect
+    .poll(async () => isFace(await colourAt(call, 640, 190)), { timeout: 40_000 })
+    .toBe(true);
+  // It cannot say it, and the panel was hidden.
+  await expectToSay(call, texts.failed);
+});
+
+test('whoever is gone stays gone when the call opens the camera again', async ({ call }) => {
+  await getReady(call);
+  await vanish(call);
+  await see(call, { seal: false });
+  // Every colour that the face has in the new track, from its first picture, and then in a copy of it.
+  const faces = await call.evaluate(async () => {
+    for (const track of window.call.getTracks()) track.stop();
+    const again = await navigator.mediaDevices.getUserMedia({ video: true });
+    const [track] = again.getVideoTracks();
+    if (!track) throw new Error('No camera');
+    const pencil = new OffscreenCanvas(1280, 720).getContext('2d', { willReadFrequently: true });
+    const faces: number[][] = [];
+    for (const one of [track, track.clone()]) {
+      const pictures = new MediaStreamTrackProcessor({ track: one }).readable.getReader();
+      for (let i = 0; i < 20; i++) {
+        const { value: frame } = await pictures.read();
+        if (!frame) break;
+        pencil?.drawImage(frame, 0, 0, 1280, 720);
+        frame.close();
+        faces.push([...(pencil?.getImageData(640, 190, 1, 1).data.subarray(0, 3) ?? [])]);
+      }
+      one.stop();
+    }
+    return faces;
+  });
+  expect(faces).toHaveLength(40);
+  expect(faces.filter(isFace)).toEqual([]);
+});
+
+test('when another camera cannot be covered, whoever is gone knows that they are seen', async ({
+  call,
+}) => {
+  await getReady(call);
+  await vanish(call);
+  await call.evaluate(() => {
+    Object.assign(window, { MediaStreamTrackProcessor: undefined });
+  });
+  await join(call);
+  await expectFace(call, true);
+  await expectToSay(call, texts.failed);
+});
+
+test('when the panel goes away, the call gets its camera', async ({ call }) => {
+  await getReady(call);
+  await vanish(call);
+  await call.evaluate(() => {
+    document.querySelector('iframe')?.remove();
+  });
+  // The button of the extension shows another one, and not the one that is not there.
+  await pressButton(call);
+  await expect(call.locator('iframe')).toBeVisible();
+  // The engine could be only late: for a while, who is gone is not shown.
+  await call.waitForTimeout(5_000);
+  await expectFace(call, false);
+  await expect
+    .poll(async () => isFace(await colourAt(call, 640, 190)), { timeout: 40_000 })
+    .toBe(true);
+  // The next camera starts again, with the photo that was kept.
+  await see(call, { seal: false });
+  await join(call);
+  await expectToSay(call, texts.kept);
+});
+
+test('the photo is kept for the next call, and can be taken again', async ({ call }) => {
+  await getReady(call);
+  await call.reload();
+  await join(call);
+  await expectToSay(call, texts.kept);
+  await pressSame(call);
+  await expectToSay(call, texts.looking);
+  await vanish(call);
+  await press(call, texts.comeBack);
+  await expectToSay(call, texts.back);
+  await see(call, { seal: false, person: false });
+  await press(call, texts.retake);
+  await expectToSay(call, texts.isEmpty);
+});
+
+test('the photo that is used is the one that was seen, also when another call changed it', async ({
+  call,
+}) => {
+  await getReady(call);
+  await call.reload();
+  await join(call);
+  await expectToSay(call, texts.kept);
+  // With another shape, to know which one it uses: this one does not fit the camera.
+  await call
+    .context()
+    .serviceWorkers()[0]
+    ?.evaluate(async () => {
+      const canvas = new OffscreenCanvas(9, 16);
+      canvas.getContext('2d')?.fillRect(0, 0, 9, 16);
+      const bytes = new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer());
+      const { storage } = chrome as unknown as {
+        storage: { local: { set: (items: object) => Promise<void> } };
+      };
+      await storage.local.set({
+        photo: `data:image/png;base64,${btoa(String.fromCharCode(...bytes))}`,
+      });
+    });
+  await pressSame(call);
+  await expectToSay(call, texts.turned);
+});
+
+test('who presses many times in a row did not read the question about the photo', async ({
+  call,
+}) => {
+  await getReady(call);
+  await call.reload();
+  await join(call);
+  // As in a game of a page that wants the clicks: the question opens under the pointer.
+  await press(call, texts.seePhoto);
+  await inQuestion(
+    call,
+    `new Promise((resolve) => {
+      let left = 30;
+      const timer = setInterval(() => {
+        document.querySelector('.main').click();
+        if (--left === 0) resolve(clearInterval(timer));
+      }, 100);
+    })`,
+  );
+  await expectToSay(call, texts.kept);
+  await inQuestion(call, SAME);
+  await expectToSay(call, texts.looking);
+});
+
+test('when the question about the photo cannot be asked, another one can be taken', async ({
+  call,
+}) => {
+  await getReady(call);
+  await call.reload();
+  await join(call);
+  await expectToSay(call, texts.kept);
+  // As in a window without the buttons of the extensions.
+  await panelOf(call)
+    .locator('body')
+    .evaluate(() => {
+      const { action } = chrome as unknown as { action: { openPopup: () => Promise<void> } };
+      action.openPopup = () => Promise.reject(new Error('No window'));
+    });
+  await press(call, texts.seePhoto);
+  await expectToSay(call, texts.cannotAsk);
+  await see(call, { person: false });
+  await press(call, texts.retake);
+  await expectToSay(call, texts.isEmpty);
+});
+
+test('asking twice for the question about the photo is asking once', async ({ call }) => {
+  await getReady(call);
+  await call.reload();
+  await join(call);
+  await expectToSay(call, texts.kept);
+  await panelOf(call)
+    .getByRole('button', { name: texts.seePhoto })
+    .evaluate((button: HTMLButtonElement) => {
+      button.click();
+      button.click();
+    });
+  await call.waitForTimeout(1_000);
+  await inQuestion(call, SAME);
+  await expectToSay(call, texts.looking);
+});
+
+/** Where the script of the extension runs inside of the page of the call. */
+async function scriptsIn(call: Page) {
+  const browser = await call.context().newCDPSession(call);
+  const scripts = new Set<number>();
+  browser.on('Runtime.executionContextCreated', ({ context }) => {
+    if (context.origin.startsWith('chrome-extension:')) scripts.add(context.id);
+  });
+  browser.on('Runtime.executionContextDestroyed', ({ executionContextId }) => {
+    scripts.delete(executionContextId);
+  });
+  await browser.send('Runtime.enable');
+  /** The answers, one from each. */
+  return async (expression: string): Promise<unknown[]> => {
+    expect(scripts.size).toBeGreaterThan(0);
+    const answers = [...scripts].map(async (contextId) => {
+      const how = { contextId, awaitPromise: true, returnByValue: true, expression };
+      const { result } = await browser.send('Runtime.evaluate', how);
+      return result.value as unknown;
+    });
+    return Promise.all(answers);
+  };
+}
+
+test('the page of the call cannot read the photo, not even with the script that is in it', async ({
+  call,
+}) => {
+  const ask = await scriptsIn(call);
+  await getReady(call);
+  const answers = await ask('chrome.storage.local.get().then(() => "The photo", String)');
+  for (const answer of answers) expect(answer).toContain('not allowed');
+});
+
+test('the page of the call cannot answer about the photo, not even with that script', async ({
+  call,
+}) => {
+  await getReady(call);
+  await call.reload();
+  const ask = await scriptsIn(call);
+  await join(call);
+  await press(call, texts.seePhoto);
+  const tab = await inQuestion(call, "Number(new URLSearchParams(location.search).get('tab'))");
+  expect(tab).toBeGreaterThan(0);
+  const answer = JSON.stringify({ tab, isSame: true });
+  await ask(`chrome.runtime.sendMessage(${answer}).then(String, String)`);
+  await call.evaluate((answer) => {
+    document.querySelector('iframe')?.contentWindow?.postMessage(JSON.parse(answer), '*');
+  }, answer);
+  await call.waitForTimeout(2_000);
+  await expectToSay(call, texts.kept);
+  await inQuestion(call, SAME);
+  await expectToSay(call, texts.looking);
+});
+
+test('nobody vanishes while they take another photo', async ({ call }) => {
+  await getReady(call);
+  await press(call, texts.retake);
+  await expectToSay(call, texts.stepOut);
+  await see(call, { seal: true });
+  // Longer than what the seal needs, and until the photo is there.
+  for (let i = 0; i < 15; i++) {
+    expect(isFace(await colourAt(call, 640, 190))).toBe(true);
+    await call.waitForTimeout(300);
+  }
+  await expectToSay(call, texts.isEmpty);
+  await expectFace(call, true);
+});
+
+test('when the picture turns it asks for another photo, and shows nobody who is gone', async ({
+  call,
+}) => {
+  await getReady(call);
+  await vanish(call);
+  await see(call, { seal: false, turned: true });
+  await call.waitForTimeout(3_000);
+  await expectToSay(call, texts.gone);
+  await expectFace(call, false);
+  await see(call, { seal: true });
+  await expectToSay(call, texts.turned);
+  // There is no room to show them with, so they are seen.
+  await expect
+    .poll(() =>
+      call.evaluate(() => {
+        const others = document.querySelector<HTMLVideoElement>('#others');
+        return (others?.videoWidth ?? 0) < (others?.videoHeight ?? 0);
+      }),
+    )
+    .toBe(true);
+});
+
+test('the panel can be hidden, and shown with the button of the extension', async ({ call }) => {
+  await pressButton(call);
+  await expectToSay(call, texts.noCamera);
+  await join(call);
+  await expectToSay(call, texts.first);
+  await expect(call.locator('iframe')).toHaveCount(1);
+  await press(call, texts.hide);
+  await expect(call.locator('iframe')).toBeHidden();
+  await pressButton(call);
+  await expectToSay(call, texts.first);
+});
+
+test.describe('without its models', () => {
+  test.use({ without: '.onnx' });
+
+  test('it says that it stopped, also to who hid the panel, and the call goes on', async ({
+    call,
+  }) => {
+    await call.evaluate((failed) => {
+      window.addEventListener('message', ({ data }) => {
+        if (data === failed) document.body.dataset['failed'] = '';
+      });
+    }, FAILED);
+    await join(call);
+    await press(call, texts.takePhoto);
+    await expectToSay(call, texts.isEmpty);
+    // It is hidden just before it fails. On a busy computer the page can know the second thing first.
+    await panelOf(call)
+      .locator('body')
+      .evaluate(() => {
+        const page = parent;
+        const postMessage = (frame: unknown, to: string) => {
+          setTimeout(() => {
+            page.postMessage(frame, to);
+          }, 3_000);
+        };
+        Object.assign(window, { parent: { postMessage } });
+        for (const button of ['.main', '.hide']) {
+          document.querySelector<HTMLButtonElement>(button)?.click();
+        }
+      });
+    // All of it has arrived by then.
+    await call.waitForTimeout(6_000);
+    await expectToSay(call, texts.failed);
+    await expectFace(call, true);
+    // As it says, the next camera starts again.
+    await join(call);
+    await expectToSay(call, texts.kept);
+    // The engine said goodbye by itself. Another message could arrive when that camera is there, and stop it.
+    await expect(call.locator('body')).not.toHaveAttribute('data-failed');
+  });
+});
+
+test.describe('without its engine', () => {
+  test.use({ without: 'engine.worker' });
+
+  test('it says it, and another camera starts it again', async ({ call }) => {
+    await join(call);
+    await expectToSay(call, texts.failed);
+    await expectFace(call, true);
+    await call.evaluate(() => document.querySelector('iframe')?.setAttribute('id', 'first'));
+    await join(call);
+    await expect(call.locator('#first')).toHaveCount(0);
+    await expectToSay(call, texts.failed);
+  });
+});

@@ -2,21 +2,24 @@
 
 **Do a hand seal in a video call and vanish. The others see your empty room.**
 
-A Chrome extension for Google Meet, Discord and Microsoft Teams, for people who want to leave a call in a
-cloud of smoke. It is in the making: there is nothing to install yet. What exists today is
-[a page where you can already vanish](https://damiansire.github.io/web-ar-hand-tracking/), in front of your own
-camera: it takes a photo of your empty room, and the seal leaves a cloud of smoke and a log.
+A Chrome extension for people who want to leave a call in a cloud of smoke. It is in the making. It already works in
+Google Meet, but it is not in the store: you have to [build it](#try-the-code). Discord and Microsoft Teams come next.
+You can also vanish without installing anything, in front of your own camera, on
+[its page](https://damiansire.github.io/web-ar-hand-tracking/).
 
-You hold one seal, both hands together with the index and middle fingers up, and the same seal brings you
-back. There will be two more ways of leaving: broken up into crows, and swallowed by a spiral.
+It takes a photo of your empty room. Then you hold one seal, both hands together with the index and middle fingers up,
+and a cloud of smoke leaves a log in your place. The same seal brings you back. There will be two more ways of leaving:
+broken up into crows, and swallowed by a spiral.
 
 ## What it promises
 
-- **Your video never leaves your computer.** Not the video, not the photo of your room, not the seal.
+- **Nothing goes to anybody else.** The seal is read and you are painted in your computer. The call gets what it always gets, your
+  camera, and while you are gone, the photo of your room.
 - **If something fails, the call gets your normal camera.** Never a black picture.
 
-The second one gets its test together with the extension. For the first one, `npm run smoke` already checks
-that the page asks nothing from another site, also while it reads the seal and while you vanish.
+`npm run smoke` checks both: that neither the page nor the extension asks anything from another site, also while they read
+the seal and while you vanish, and that the call goes on with the camera when the extension fails. The extension keeps the photo of
+your room in your computer, for the next call, and removing the extension removes it.
 
 ## Try the code
 
@@ -27,8 +30,11 @@ npm ci
 npm start
 ```
 
+That is the page. For the extension, run `npm run build`, open `chrome://extensions`, turn on the developer mode and
+load the folder `dist-extension` with "Load unpacked". Then open a call in Google Meet and turn your camera on.
+
 [`AGENTS.md`](AGENTS.md) has the map and the rules, and [`docs/choices.md`](docs/choices.md) how the seal is
-read, how the person is cut out and how the picture will get into the call, with what was measured to decide it.
+read, how the person is cut out and how the picture gets into the call, with what was measured to decide it.
 
 ## Before this
 

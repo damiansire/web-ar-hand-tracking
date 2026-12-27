@@ -7,9 +7,13 @@ export type Through = (frame: VideoFrame, camera: MediaStreamTrack) => VideoFram
 /**
  * What the call gets instead of the camera: a track that says it is that camera, and shows what `through`
  * gives. When the call stops it the camera goes off, and when the camera goes off, it ends. If it cannot be made, or
- * the camera is already off, it is the camera.
+ * the camera is already off, it is the camera. `lose` is told when a camera that is on goes to the call as it is.
  */
-export function standIn(camera: MediaStreamTrack, through: Through): MediaStreamTrack {
+export function standIn(
+  camera: MediaStreamTrack,
+  through: Through,
+  lose: () => void,
+): MediaStreamTrack {
   if (camera.readyState === 'ended') return camera;
   const safe: Through = (frame, camera) => {
     try {
@@ -22,11 +26,15 @@ export function standIn(camera: MediaStreamTrack, through: Through): MediaStream
   };
   try {
     const track = new MediaStreamTrackGenerator({ kind: 'video' });
-    const stand = disguise(track, camera, safe);
+    const stand = disguise(track, camera, safe, lose);
     // The last one that can fail, because it starts to take pictures of the camera.
     const { readable } = new MediaStreamTrackProcessor({ track: camera });
+    // If the call forgets its track without stopping it, the browser takes no more pictures for it, and the camera goes
+    // off. For that nothing here can hold it.
+    const kept = new WeakRef(track);
     void pass(readable, track.writable, (frame) => safe(frame, camera)).then((isTold) => {
-      if (!isTold && track.readyState === 'live') {
+      const track = kept.deref();
+      if (!isTold && track?.readyState === 'live') {
         console.warn('The call lost its camera.');
         track.stop();
         track.dispatchEvent(new Event('ended'));
@@ -36,6 +44,7 @@ export function standIn(camera: MediaStreamTrack, through: Through): MediaStream
     return stand;
   } catch (error) {
     console.warn('The camera goes to the call as it is.', error);
+    lose();
     return camera;
   }
 }
@@ -45,6 +54,7 @@ function disguise(
   track: MediaStreamTrack,
   camera: MediaStreamTrack,
   through: Through,
+  lose: () => void,
 ): MediaStreamTrack {
   const stop = track.stop.bind(track);
   Object.defineProperty(track, 'label', { value: camera.label });
@@ -60,7 +70,7 @@ function disguise(
     },
     // With its own copy of the camera, so that each one can have another size, and be stopped alone.
     clone: () => {
-      const copy = standIn(camera.clone(), through);
+      const copy = standIn(camera.clone(), through, lose);
       return Object.assign(copy, { enabled: track.enabled, contentHint: track.contentHint });
     },
   });

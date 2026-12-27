@@ -5,17 +5,17 @@ with a hand seal, and its public page, where anybody can vanish in front of thei
 
 ## Map
 
-| Folder           | What it has                                                                                                                      |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `src/site/`      | The public page, to vanish in front of your camera. What a person reads there is in `texts.ts`, in English and in Spanish        |
-| `src/extension/` | The extension. Today, the camera of a call in Meet goes through it as it is                                                      |
-| `src/seal/`      | Reads the seal: the model, the worker that runs it and the rule that says when it counts                                         |
-| `src/room/`      | Cuts the person out with the photo of the empty room, gives that photo the light of now, and paints how they leave and come back |
-| `src/ways/`      | The ways of leaving, each with what it paints. Today, a cloud of smoke and a log                                                 |
-| `src/say/`       | How to talk to the person: in which language, and the sounds                                                                     |
-| `src/worker/`    | How to ask a worker something without waiting for ever                                                                           |
-| `smoke/`         | The build, opened in a real browser                                                                                              |
-| `docs/`          | [`choices.md`](docs/choices.md): what was compared, what was chosen and what is open                                             |
+| Folder           | What it has                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/site/`      | The public page, to vanish in front of your camera. What a person reads there is in `texts.ts`, in English and in Spanish                  |
+| `src/extension/` | The extension: what covers the camera inside the page of the call, the panel that the person sees there, and the engine that does the work |
+| `src/seal/`      | Reads the seal: the model, the worker that runs it and the rule that says when it counts                                                   |
+| `src/room/`      | Cuts the person out with the photo of the empty room, gives that photo the light of now, and paints how they leave and come back           |
+| `src/ways/`      | The ways of leaving, each with what it paints. Today, a cloud of smoke and a log                                                           |
+| `src/say/`       | How to talk to the person: in which language, and the sounds                                                                               |
+| `src/worker/`    | How to ask a worker something without waiting for ever                                                                                     |
+| `smoke/`         | The build, opened in a real browser                                                                                                        |
+| `docs/`          | [`choices.md`](docs/choices.md): what was compared, what was chosen and what is open                                                       |
 
 `src/seal/`, `src/room/`, `src/ways/`, `src/say/` and `src/worker/` are
 what the page and the extension share, so they do not import from either of them.
@@ -23,7 +23,8 @@ what the page and the extension share, so they do not import from either of them
 ## Rules
 
 - **Nothing leaves the computer of the person.** No analytics, no fonts or models from another site. The
-  smoke test fails when the page asks anything from another origin; do the same in every new page.
+  smoke test fails when the page asks anything from another origin; do the same in every new page. In the extension,
+  `content_security_policy` of its manifest does not let it ask.
 - **If something fails, the call gets the normal camera.** Every wait has a limit, and what happens when it
   runs out is to let the camera through. An answer that is only late is not a failure: it must not show
   somebody who is already gone.
@@ -34,7 +35,7 @@ what the page and the extension share, so they do not import from either of them
 - Code from others comes in with its license notice, in `src/site/public/licenses.txt`, and only when the
   license allows it. No drawings, sounds
   or music from a series, and no name of one in what a person reads.
-- What a person reads goes in `texts.ts`, in both languages. Comments, commits and documentation are in
+- What a person reads goes in `texts.ts`, in both languages. The page and the extension have one each. Comments, commits and documentation are in
   English.
 - A comment says why, not what.
 - No number that nobody regenerates goes in the documentation. `docs/choices.md` is the exception: each

@@ -16,3 +16,9 @@ export function sizeToCut({ width, height }: Size): Size {
   const round = (side: number) => Math.round((side * scale) / STEP) * STEP;
   return { width: round(width), height: round(height) };
 }
+
+/** Whether a camera sees the same as when a photo was taken. The sides of the photo can be rounded, as here. */
+export function hasSameShape(camera: Size, photo: Size): boolean {
+  const ratio = (camera.width * photo.height) / (camera.height * photo.width);
+  return Math.abs(ratio - 1) <= STEP / Math.min(photo.width, photo.height);
+}

@@ -1,6 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { cpSync, readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect, test as base, type Page } from '@playwright/test';
+import { drawCamera } from '../drawn-camera';
 
 /** Under the extension, every camera that was opened, and every copy of one. */
 declare global {
@@ -16,26 +18,39 @@ const CALL = 'https://meet.google.com/a-call';
 const page = readFileSync(new URL('./call.html', import.meta.url), 'utf8');
 
 /** A page at the address of the calls that is not there: nothing in these tests goes out to the network. */
-export const test = base.extend<{ call: Page }>({
-  call: async ({ locale }, use) => {
+export const test = base.extend<{ isDrawn: boolean; without: string; call: Page }>({
+  /** The camera is a drawing that the test can change, and not the one that the browser makes up. */
+  isDrawn: [false, { option: true }],
+  /** Files of the extension that are not there, by a part of their name. */
+  without: ['', { option: true }],
+  call: async ({ locale, isDrawn, without }, use, testInfo) => {
+    const extension = without ? testInfo.outputPath('extension') : EXTENSION;
+    if (without) {
+      cpSync(EXTENSION, extension, {
+        recursive: true,
+        filter: (path) => !basename(path).includes(without),
+      });
+    }
     const context = await chromium.launchPersistentContext('', {
       // The browser of the other tests does not take extensions.
       channel: 'chromium',
       ...(locale && { locale }),
       args: [
-        `--disable-extensions-except=${EXTENSION}`,
-        `--load-extension=${EXTENSION}`,
+        `--disable-extensions-except=${extension}`,
+        `--load-extension=${extension}`,
         '--use-fake-device-for-media-stream',
         '--use-fake-ui-for-media-stream',
       ],
     });
     const outside: string[] = [];
-    await context.route('**/*', (route) => {
+    // Not what the extension brings with it, which has another beginning.
+    await context.route(/^https?:/, (route) => {
       const url = route.request().url();
       if (url === CALL) return route.fulfill({ contentType: 'text/html', body: page });
       outside.push(url);
       return route.abort();
     });
+    if (isDrawn) await drawCamera(context);
     await context.addInitScript(() => {
       window.raw = [];
       const keep = (camera: MediaStreamTrack) => {
@@ -48,7 +63,10 @@ export const test = base.extend<{ call: Page }>({
       const open = Object.getOwnPropertyDescriptor(cameras, 'getUserMedia')
         ?.value as MediaDevices['getUserMedia'];
       cameras.getUserMedia = async function (constraints) {
-        const stream = await open.call(this, constraints);
+        const stream =
+          'openDrawnCamera' in window
+            ? window.openDrawnCamera()
+            : await open.call(this, constraints);
         stream.getVideoTracks().forEach(keep);
         return stream;
       };

@@ -1,24 +1,12 @@
-import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { TEXTS } from '../src/site/texts';
+import { drawCamera, see, SKIN } from './drawn-camera';
 import { watchProblems } from './problems';
 
 const texts = TEXTS.en;
-const drawing = readFileSync(new URL('../src/seal/seal.svg', import.meta.url), 'utf8');
-
-/** What the fake camera sees. */
-interface Seen {
-  person: boolean;
-  seal: boolean;
-  /** As when a phone goes from lying down to standing up. */
-  turned: boolean;
-  /** How far the person is from the middle, in pixels. */
-  aside: number;
-}
 
 declare global {
   interface Window {
-    seen: Seen;
     /** Every camera the page got. */
     cameras: MediaStream[];
     /** How many times something that is not a tone was heard. */
@@ -30,89 +18,35 @@ declare global {
   }
 }
 
-const SKIN = [233, 180, 143];
-
-/** A camera that sees a drawn person in a drawn room: a picture of a real one never goes in the repository. */
 async function fakeCamera(page: Page): Promise<void> {
-  await page.addInitScript(
-    ({ hands, skin }) => {
-      window.seen = { person: true, seal: false, turned: false, aside: 0 };
-      window.cameras = [];
-      window.noises = 0;
-      window.looks = 0;
-      window.Worker = class extends Worker {
-        override postMessage(question: { ask: string }, give?: unknown) {
-          if (question.ask === 'read') window.looks++;
-          super.postMessage(question, give as Transferable[]);
-        }
-      };
-      const real = performance.now.bind(performance);
-      const clock = { from: 0, base: 0, speed: 1 };
-      performance.now = () => clock.base + (real() - clock.from) * clock.speed;
-      window.setSpeed = (speed) => {
-        Object.assign(clock, { base: performance.now(), from: real(), speed });
-      };
-      window.AudioBufferSourceNode.prototype.start = function (when) {
-        window.noises++;
-        AudioScheduledSourceNode.prototype.start.call(this, when);
-      };
-      const seal = new Image();
-      seal.src = `data:image/svg+xml,${encodeURIComponent(hands)}`;
-      const canvas = document.createElement('canvas');
-      canvas.width = 1280;
-      canvas.height = 720;
-      const pencil = canvas.getContext('2d');
-      if (!pencil) throw new Error('No canvas');
-      const box = (colour: string, x: number, y: number, width: number, height: number) => {
-        pencil.fillStyle = colour;
-        pencil.fillRect(x, y, width, height);
-      };
-      const draw = () => {
-        const { person, seal: doesSeal, turned, aside } = window.seen;
-        if (canvas.width !== (turned ? 720 : 1280)) {
-          canvas.width = turned ? 720 : 1280;
-          canvas.height = turned ? 1280 : 720;
-        }
-        pencil.setTransform(1, 0, 0, 1, turned ? -280 : 0, 0);
-        box('#8d97a5', 0, 0, 1280, 720);
-        box('#dfe8ee', 90, 80, 260, 300);
-        for (let shelf = 0; shelf < 4; shelf++) {
-          box('#5b4330', 760, 90 + shelf * 140, 460, 16);
-          for (let book = 0; book < 11; book++) {
-            const height = 70 + ((book * 37 + shelf * 23) % 45);
-            const colour = `hsl(${String((book * 67 + shelf * 40) % 360)} 45% 42%)`;
-            box(colour, 775 + book * 40, 90 + shelf * 140 - height, 30, height);
-          }
-        }
-        box('#6e3f35', 0, 560, 1280, 160);
-        if (!person) return;
-        pencil.translate(aside, 0);
-        pencil.fillStyle = `rgb(${skin.join(' ')})`;
-        pencil.beginPath();
-        pencil.ellipse(640, 190, 120, 150, 0, 0, 7);
-        pencil.fill();
-        pencil.fillStyle = '#46567c';
-        pencil.beginPath();
-        pencil.roundRect(330, 330, 620, 500, 150);
-        pencil.fill();
-        if (doesSeal) pencil.drawImage(seal, 415, 270, 450, 412);
-      };
-      draw();
-      setInterval(draw, 50);
-      navigator.mediaDevices.getUserMedia = () => {
-        const camera = canvas.captureStream(20);
-        window.cameras.push(camera);
-        return Promise.resolve(camera);
-      };
-    },
-    { hands: drawing.replace('<svg ', '<svg width="500" height="458" '), skin: SKIN },
-  );
+  await drawCamera(page);
+  await page.addInitScript(() => {
+    window.cameras = [];
+    window.noises = 0;
+    window.looks = 0;
+    window.Worker = class extends Worker {
+      override postMessage(question: { ask: string }, give?: unknown) {
+        if (question.ask === 'read') window.looks++;
+        super.postMessage(question, give as Transferable[]);
+      }
+    };
+    const real = performance.now.bind(performance);
+    const clock = { from: 0, base: 0, speed: 1 };
+    performance.now = () => clock.base + (real() - clock.from) * clock.speed;
+    window.setSpeed = (speed) => {
+      Object.assign(clock, { base: performance.now(), from: real(), speed });
+    };
+    window.AudioBufferSourceNode.prototype.start = function (when) {
+      window.noises++;
+      AudioScheduledSourceNode.prototype.start.call(this, when);
+    };
+    navigator.mediaDevices.getUserMedia = () => {
+      const camera = window.openDrawnCamera();
+      window.cameras.push(camera);
+      return Promise.resolve(camera);
+    };
+  });
 }
-
-const see = (page: Page, seen: Partial<Seen>) =>
-  page.evaluate((now) => {
-    Object.assign(window.seen, now);
-  }, seen);
 
 /**
  * Waits until the page saw that the hands are down, or the next seal does not count. That takes two bad
