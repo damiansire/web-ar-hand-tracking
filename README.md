@@ -5,11 +5,10 @@
 A Chrome extension for Google Meet, Discord and Microsoft Teams, for people who want to leave a call in a
 cloud of smoke. It is in the making: there is nothing to install yet. What exists today is
 [a page where you can already vanish](https://damiansire.github.io/web-ar-hand-tracking/), in front of your own
-camera: it takes a photo of your empty room, and the seal leaves only the room.
+camera: it takes a photo of your empty room, and the seal leaves a cloud of smoke and a log.
 
-You will hold one seal, both hands together with the index and middle fingers up, and leave in one of three
-ways: with a log in your place, broken up into crows, or swallowed by a spiral. The same seal brings you
-back.
+You hold one seal, both hands together with the index and middle fingers up, and the same seal brings you
+back. There will be two more ways of leaving: broken up into crows, and swallowed by a spiral.
 
 ## What it promises
 

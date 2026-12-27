@@ -88,7 +88,7 @@ of error. With WebGPU this model does not run.
 
 **On the page,** six people who do the seal in public videos were put in front of the photo of a room, with 7% more light,
 and played as the camera. The 16 times they left and the 16 they came back, the cut was there when the seal was over.
-If it fails, or takes more than 1.5 seconds after the seal, the person leaves anyway: the whole picture fades into the photo.
+If it fails, or takes more than 1.5 seconds after the seal, the person leaves anyway: the smoke covers the whole picture, and behind it the photo takes its place.
 
 **The light:** a camera corrects itself when somebody sits down, and the photo of the room would be seen to jump. The
 photo takes the light of the moment, measured in squares where the room can be seen. With 15% less light, the
@@ -101,10 +101,39 @@ notice half of the times that the camera moved. When it moves, what is seen is t
 
 - Nobody was filmed in their own room, with their own empty photo. A real shadow on the wall or a chair that moves was
   not measured.
-- No slow computer was tried, only this one with Chrome held to fewer processors, while the computer was busy with other things. With two, a cut took between 1.6 and 2.7 seconds. With one, up to 7, and then the person fades together with the room.
+- No slow computer was tried, only this one with Chrome held to fewer processors, while the computer was busy with other things. With two, a cut took between 1.6 and 2.7 seconds. With one, up to 7, and then the person leaves without a cut.
 - One of the six moves their hands during the seal, and its score goes down to 0.24. On the busy computer they sometimes had to do it again.
 - If a phone turns, the photo has another shape, and the page asks for a new one.
 - Whoever is not in the photo vanishes: with two people in front of the camera, both do.
+
+## Leaving: a cloud of smoke and a log
+
+**What must not fail is that nobody is seen to change.** The person goes away in less than a tenth of a second, and at
+that moment the smoke covers all of them. That is not left to luck: the puffs come out on spots of the body as far from
+each other as they can be, and are as large as the largest hole that is left. A test does it 200 times with each of five bodies, from
+one far away to one that fills the picture, and another one looks at what the program paints. When they come back, the smoke covers the log too.
+
+**The log lands when it can be seen.** It falls inside the cloud, which opens from the top of the middle, and it jumps
+and rocks until it is still. Its light is the one of the photo: how bright, of what colour and from which side.
+
+**Everything is painted by programs,** and there is no picture nor sound to download. The bark of the log is painted once when the
+camera starts and the log once each time that somebody leaves. After that it is a picture that moves. At first it was painted
+again for each frame, and its program took 3.1 seconds to be ready. Now all of it takes between 0.2 and 0.6 seconds.
+
+| At 1280x720, on the RTX 3060                    | Time       |
+| ----------------------------------------------- | ---------- |
+| To start, when the seal is over                 | 3 to 12 ms |
+| The slowest frame of 18 times, at 60 per second | 24 ms      |
+
+**Nobody waits long for it.** It gets ready while the photo is taken. If the graphics are missing or are not ready 10 seconds after the start, the person fades. Whoever asks
+their system for less motion also fades, and the log is there without falling, without smoke and without sound.
+
+**Limits:**
+
+- The Iris Xe was not measured: Chrome took the RTX 3060 also when it was asked for the other one. What is seen depends on the time and not on how many frames there were, so a slow computer shows fewer of them, and nobody stays half gone.
+- Without a graphics card, Chrome says that there are no graphics for it, and the person fades. The browser of the tests does not say so. There one frame took between 40 and 270 ms.
+- If the graphics stop, whoever leaves after that fades, without a log.
+- The sounds were measured, for how loud they are and how long they take, and heard by nobody yet.
 
 ## Getting the picture into the call
 
@@ -132,5 +161,5 @@ the camera goes through untouched, and the extension only gets the copies it nee
 ## Drawing: WebGL2, without a library
 
 The same scene in WebGL2 and in WebGPU took the same on the Iris Xe: 21 and 22 ms there and back. With no
-difference, WebGL2 wins because more computers have it. There is no library because each effect is one or two
-full-screen passes and one batch of pieces.
+difference, WebGL2 wins because more computers have it. There is no library because each effect is a few
+full-screen passes. The log and its shadow only move, and the canvas does that by itself.
