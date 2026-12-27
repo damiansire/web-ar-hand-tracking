@@ -10,6 +10,4 @@ export interface TimedReading extends Reading {
 }
 
 export type Answer =
-  | { readonly answer: 'ready' }
-  | { readonly answer: 'reading'; readonly reading: TimedReading }
-  | { readonly answer: 'failed'; readonly reason: string };
+  { readonly answer: 'ready' } | { readonly answer: 'reading'; readonly reading: TimedReading };
