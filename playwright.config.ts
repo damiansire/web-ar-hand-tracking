@@ -8,8 +8,10 @@ export default defineConfig({
   forbidOnly: !!process.env['CI'],
   use: { baseURL: page },
   projects: [
-    { name: 'computer', use: devices['Desktop Chrome'] },
-    { name: 'phone', use: devices['Pixel 7'] },
+    { name: 'computer', use: devices['Desktop Chrome'], testIgnore: '**/extension/*' },
+    { name: 'phone', use: devices['Pixel 7'], testIgnore: '**/extension/*' },
+    // It brings its own browser: see smoke/extension/call.ts.
+    { name: 'extension', testMatch: '**/extension/*.spec.ts' },
   ],
   webServer: { command: 'npm run preview -- --strictPort', url: page, reuseExistingServer: false },
 });

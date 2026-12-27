@@ -1,0 +1,25 @@
+<!doctype html>
+<title>A call</title>
+<!-- What the person sees of themselves, and what arrives to the others. -->
+<video id="self" muted autoplay playsinline></video>
+<video id="others" muted autoplay playsinline></video>
+<script>
+  // Kept from the beginning, as a call can do: the extension has to be there before.
+  const { getUserMedia } = MediaDevices.prototype;
+  window.join = async (constraints = { video: { width: 1280, height: 720 }, audio: true }) => {
+    const stream = await getUserMedia.call(navigator.mediaDevices, constraints);
+    document.querySelector('#self').srcObject = stream;
+    const [here, there] = [new RTCPeerConnection(), new RTCPeerConnection()];
+    here.onicecandidate = ({ candidate }) => there.addIceCandidate(candidate);
+    there.onicecandidate = ({ candidate }) => here.addIceCandidate(candidate);
+    there.ontrack = ({ track, streams }) => {
+      if (track.kind === 'video') document.querySelector('#others').srcObject = streams[0];
+    };
+    for (const track of stream.getTracks()) here.addTrack(track, stream);
+    await here.setLocalDescription();
+    await there.setRemoteDescription(here.localDescription);
+    await there.setLocalDescription();
+    await here.setRemoteDescription(there.localDescription);
+    return stream;
+  };
+</script>

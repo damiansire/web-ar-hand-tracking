@@ -162,6 +162,15 @@ the camera goes through untouched, and the extension only gets the copies it nee
 | Copy one frame, on the page                       | 1.7 ms       | 2.3 ms                |
 | There and back, with a twist and 600 pieces drawn | 21 ms        | 54 ms                 |
 
+**Each track of the call has its own camera.** When the call copies a track, the camera is copied too, as the browser does. So each copy
+has its own size, and stopping a track turns its camera off at once. With one camera for all, a small copy made the others small, and asking
+for the camera again right after stopping it gave the size of before.
+
+**What the call can notice:** each picture goes through the page, so while the page is too busy to answer, the others see a picture that does not move.
+With the page stopped for 3 seconds, they got 2 pictures instead of 60. The camera does not tell the call that it was covered with its own switch, nor
+gives `stats`, and a photo with `ImageCapture` fails. If the browser refuses a picture, that track cannot go on: it ends, the call is told, and the
+next time that the call opens the camera it starts again.
+
 **Open:**
 
 - A call at 30 frames per second gives 33 ms to each one, and one trip in twenty takes more than 54. Whether the skipped frames show during an effect is seen with the extension in a real call.

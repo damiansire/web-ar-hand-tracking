@@ -5,18 +5,19 @@ with a hand seal, and its public page, where anybody can vanish in front of thei
 
 ## Map
 
-| Folder        | What it has                                                                                                                      |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `src/site/`   | The public page, to vanish in front of your camera. What a person reads there is in `texts.ts`, in English and in Spanish        |
-| `src/seal/`   | Reads the seal: the model, the worker that runs it and the rule that says when it counts                                         |
-| `src/room/`   | Cuts the person out with the photo of the empty room, gives that photo the light of now, and paints how they leave and come back |
-| `src/ways/`   | The ways of leaving, each with what it paints. Today, a cloud of smoke and a log                                                 |
-| `src/say/`    | How to talk to the person: in which language, and the sounds                                                                     |
-| `src/worker/` | How to ask a worker something without waiting for ever                                                                           |
-| `smoke/`      | The build, opened in a real browser                                                                                              |
-| `docs/`       | [`choices.md`](docs/choices.md): what was compared, what was chosen and what is open                                             |
+| Folder           | What it has                                                                                                                      |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `src/site/`      | The public page, to vanish in front of your camera. What a person reads there is in `texts.ts`, in English and in Spanish        |
+| `src/extension/` | The extension. Today, the camera of a call in Meet goes through it as it is                                                      |
+| `src/seal/`      | Reads the seal: the model, the worker that runs it and the rule that says when it counts                                         |
+| `src/room/`      | Cuts the person out with the photo of the empty room, gives that photo the light of now, and paints how they leave and come back |
+| `src/ways/`      | The ways of leaving, each with what it paints. Today, a cloud of smoke and a log                                                 |
+| `src/say/`       | How to talk to the person: in which language, and the sounds                                                                     |
+| `src/worker/`    | How to ask a worker something without waiting for ever                                                                           |
+| `smoke/`         | The build, opened in a real browser                                                                                              |
+| `docs/`          | [`choices.md`](docs/choices.md): what was compared, what was chosen and what is open                                             |
 
-The extension gets its own folder when it arrives. `src/seal/`, `src/room/`, `src/ways/`, `src/say/` and `src/worker/` are
+`src/seal/`, `src/room/`, `src/ways/`, `src/say/` and `src/worker/` are
 what the page and the extension share, so they do not import from either of them.
 
 ## Rules
@@ -46,7 +47,10 @@ npm run lint && npm run format:check && npm test && npm run build && npm run smo
 ```
 
 `npm run smoke` opens the last build, so it goes after `npm run build`. The first time it needs
-`npx playwright install --only-shell chromium`.
+`npx playwright install chromium`, which is the whole browser: the shell does not take extensions.
+
+To try the extension in a real call, run `npm run build`, open `chrome://extensions`, turn on the developer mode and load
+`dist-extension` with "Load unpacked". After another build, press its reload button and reload the call.
 
 `master` only takes pull requests, merged with rebase, so every commit has to work alone. It asks for the
 checks `build`, `smoke` and `hygiene`, which are the names of the jobs: renaming one leaves every pull request

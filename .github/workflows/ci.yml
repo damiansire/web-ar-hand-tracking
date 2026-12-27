@@ -39,11 +39,13 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - uses: actions/upload-artifact@v7
         with:
-          name: dist
-          path: dist
+          name: builds
+          path: |
+            dist
+            dist-extension
           retention-days: 1
 
-  # The build of the job above, opened in a real browser.
+  # The builds of the job above, the page and the extension, opened in a real browser.
   smoke:
     needs: build
     runs-on: ubuntu-latest
@@ -57,7 +59,7 @@ jobs:
       - run: npm ci
       - uses: actions/download-artifact@v8
         with:
-          name: dist
-          path: dist
-      - run: npx playwright install --with-deps --only-shell chromium
+          name: builds
+      # Not only the shell: it does not take extensions.
+      - run: npx playwright install --with-deps chromium
       - run: npm run smoke
