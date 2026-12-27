@@ -1,5 +1,6 @@
+import { pickLanguage } from '../say/language';
 import { Stage } from './stage';
-import { pickLanguage, TEXTS } from './texts';
+import { TEXTS } from './texts';
 import { runTrial } from './trial';
 
 const language = pickLanguage(navigator.languages);

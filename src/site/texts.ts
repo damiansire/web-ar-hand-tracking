@@ -1,3 +1,4 @@
+import type { Language } from '../say/language';
 import type { CameraProblem } from './camera';
 
 /** What can stop the trial: something of the camera, or what reads the seal and cuts the person out. */
@@ -39,8 +40,6 @@ export interface Texts {
   readonly cameraOff: string;
   readonly problems: Readonly<Record<Problem, string>>;
 }
-
-export type Language = 'en' | 'es';
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
   en: {
@@ -141,12 +140,3 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
 };
-
-/** The first language of the person that the page speaks, or English. */
-export function pickLanguage(preferred: readonly string[]): Language {
-  for (const tag of preferred) {
-    const language = tag.toLowerCase().split('-')[0];
-    if (language === 'en' || language === 'es') return language;
-  }
-  return 'en';
-}

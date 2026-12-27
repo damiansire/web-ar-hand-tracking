@@ -4,7 +4,7 @@ import { TEXTS } from '../src/site/texts';
 import { watchProblems } from './problems';
 
 const texts = TEXTS.en;
-const drawing = readFileSync(new URL('../src/site/seal.svg', import.meta.url), 'utf8');
+const drawing = readFileSync(new URL('../src/seal/seal.svg', import.meta.url), 'utf8');
 
 /** What the fake camera sees. */
 interface Seen {
