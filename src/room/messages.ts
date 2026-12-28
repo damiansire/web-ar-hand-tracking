@@ -1,3 +1,5 @@
+import type { Eyes } from './eyes';
+
 /** What the page asks the worker, one thing at a time. */
 export type Question =
   | { readonly ask: 'open' }
@@ -11,6 +13,8 @@ export interface Cut {
   readonly person: ImageBitmap;
   /** The photo of the empty room with the light of this moment. */
   readonly room: ImageBitmap;
+  /** When the person looks at the camera, or almost. */
+  readonly eyes?: Eyes | undefined;
 }
 
 export type Answer =
