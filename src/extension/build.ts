@@ -1,8 +1,12 @@
-import { cpSync } from 'node:fs';
+import { cpSync, readFileSync } from 'node:fs';
 import { build, type InlineConfig } from 'vite';
 
 const root = 'src/extension';
 const outDir = '../../dist-extension';
+const manifest = JSON.parse(readFileSync(`${root}/public/manifest.json`, 'utf8')) as {
+  minimum_chrome_version: string;
+};
+const target = `chrome${manifest.minimum_chrome_version}`;
 
 // The panel, with the engine that it starts, and the question about the photo.
 await build({
@@ -14,7 +18,7 @@ await build({
   build: {
     outDir,
     emptyOutDir: true,
-    target: 'chrome130',
+    target,
     modulePreload: { polyfill: false },
     rolldownOptions: { input: [`${root}/panel.html`, `${root}/question.html`] },
   },
@@ -28,7 +32,7 @@ const alone = (name: string): InlineConfig => ({
   build: {
     outDir,
     emptyOutDir: false,
-    target: 'chrome130',
+    target,
     rolldownOptions: {
       input: `${root}/${name}.ts`,
       output: { format: 'iife', entryFileNames: '[name].js' },

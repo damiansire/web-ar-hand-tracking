@@ -1,4 +1,5 @@
 // The photo of the room is for the panel. The script that is inside of the page of the call has no use for it.
+// Before Chrome 140 this cannot be asked, and that is why the manifest does not let an older one in.
 void chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
 
 // The button of the extension shows the panel, or hides it.
