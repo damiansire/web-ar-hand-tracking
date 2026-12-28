@@ -163,6 +163,37 @@ test('they can break up into crows, also in the next call', async ({ call }) => 
   await expectFace(call, false);
 });
 
+test('a spiral can swallow them', async ({ call }) => {
+  await getReady(call);
+  await choose(call, texts.ways.spiral);
+  /** In the middle of the head, which is seen through the hole. */
+  const expectHole = () =>
+    expect
+      .poll(async () => Math.max(...(await colourAt(call, 640, 135))), {
+        intervals: [50],
+        timeout: 30_000,
+      })
+      .toBeLessThan(40);
+  /** The room is still again, and nothing is left there: with the smoke there would be a log. */
+  const expectRoom = (x: number, y: number, colour: readonly number[]) =>
+    expect
+      .poll(async () => {
+        const seen = await colourAt(call, x, y);
+        return Math.max(...colour.map((part, i) => Math.abs(part - (seen[i] ?? 0))));
+      })
+      .toBeLessThan(15);
+  await see(call, { seal: true });
+  await expectHole();
+  await expectToSay(call, texts.gone);
+  await see(call, { seal: false });
+  await expectRoom(640, 135, [141, 151, 165]);
+  await expectRoom(640, 640, [110, 63, 53]);
+  await press(call, texts.comeBack);
+  await expectHole();
+  await expectToSay(call, texts.back);
+  await expectFace(call, true);
+});
+
 test('with a small camera they can vanish too, also if it gets larger', async ({ call }) => {
   await see(call, { small: true });
   await getReady(call);

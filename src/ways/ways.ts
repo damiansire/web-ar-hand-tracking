@@ -1,5 +1,6 @@
 import { Crows } from './crows';
 import { LogAndSmoke } from './log-and-smoke';
+import { Spiral } from './spiral';
 import type { LoudWay, WayName, WayOptions } from './way';
 
 /** How long the graphics can take to be ready, in milliseconds. After that, they fade. */
@@ -8,6 +9,7 @@ const SLOW = 10_000;
 const MAKE: Readonly<Record<WayName, new (options: WayOptions) => LoudWay>> = {
   smoke: LogAndSmoke,
   crows: Crows,
+  spiral: Spiral,
 };
 
 /** The ways of leaving that somebody chose. Each one gets ready once. */
