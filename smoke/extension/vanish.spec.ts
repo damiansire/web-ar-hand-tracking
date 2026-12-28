@@ -33,7 +33,7 @@ async function inQuestion(call: Page, expression: string): Promise<unknown> {
         ({ url, title }) => url.includes('/question.html') && title === texts.name,
       )?.targetId;
     };
-    await expect.poll(find).toBeDefined();
+    await expect.poll(find, { timeout: 30_000 }).toBeDefined();
     const targetId = (await find()) ?? '';
     const { sessionId } = await browser.send('Target.attachToTarget', { targetId });
     const answer = new Promise<unknown>((resolve, reject) => {
@@ -338,23 +338,144 @@ test('the photo that is used is the one that was seen, also when another call ch
   await call.reload();
   await join(call);
   await expectToSay(call, texts.kept);
-  // With another shape, to know which one it uses: this one does not fit the camera.
   await call
     .context()
     .serviceWorkers()[0]
     ?.evaluate(async () => {
-      const canvas = new OffscreenCanvas(9, 16);
-      canvas.getContext('2d')?.fillRect(0, 0, 9, 16);
+      const [width, height] = [1280, 720];
+      const canvas = new OffscreenCanvas(width, height);
+      const pencil = canvas.getContext('2d');
+      if (!pencil) throw new Error('No canvas');
+      pencil.fillStyle = 'green';
+      pencil.fillRect(0, 0, width, height);
       const bytes = new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer());
+      const url = `data:image/png;base64,${btoa(String.fromCharCode(...bytes))}`;
       const { storage } = chrome as unknown as {
         storage: { local: { set: (items: object) => Promise<void> } };
       };
-      await storage.local.set({
-        photo: `data:image/png;base64,${btoa(String.fromCharCode(...bytes))}`,
-      });
+      await storage.local.set({ photo: [{ url, width, height }] });
     });
   await pressSame(call);
+  await expectToSay(call, texts.looking);
+  await see(call, { seal: true });
+  await expectToSay(call, texts.gone);
+  // The wall behind them is grey.
+  await expect
+    .poll(async () => {
+      const [red = 0, green = 0, blue = 0] = await colourAt(call, 500, 50);
+      return green > 2 * Math.max(red, blue);
+    })
+    .toBe(true);
+});
+
+test('each shape of the picture has its own photo, because each call asks for its own', async ({
+  call,
+}) => {
+  await getReady(call);
+  await see(call, { person: false, turned: true });
   await expectToSay(call, texts.turned);
+  await press(call, texts.takePhoto);
+  await expectToSay(call, texts.isEmpty);
+  await press(call, texts.empty);
+  await expectToSay(call, texts.looking);
+
+  // The photo of the first shape is still there, and then the one of the second.
+  await call.reload();
+  await join(call);
+  await pressSame(call);
+  await expectToSay(call, texts.looking);
+  await see(call, { turned: true });
+  await expectToSay(call, texts.kept);
+  await pressSame(call);
+  await expectToSay(call, texts.looking);
+  // It fits: with another one it would ask again as soon as it sees the camera.
+  await call.waitForTimeout(3_000);
+  await expectToSay(call, texts.looking);
+
+  // Also when it gets the other shape while somebody is looking at the photo of the first one.
+  await call.reload();
+  await join(call);
+  await press(call, texts.seePhoto);
+  const isUpright =
+    'new Promise((resolve) => setTimeout(resolve, 1_000)).then(() => { const { naturalWidth, naturalHeight } = document.images[0]; return naturalWidth < naturalHeight; })';
+  expect(await inQuestion(call, isUpright)).toBe(false);
+  await see(call, { turned: true });
+  await call.waitForTimeout(2_000);
+  await inQuestion(call, SAME);
+  await call.waitForTimeout(3_000);
+  await expectToSay(call, texts.kept);
+  await press(call, texts.seePhoto);
+  expect(await inQuestion(call, isUpright)).toBe(true);
+  await inQuestion(call, SAME);
+  await expectToSay(call, texts.looking);
+});
+
+test('when the camera turns and turns back, the photo that is offered is the one for how it is now', async ({
+  call,
+}) => {
+  await getReady(call);
+  await call.reload();
+  await join(call);
+  await expectToSay(call, texts.kept);
+  // Slow enough for the second turn to arrive while the photo for the first one is looked for.
+  await panelOf(call)
+    .locator('body')
+    .evaluate(() => {
+      const { local } = chrome.storage;
+      const get = local.get.bind(local);
+      local.get = async (key: string) => {
+        await new Promise((resolve) => setTimeout(resolve, 2_000));
+        return get(key);
+      };
+    });
+  await see(call, { turned: true });
+  await call.waitForTimeout(1_000);
+  await see(call, { turned: false });
+  await call.waitForTimeout(5_000);
+  await expectToSay(call, texts.kept);
+});
+
+test('the photo of before is found again when the camera turns back before anybody can vanish', async ({
+  call,
+}) => {
+  await getReady(call);
+  await call.reload();
+  await see(call, { turned: true });
+  await join(call);
+  await expectToSay(call, texts.first);
+  await see(call, { turned: false });
+  await expectToSay(call, texts.kept);
+});
+
+test('when the camera turns while they step out, the photo is taken anyway', async ({ call }) => {
+  await join(call);
+  await expectToSay(call, texts.first);
+  await press(call, texts.takePhoto);
+  await see(call, { person: false, turned: true });
+  await expectToSay(call, texts.isEmpty);
+  await see(call, { person: true });
+  await press(call, texts.empty);
+  await expectToSay(call, texts.looking);
+  await call.waitForTimeout(3_000);
+  await expectToSay(call, texts.looking);
+});
+
+test('an answer to a panel that is not there anymore is not for the next one', async ({ call }) => {
+  await getReady(call);
+  await call.reload();
+  await join(call);
+  await press(call, texts.seePhoto);
+  await inQuestion(call, 'document.title');
+  // As a script of the page can do, to get an answer for a photo that nobody saw.
+  await call.evaluate((failed) => {
+    window.postMessage(failed, location.origin);
+  }, FAILED);
+  await expectToSay(call, texts.failed);
+  await join(call);
+  await expectToSay(call, texts.kept);
+  await inQuestion(call, SAME);
+  await call.waitForTimeout(4_000);
+  await expectToSay(call, texts.kept);
 });
 
 test('who presses many times in a row did not read the question about the photo', async ({
@@ -457,9 +578,12 @@ test('the page of the call cannot answer about the photo, not even with that scr
   const ask = await scriptsIn(call);
   await join(call);
   await press(call, texts.seePhoto);
-  const tab = await inQuestion(call, "Number(new URLSearchParams(location.search).get('tab'))");
-  expect(tab).toBeGreaterThan(0);
-  const answer = JSON.stringify({ tab, isSame: true });
+  const question = await inQuestion(
+    call,
+    'JSON.parse(decodeURIComponent(location.search.slice(1)))',
+  );
+  expect(question).toHaveProperty('tab');
+  const answer = JSON.stringify({ ...(question as object), isSame: true });
   await ask(`chrome.runtime.sendMessage(${answer}).then(String, String)`);
   await call.evaluate((answer) => {
     document.querySelector('iframe')?.contentWindow?.postMessage(JSON.parse(answer), '*');

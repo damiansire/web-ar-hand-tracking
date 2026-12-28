@@ -1,3 +1,5 @@
+import type { Size } from '../room/size';
+
 /** One picture of the camera, as it can cross from the page of the call to the extension: only its pixels can. */
 export interface Pixels {
   readonly data: ArrayBuffer;
@@ -42,14 +44,16 @@ export type Wish =
 /** What the engine tells the panel. */
 export type News =
   | { readonly news: 'preview'; readonly picture: ImageBitmap }
-  | { readonly news: 'photo'; readonly photo: Blob }
+  /** The first picture of the camera, or the first one of another shape. It says which photo is of use. */
+  | { readonly news: 'camera'; readonly shape: Size }
+  | { readonly news: 'photo'; readonly photo: Blob; readonly size: Size }
   | { readonly news: 'looking' | 'holding' | 'gone' | 'back' }
   /** From 0 to 1, how much of the seal is done. */
   | { readonly news: 'held'; readonly held: number }
   /** They leave or come back now, with sound. */
   | { readonly news: 'smoke'; readonly leaving: boolean }
   /** The camera gives a picture of another shape: the photo is of no use. */
-  | { readonly news: 'turned' }
+  | { readonly news: 'turned'; readonly shape: Size }
   /** The call has the camera as it is, and the engine does nothing else. */
   | { readonly news: 'failed' };
 
@@ -65,9 +69,16 @@ export const UNCOVERED = 'vanish: the call has its camera';
 /** Of the panel, in pixels. */
 export const WIDTH = 336;
 
-/** What the person said about the photo of another day, to the panel of that tab. */
-export interface Answered {
+/** Which photo of another day the panel of a tab asks about, by the size of the camera. It is about it until it changes. */
+export interface Question extends Size {
   readonly tab: number;
+  /** Another one can be in its place when the answer arrives, and it was not asked. */
+  readonly panel: string;
+  readonly change: number;
+}
+
+/** What the person said, to that panel. */
+export interface Answered extends Question {
   readonly isSame: boolean;
 }
 

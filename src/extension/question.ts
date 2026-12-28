@@ -2,7 +2,7 @@
 // cover it or draw something else over it: after the answer, the page gets that room.
 import { pickLanguage } from '../say/language';
 import { find } from './find';
-import type { Answered } from './messages';
+import type { Answered, Question } from './messages';
 import { savedPhoto } from './photo';
 import { TEXTS } from './texts';
 
@@ -11,7 +11,7 @@ const CALM = 700;
 
 const language = pickLanguage(navigator.languages);
 const texts = TEXTS[language];
-const tab = Number(new URLSearchParams(location.search).get('tab'));
+const question = JSON.parse(decodeURIComponent(location.search.slice(1))) as Question;
 const [same, retake] = [find('.main', HTMLButtonElement), find('.retake', HTMLButtonElement)];
 const image = find('img', HTMLImageElement);
 let filling: Animation | undefined;
@@ -29,7 +29,7 @@ function fill(): void {
 }
 
 async function answer(isSame: boolean): Promise<void> {
-  const answered: Answered = { tab, isSame };
+  const answered: Answered = { ...question, isSame };
   // The panel may be there no more, and then there is nothing to answer.
   await chrome.runtime.sendMessage(answered).catch(() => undefined);
   close();
@@ -41,7 +41,7 @@ same.addEventListener('click', () => {
 });
 retake.addEventListener('click', () => void answer(false));
 
-const photo = await savedPhoto();
+const photo = await savedPhoto(question);
 if (photo) {
   image.src = URL.createObjectURL(photo);
   await image.decode();
