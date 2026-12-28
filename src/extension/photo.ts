@@ -20,6 +20,12 @@ export async function keepPhoto(photo: Blob, shape: Size): Promise<void> {
   await chrome.storage.local.set({ [keyOf(shape)]: url });
 }
 
+/** All of them, and not only the one for this camera. */
+export async function forgetPhotos(): Promise<void> {
+  const kept = Object.keys(await chrome.storage.local.get());
+  await chrome.storage.local.remove(kept.filter((key) => key.startsWith('photo ')));
+}
+
 /** Nothing when there is none, or when it cannot be read: then another one is taken. */
 export async function savedPhoto(shape: Size): Promise<Blob | undefined> {
   const key = keyOf(shape);

@@ -83,6 +83,7 @@ async function getReady(call: Page): Promise<void> {
 async function vanish(call: Page): Promise<void> {
   await see(call, { seal: true });
   await expectToSay(call, texts.gone);
+  await expectToSay(call, texts.heard);
   await expectFace(call, false);
   await expectLog(call);
 }
@@ -352,6 +353,22 @@ test('each shape of the picture has its own photo, because each call asks for it
   await expectToSay(call, texts.isSame);
   await pressSame(call);
   await expectToSay(call, texts.looking);
+});
+
+test('the photo can be deleted', async ({ call }) => {
+  await getReady(call);
+  await call.reload();
+  await join(call);
+  await expectToSay(call, texts.isSame);
+  await press(call, texts.forget);
+  await expectToSay(call, texts.first);
+  const kept = await (
+    await extensionOf(call)
+  ).evaluate(async () => Object.keys(await chrome.storage.local.get()));
+  expect(kept.filter((key) => key.includes('photo'))).toEqual([]);
+  await call.reload();
+  await join(call);
+  await expectToSay(call, texts.first);
 });
 
 test('a click on a panel that nobody sees does not use the photo of another day', async ({

@@ -8,7 +8,7 @@ import { FilmButton } from './film-button';
 import { HELLO, UNCOVERED, type Frame, type News, type Wish } from './messages';
 import { watchSize } from './legible';
 import { isOff, turnOff } from './off';
-import { keepPhoto, savedPhoto } from './photo';
+import { forgetPhotos, keepPhoto, savedPhoto } from './photo';
 import { Attention } from './seen';
 import { TEXTS } from './texts';
 
@@ -31,8 +31,10 @@ interface View {
     readonly isSlow?: boolean;
   };
   readonly retake?: boolean;
+  /** For the photo of another day. */
+  readonly forget?: boolean;
   readonly privacy?: boolean;
-  /** Turning it off would show them. */
+  /** Turning it off would show them. They are also told that they can still be heard. */
   readonly isGone?: boolean;
 }
 
@@ -42,6 +44,7 @@ const [nowPicture, photoPicture] = [find('.now', HTMLElement), find('.photo', HT
 const canvas = find('canvas', HTMLCanvasElement);
 const image = find('img', HTMLImageElement);
 const [main, retake] = [find('.main', HTMLButtonElement), find('.retake', HTMLButtonElement)];
+const forget = find('.forget', HTMLButtonElement);
 const [off, hide] = [find('.off', HTMLButtonElement), find('.hide', HTMLButtonElement)];
 const held = find('progress', HTMLProgressElement);
 const attention = new Attention(document.body, main, watchSize());
@@ -75,7 +78,9 @@ find('.privacy', HTMLElement).textContent = texts.privacy;
 find('.now figcaption', HTMLElement).textContent = texts.now;
 find('.photo figcaption', HTMLElement).textContent = texts.photo;
 image.alt = texts.photo;
+find('.heard', HTMLElement).textContent = texts.heard;
 retake.textContent = texts.retake;
+forget.textContent = texts.forget;
 off.textContent = texts.turnOff;
 hide.textContent = texts.hide;
 
@@ -86,6 +91,13 @@ main.addEventListener('click', (click) => {
 retake.addEventListener('click', () => {
   sounds ??= new Sounds();
   void takePhoto();
+});
+forget.addEventListener('click', () => {
+  askForPhoto(texts.first);
+  forgetPhotos().catch((error: unknown) => {
+    console.warn('The photos are still kept.', error);
+    askForPhoto(texts.notForgotten);
+  });
 });
 picker.onChange(() => {
   const { way } = picker;
@@ -131,6 +143,8 @@ function show(view: View): void {
   if (view.main?.isSlow) attention.start();
   else attention.stop();
   retake.hidden = !view.retake;
+  forget.hidden = !view.forget;
+  find('.heard', HTMLElement).hidden = !view.isGone;
   find('.privacy', HTMLElement).hidden = !view.privacy;
   off.hidden = view.isGone ?? false;
   film.offer(isInRound);
@@ -173,6 +187,7 @@ async function offerPhoto(shape: Size, otherwise: string): Promise<void> {
       },
     },
     retake: true,
+    forget: true,
   });
 }
 

@@ -23,6 +23,8 @@ export interface Texts extends FilmTexts {
   readonly retake: string;
   readonly isSame: string;
   readonly same: string;
+  readonly forget: string;
+  readonly notForgotten: string;
   readonly covered: string;
   readonly early: string;
   readonly photo: string;
@@ -31,6 +33,8 @@ export interface Texts extends FilmTexts {
   readonly looking: string;
   readonly holding: string;
   readonly gone: string;
+  /** The extension does not touch the microphone, and does not know whether it is on. */
+  readonly heard: string;
   readonly comeBack: string;
   readonly back: string;
   readonly failed: string;
@@ -58,6 +62,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     retake: 'New photo',
     isSame: 'Is your room still like in the photo?',
     same: 'It is the same',
+    forget: 'Delete the photo',
+    notForgotten: 'The photo could not be deleted. A new one takes its place.',
     covered:
       'All of this panel has to be in sight. Uncover it, or make the window larger, and press again. Or take a new photo.',
     early: 'Look at the photo for a moment, and press again.',
@@ -73,6 +79,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     looking: 'Do the seal and hold it for one second.',
     holding: 'Hold it…',
     gone: 'You are gone. Do the seal again to come back.',
+    heard: 'If your microphone is on, they can still hear you.',
     comeBack: 'Come back',
     back: 'You are back. Do the seal to leave again.',
     failed: 'Something stopped, and the call sees your camera.',
@@ -99,6 +106,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     retake: 'Otra foto',
     isSame: '¿Tu cuarto sigue como en la foto?',
     same: 'Sigue igual',
+    forget: 'Borrar la foto',
+    notForgotten: 'La foto no se pudo borrar. Una nueva la reemplaza.',
     covered:
       'Este panel se tiene que ver entero. Destapalo, o agrandá la ventana, y tocá de nuevo. O sacá otra foto.',
     early: 'Mirá la foto un momento y tocá de nuevo.',
@@ -114,6 +123,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     looking: 'Hacé el sello y sostenelo un segundo.',
     holding: 'Sostenelo…',
     gone: 'Desapareciste. Hacé el sello otra vez para volver.',
+    heard: 'Si tu micrófono está prendido, te siguen escuchando.',
     comeBack: 'Volver',
     back: 'Volviste. Hacé el sello para irte otra vez.',
     failed: 'Algo dejó de andar, y la llamada ve tu cámara.',

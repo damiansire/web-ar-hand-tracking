@@ -4,6 +4,7 @@
   "description": "__MSG_description__",
   "version": "0.1.0",
   "default_locale": "en",
+  "incognito": "not_allowed",
   "minimum_chrome_version": "130",
   "content_scripts": [
     {
