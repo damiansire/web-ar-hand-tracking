@@ -5,17 +5,17 @@ with a hand seal, and its public page, where anybody can vanish in front of thei
 
 ## Map
 
-| Folder           | What it has                                                                                                                                |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/site/`      | The public page, to vanish in front of your camera. What a person reads there is in `texts.ts`, in English and in Spanish                  |
-| `src/extension/` | The extension: what covers the camera inside the page of the call, the panel that the person sees there, and the engine that does the work |
-| `src/seal/`      | Reads the seal: the model, the worker that runs it and the rule that says when it counts                                                   |
-| `src/room/`      | Cuts the person out with the photo of the empty room, gives that photo the light of now, and paints how they leave and come back           |
-| `src/ways/`      | The ways of leaving, each with what it paints: a cloud of smoke with a log, crows, and a spiral. `way.ts` has the list                     |
-| `src/say/`       | How to talk to the person: in which language, and the sounds                                                                               |
-| `src/worker/`    | How to ask a worker something without waiting for ever                                                                                     |
-| `smoke/`         | The build, opened in a real browser                                                                                                        |
-| `docs/`          | [`choices.md`](docs/choices.md): what was compared, what was chosen and what is open                                                       |
+| Folder           | What it has                                                                                                                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/site/`      | The public page, to vanish in front of your camera. What a person reads there is in `texts.ts`, in English and in Spanish                                                                                                             |
+| `src/extension/` | The extension: what covers the camera inside the page of the call, the panel that the person sees there, and the engine that does the work                                                                                            |
+| `src/seal/`      | Reads the seal: the model, the worker that runs it and the rule that says when it counts                                                                                                                                              |
+| `src/room/`      | Cuts the person out with the photo of the empty room, gives that photo the light of now, and paints how they leave and come back                                                                                                      |
+| `src/ways/`      | The ways of leaving, each with what it paints: a cloud of smoke with a log, crows, and a spiral. `way.ts` has the list                                                                                                                |
+| `src/say/`       | How to talk to the person: in which language, and the sounds                                                                                                                                                                          |
+| `src/worker/`    | How to ask a worker something without waiting for ever                                                                                                                                                                                |
+| `smoke/`         | The build, opened in a real browser                                                                                                                                                                                                   |
+| `docs/`          | [`choices.md`](docs/choices.md): what was compared, what was chosen and what is open. [`store.md`](docs/store.md): what the store asks for. Whatever changes in what is kept or seen changes there, and in [`PRIVACY.md`](PRIVACY.md) |
 
 `src/seal/`, `src/room/`, `src/ways/`, `src/say/` and `src/worker/` are
 what the page and the extension share, so they do not import from either of them.

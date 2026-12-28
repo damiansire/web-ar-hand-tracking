@@ -26,6 +26,8 @@ turns it off for every call, and the button says OFF until you press it.
 the seal and while you vanish, and that the call goes on with the camera when the extension fails. The extension keeps the photo of
 your room in your computer, for the next call, and "Delete the photo" or removing the extension removes it. It does not work in incognito windows, because it would keep the photo.
 
+[`PRIVACY.md`](PRIVACY.md) says it whole.
+
 ## Try the code
 
 It needs the version of Node in [`.nvmrc`](.nvmrc).
