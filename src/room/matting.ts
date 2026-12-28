@@ -14,10 +14,10 @@ export async function findPerson(
     { src: makeTensor(toPlanes(picture), shape), bgr: makeTensor(toPlanes(room), shape) },
     ['pha', 'fgr'],
   );
-  return toPicture(numbers(pha), numbers(fgr));
+  return toPicture(numbersOf(pha), numbersOf(fgr));
 }
 
-function numbers(tensor: Tensor | undefined): Float32Array {
+export function numbersOf(tensor: Tensor | undefined): Float32Array {
   if (tensor?.type !== 'float32') throw new Error('The model gave no numbers');
   return (tensor as TypedTensor<'float32'>).data;
 }
