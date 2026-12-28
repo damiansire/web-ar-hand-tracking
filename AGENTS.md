@@ -44,11 +44,12 @@ what the page and the extension share, so they do not import from either of them
 ## Before a pull request
 
 ```bash
-npm run lint && npm run format:check && npm test && npm run build && npm run smoke
+npm run lint && npm run format:check && npm test && npm run build && npm run smoke -- --workers 2
 ```
 
 `npm run smoke` opens the last build, so it goes after `npm run build`. The first time it needs
-`npx playwright install chromium`, which is the whole browser: the shell does not take extensions.
+`npx playwright install chromium`, which is the whole browser: the shell does not take extensions. The tests run side by side and
+depend on time: without `--workers`, a computer with many processors opens too many at once.
 
 To try the extension in a real call, run `npm run build`, open `chrome://extensions`, turn on the developer mode and load
 `dist-extension` with "Load unpacked". After another build, press its reload button and reload the call.

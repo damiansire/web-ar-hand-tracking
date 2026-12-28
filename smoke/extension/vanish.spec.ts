@@ -8,6 +8,8 @@ const texts = TEXTS.en;
 
 test.use({ isDrawn: true, locale: 'en' });
 test.slow();
+// One after the other, this file alone would take almost all of the time that the checks of a pull request have.
+test.describe.configure({ mode: 'parallel' });
 
 const panelOf = (call: Page): FrameLocator => call.frameLocator('iframe');
 
