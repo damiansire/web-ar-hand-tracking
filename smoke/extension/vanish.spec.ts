@@ -152,6 +152,11 @@ const setSpeed = (call: Page, speed: number) =>
 /** Opens the camera, takes the photo of the room, and waits until the seal is looked for. */
 async function getReady(call: Page): Promise<void> {
   await join(call);
+  await takePhoto(call);
+}
+
+/** The one of their empty room, and it is empty. */
+async function takePhoto(call: Page): Promise<void> {
   await expectToSay(call, texts.first);
   await see(call, { person: false });
   await press(call, texts.takePhoto);
@@ -186,6 +191,17 @@ const pressButton = async (call: Page) =>
     };
     const [tab] = await tabs.query({ active: true });
     action.onClicked.dispatch(tab);
+  });
+
+/** What the keys of the extension do, without a page that has to be in front. */
+const pressKeys = async (call: Page) =>
+  (await extensionOf(call)).evaluate(async () => {
+    const { tabs, commands } = chrome as unknown as {
+      tabs: { query: (which: object) => Promise<object[]> };
+      commands: { onCommand: { dispatch: (command: string, tab?: object) => void } };
+    };
+    const [tab] = await tabs.query({ active: true });
+    commands.onCommand.dispatch('turn', tab);
   });
 
 async function failEngine(call: Page): Promise<void> {
@@ -256,6 +272,41 @@ test('they can come back with a button too', async ({ call }) => {
   await expectFace(call, true);
   await call.waitForTimeout(1_000);
   await expectFace(call, true);
+});
+
+test('they can leave and come back with the keys, also when the panel is hidden', async ({
+  call,
+}) => {
+  // What fails when it hears a message is only said in the console.
+  const errors: string[] = [];
+  call.on('console', (line) => {
+    if (line.text().includes('Error in event handler')) errors.push(line.text());
+  });
+  await join(call);
+  await press(call, texts.hide);
+  await expect(call.locator('iframe')).toBeHidden();
+  // Without a photo nobody can leave, and the panel says it.
+  await pressKeys(call);
+  await expect(call.locator('iframe')).toBeVisible();
+
+  await takePhoto(call);
+  // Each system writes them in its own way.
+  const keys = await (
+    await extensionOf(call)
+  ).evaluate(async () => (await chrome.commands.getAll()).find(({ name }) => name === 'turn'));
+  await expectToSay(call, texts.keys(keys?.shortcut ?? ''));
+  // The button says something else to the same panel.
+  await pressButton(call);
+  await expect(call.locator('iframe')).toBeHidden();
+  // Chrome says it again and again while somebody holds them, and that is not wanting to come back.
+  for (let i = 0; i < 3; i++) await pressKeys(call);
+  await expectFace(call, false);
+  await call.waitForTimeout(4_000);
+  await expectFace(call, false);
+  await expect(call.locator('iframe')).toBeHidden();
+  await pressKeys(call);
+  await expectFace(call, true);
+  expect(errors).toEqual([]);
 });
 
 test('they can break up into crows, also in the next call', async ({ call }) => {

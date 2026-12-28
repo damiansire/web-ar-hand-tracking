@@ -151,6 +151,7 @@ function grant(wish: Wish): Promise<void> | undefined {
   }
   if (wish.wish === 'start') return start(camera, wish.photo);
   if (wish.wish === 'stop') round?.close();
+  else if (wish.wish === 'turn') round?.turn();
   else round?.comeBack();
   return undefined;
 }

@@ -38,6 +38,8 @@ export interface Texts extends FilmTexts {
   /** The extension does not touch the microphone, and does not know whether it is on. */
   readonly heard: string;
   readonly comeBack: string;
+  /** To leave or come back without the seal. */
+  readonly keys: (keys: string) => string;
   readonly back: string;
   readonly failed: string;
   readonly again: string;
@@ -85,6 +87,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     gone: 'You are gone. Do the seal again to come back.',
     heard: 'If your microphone is on, they can still hear you.',
     comeBack: 'Come back',
+    keys: (keys) => `Or press ${keys} in this tab.`,
     back: 'You are back. Do the seal to leave again.',
     failed: 'Something stopped, and the call sees your camera.',
     again: 'Start again',
@@ -131,6 +134,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     gone: 'Desapareciste. Hacé el sello otra vez para volver.',
     heard: 'Si tu micrófono está prendido, te siguen escuchando.',
     comeBack: 'Volver',
+    keys: (keys) => `O apretá ${keys} en esta pestaña.`,
     back: 'Volviste. Hacé el sello para irte otra vez.',
     failed: 'Algo dejó de andar, y la llamada ve tu cámara.',
     again: 'Empezar de nuevo',

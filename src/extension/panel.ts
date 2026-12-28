@@ -13,6 +13,7 @@ import {
   type Frame,
   type News,
   type Question,
+  type Turn,
   type Wish,
 } from './messages';
 import { isOff, turnOff } from './off';
@@ -52,6 +53,7 @@ const [main, retake] = [find('.main', HTMLButtonElement), find('.retake', HTMLBu
 const forget = find('.forget', HTMLButtonElement);
 const [off, hide] = [find('.off', HTMLButtonElement), find('.hide', HTMLButtonElement)];
 const held = find('progress', HTMLProgressElement);
+const keys = find('.keys', HTMLElement);
 const picker = new Picker(
   find('.ways', HTMLFieldSetElement),
   { title: texts.waysTitle, ways: texts.ways },
@@ -80,6 +82,8 @@ let changes = 0;
 let isTaking = false;
 /** There is a photo, and the seal is looked for. */
 let isInRound = false;
+/** Everything is ready, and they can leave. */
+let canTurn = false;
 /** The call does not see them, and turning it off would show them. They are also told that they can still be heard. */
 let isGone = false;
 /** It failed, or it was turned off: nothing more is done here. */
@@ -163,6 +167,7 @@ function show(view: View): void {
   find('.pictures', HTMLElement).hidden = !view.photo && !view.now;
   find('.drawing', HTMLElement).hidden = !view.seal;
   picker.hidden = !view.ways;
+  keys.hidden = !view.seal || !keys.textContent;
   held.hidden = !view.seal;
   held.value = 0;
   main.textContent = view.main?.text ?? '';
@@ -266,7 +271,7 @@ async function takePhoto(): Promise<void> {
 
 /** What was going to be heard belongs to it, as the log that falls. */
 function endRound(): void {
-  isInRound = isGone = false;
+  isInRound = canTurn = isGone = false;
   sounds?.hush();
 }
 
@@ -308,6 +313,15 @@ function leave(isEarly = false): void {
 /** It can be turned off in the panel of another call. Whoever is gone in this one stays gone until they come back. */
 async function leaveIfOff(): Promise<void> {
   if ((await isOff()) && !isGone) leave();
+}
+
+/** The keys were pressed. They work also when the panel is hidden, and in the tab where they are pressed. */
+async function turnIfHere({ turnIn }: Turn): Promise<void> {
+  const tab = await chrome.tabs.getCurrent();
+  if (isOver || tab?.id !== turnIn) return;
+  if (canTurn) ask({ wish: 'turn' });
+  // Without a photo nobody can leave, nor while it gets ready, and whoever hid the panel does not know what is missing.
+  else tellPage({ show: true });
 }
 
 function hear(news: News): void {
@@ -358,6 +372,7 @@ function hear(news: News): void {
   switch (news.news) {
     case 'looking':
     case 'back':
+      canTurn = true;
       isGone = false;
       show({ hint: texts[news.news], seal: true, ways: true, retake: true });
       void leaveIfOff();
@@ -425,8 +440,15 @@ window.addEventListener('message', ({ data, source, ports }: MessageEvent<unknow
 });
 
 chrome.runtime.onMessage.addListener((message, sender) => {
-  // Only from another page of the extension: its script inside of the page of the call has no answers to give.
-  if (sender.origin !== location.origin) return;
+  // Only from another part of the extension, and its script inside of the page of the call is not one: it has nothing to
+  // say here. Its background has no origin, only an address.
+  if (!sender.url?.startsWith(chrome.runtime.getURL(''))) return;
+  // What the button says to that script gets here too, and it is a word.
+  if (typeof message !== 'object' || !message) return;
+  if ('turnIn' in message) {
+    void turnIfHere(message as Turn);
+    return;
+  }
   const { panel, change, isSame } = message as Answered;
   // It can be about something else by now, as the photo for another shape.
   if (panel === me && change === changes) answer?.(isSame);
@@ -440,6 +462,16 @@ savedWay().then(
   },
   (error: unknown) => {
     console.warn('The way of leaving that was kept cannot be read.', error);
+  },
+);
+
+chrome.commands.getAll().then(
+  (all) => {
+    const shortcut = all.find(({ name }) => name === 'turn')?.shortcut;
+    if (shortcut) keys.textContent = texts.keys(shortcut);
+  },
+  (error: unknown) => {
+    console.warn('The keys are not known.', error);
   },
 );
 

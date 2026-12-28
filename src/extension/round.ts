@@ -104,8 +104,12 @@ export class Round {
   }
 
   /** For who cannot do the seal, or does not want to. */
+  turn(): void {
+    void this.#leaving.turn();
+  }
+
   comeBack(): void {
-    if (this.#vanish.gone) void this.#leaving.turn();
+    if (this.#vanish.gone) this.turn();
   }
 
   /** The call has its camera again. */

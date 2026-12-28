@@ -1,4 +1,5 @@
 import { pickLanguage } from '../say/language';
+import type { Turn } from './messages';
 import { isOff, turnOff } from './off';
 import { TEXTS } from './texts';
 
@@ -33,6 +34,26 @@ chrome.action.onClicked.addListener(({ id }) => {
   press(id).catch((error: unknown) => {
     console.warn('The button did nothing.', error);
   });
+});
+
+/**
+ * Keys that are held down are pressed again and again, and each one would bring them back. In milliseconds: somebody can
+ * have asked their system to wait more than a second before the first time.
+ */
+const SAME_PRESS = 2500;
+let lastPress = -Infinity;
+let lastTab: number | undefined;
+
+// To the panel and not to the page of the call, which could leave or come back for them.
+chrome.commands.onCommand.addListener((_, tab) => {
+  const now = Date.now();
+  // Pressed by mistake in another tab, it does not count for this one.
+  const isHeld = tab?.id === lastTab && now - lastPress < SAME_PRESS;
+  [lastPress, lastTab] = [now, tab?.id];
+  if (isHeld) return;
+  const turn: Turn = { turnIn: tab?.id };
+  // Nobody listens when no panel is open.
+  chrome.runtime.sendMessage(turn).catch(() => undefined);
 });
 
 // The browser forgets what the button showed when it closes.
