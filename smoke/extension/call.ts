@@ -14,16 +14,17 @@ declare global {
 }
 
 const EXTENSION = fileURLToPath(new URL('../../dist-extension', import.meta.url));
-const CALL = 'https://meet.google.com/a-call';
 const page = readFileSync(new URL('./call.html', import.meta.url), 'utf8');
 
 /** A page at the address of the calls that is not there: nothing in these tests goes out to the network. */
-export const test = base.extend<{ isDrawn: boolean; without: string; call: Page }>({
+export const test = base.extend<{ at: string; isDrawn: boolean; without: string; call: Page }>({
+  /** Its address. */
+  at: ['https://meet.google.com/a-call', { option: true }],
   /** The camera is a drawing that the test can change, and not the one that the browser makes up. */
   isDrawn: [false, { option: true }],
   /** Files of the extension that are not there, by a part of their name. */
   without: ['', { option: true }],
-  call: async ({ locale, isDrawn, without }, use, testInfo) => {
+  call: async ({ locale, at, isDrawn, without }, use, testInfo) => {
     const extension = without ? testInfo.outputPath('extension') : EXTENSION;
     if (without) {
       cpSync(EXTENSION, extension, {
@@ -46,7 +47,7 @@ export const test = base.extend<{ isDrawn: boolean; without: string; call: Page 
     // Not what the extension brings with it, which has another beginning.
     await context.route(/^https?:/, (route) => {
       const url = route.request().url();
-      if (url === CALL) return route.fulfill({ contentType: 'text/html', body: page });
+      if (url === at) return route.fulfill({ contentType: 'text/html', body: page });
       outside.push(url);
       return route.abort();
     });
@@ -72,7 +73,7 @@ export const test = base.extend<{ isDrawn: boolean; without: string; call: Page 
       };
     });
     const call = await context.newPage();
-    await call.goto(CALL);
+    await call.goto(at);
     await use(call);
     await context.close();
     expect(outside).toEqual([]);

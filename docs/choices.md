@@ -202,7 +202,9 @@ the seal brought them back from there. That was in Chromium without a window, an
 
 **Limits:**
 
-- Nobody tried it in a call with other people. The real page of Meet lets the panel and the models in, which was seen in the page that says that a call does not exist.
+- Nobody tried it in a call with other people. The real pages of Meet, Discord and Teams let the panel and the models in, which was seen without an account: in
+  the page of Meet that says that a call does not exist, and in the first ones of Discord and of the Teams for personal accounts. The Teams for work asks
+  for an account before, so it was not seen. The author of [jutsucam](https://github.com/KASOGIT/jutsucam) says that the same way in works in real calls of all of them.
 - A camera of 30 frames gives 33 ms to each one, so some are going to be skipped while they leave.
 - On the RTX 3060, which was also drawing the desktop, some answers took more than a second when the way into the call was measured, and in one of 16 runs one
   reading of the seal took 10 seconds. The cause is not known.
