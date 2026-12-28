@@ -2,8 +2,9 @@
 
 **Do a hand seal in a video call and vanish. The others see your empty room.**
 
-A Chrome extension for people who want to leave a call in a cloud of smoke. It is in the making. It already works in
-Google Meet, but it is not in the store: you have to [build it](#try-the-code). Discord and Microsoft Teams come next.
+A Chrome extension for people who want to leave a call in a cloud of smoke. It is in the making. It is for
+Google Meet, Discord and Microsoft Teams, opened in the browser and not in their own programs. It is not in the store: you have to
+[build it](#try-the-code).
 You can also vanish without installing anything, in front of your own camera, on
 [its page](https://damiansire.github.io/web-ar-hand-tracking/).
 
@@ -31,7 +32,8 @@ npm start
 ```
 
 That is the page. For the extension, run `npm run build`, open `chrome://extensions`, turn on the developer mode and
-load the folder `dist-extension` with "Load unpacked". It needs Chrome 140 or newer. Then open a call in Google Meet and turn your camera on.
+load the folder `dist-extension` with "Load unpacked". It needs Chrome 140 or newer. Then open a call in Google Meet, Discord or
+Microsoft Teams, and turn your camera on.
 
 [`AGENTS.md`](AGENTS.md) has the map and the rules, and [`docs/choices.md`](docs/choices.md) how the seal is
 read, how the person is cut out and how the picture gets into the call, with what was measured to decide it.
