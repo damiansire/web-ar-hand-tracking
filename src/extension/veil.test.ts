@@ -2,6 +2,29 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AGAIN, STOP, UNCOVERED, type Order } from './messages';
 import { Veil } from './veil';
 
+/** A film that starts and ends when the test wants. */
+const filming = vi.hoisted(() => ({
+  start: vi.fn(),
+  stop: vi.fn(),
+  hush: vi.fn(),
+  end: vi.fn<(film: Blob) => void>(),
+}));
+
+vi.mock('./film', () => ({
+  Film: {
+    start: () =>
+      new Promise((resolve) => {
+        filming.start.mockImplementation(() => {
+          const made = new Promise<Blob>((end) => filming.end.mockImplementation(end));
+          const { stop, hush } = filming;
+          resolve({ made, take: vi.fn(), hear: vi.fn(), stop, hush });
+        });
+      }),
+  },
+}));
+
+const later = () => new Promise((resolve) => setTimeout(resolve, 20));
+
 /** Only what the veil does with a frame. */
 class FakeFrame {
   readonly source: unknown;
@@ -85,7 +108,7 @@ afterEach(() => {
 
 async function say(order: Order): Promise<void> {
   engine.postMessage(order);
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await later();
 }
 
 const cover = (): Order => ({
@@ -283,6 +306,62 @@ test('it can start again with the camera that is on', async () => {
   expect(engine).toBe(second);
   // What the first ones were told has to arrive here, and not in another test.
   await say({ say: 'alive' });
+});
+
+test('what was filmed when the engine stopped is for the next one', async () => {
+  const veil = new Veil();
+  veil.add(camera);
+  await say({ say: 'film', isOn: true });
+  filming.start();
+  await later();
+  expect(heard).toEqual([{ say: 'filming' }]);
+  filming.stop.mockClear();
+  hear({ source: window, data: STOP });
+  expect(filming.stop).toHaveBeenCalled();
+  filming.end(new Blob(['film'], { type: 'video/mp4' }));
+  await later();
+  // While all is off, the call can open a camera. That engine goes away without a word.
+  hear({ source: window, data: AGAIN });
+  await later();
+  expect(heard).toEqual([]);
+  hear({ source: window, data: AGAIN });
+  await say({ say: 'look' });
+  await later();
+  // The goodbye is the last thing that the one before heard.
+  expect(heard).toMatchObject([{ say: 'bye' }, { say: 'film', film: { type: 'video/mp4' } }]);
+  // Only once.
+  hear({ source: window, data: AGAIN });
+  await say({ say: 'look' });
+  await later();
+  expect(heard).toEqual([{ say: 'bye' }]);
+});
+
+test('when they are cut off in the middle, the film does not go on with the sound', async () => {
+  const veil = new Veil();
+  veil.add(camera);
+  // Without a film there is nothing to do.
+  await say({ say: 'hush' });
+  await say({ say: 'film', isOn: true });
+  filming.start();
+  await later();
+  await say({ say: 'loud', way: 'crows', leaving: false });
+  expect(filming.hush).not.toHaveBeenCalled();
+  await say({ say: 'hush' });
+  expect(filming.hush).toHaveBeenCalledOnce();
+});
+
+test('nothing is filmed when it was turned off before the film started', async () => {
+  const veil = new Veil();
+  veil.add(camera);
+  await say({ say: 'film', isOn: true });
+  hear({ source: window, data: STOP });
+  filming.stop.mockClear();
+  filming.start();
+  await later();
+  expect(filming.stop).toHaveBeenCalled();
+  hear({ source: window, data: AGAIN });
+  await later();
+  expect(heard).toEqual([]);
 });
 
 test('when a camera goes to the call uncovered, the engine is told that they are seen', async () => {

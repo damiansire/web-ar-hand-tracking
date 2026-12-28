@@ -4,6 +4,7 @@ import { Sounds } from '../say/sound';
 import drawing from '../seal/seal.svg?raw';
 import { Picker } from '../ways/picker';
 import { keepWay, savedWay } from './choice';
+import { FilmButtons } from './film-button';
 import { find } from './find';
 import {
   HELLO,
@@ -52,6 +53,14 @@ const picker = new Picker(
   find('.ways', HTMLFieldSetElement),
   { title: texts.waysTitle, ways: texts.ways },
   'smoke',
+);
+const film = new FilmButtons(
+  find('.film', HTMLButtonElement),
+  find('.save', HTMLButtonElement),
+  texts,
+  (isOn) => {
+    ask({ wish: 'film', isOn });
+  },
 );
 const engine = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
 /** They need a click before, and nobody vanishes without one. */
@@ -142,6 +151,7 @@ function show(view: View): void {
   retake.hidden = !view.retake;
   find('.privacy', HTMLElement).hidden = !view.privacy;
   off.hidden = isGone;
+  film.offer(isInRound);
   ask({ wish: 'preview', on: view.now ?? false });
 }
 
@@ -260,6 +270,7 @@ function fail(): void {
   show({ hint: texts.failed, main: { text: texts.again, press: startAgain } });
   // Also when the page already did: hiding it can have been on its way.
   tellPage({ show: true });
+  film.forget();
   engine.terminate();
 }
 
@@ -285,6 +296,12 @@ function hear(news: News): void {
       news.picture.close();
       return;
     }
+    case 'filming':
+      film.start();
+      return;
+    case 'film':
+      film.end(news.film);
+      return;
     case 'camera':
       // Once the seal is looked for, the engine says it in another way. The photo that is being taken is of the new shape.
       if (!isInRound && !isTaking) void offerPhoto(news.shape, texts.first);

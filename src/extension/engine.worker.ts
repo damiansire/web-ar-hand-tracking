@@ -124,8 +124,16 @@ function fail(error: unknown): void {
 
 function grant(wish: Wish): Promise<void> | undefined {
   if (wish.wish === 'connect') {
-    camera = new Camera(wish.port, () => {
-      fail(new Error('The call shows its camera'));
+    camera = new Camera(wish.port, {
+      lose: () => {
+        fail(new Error('The call shows its camera'));
+      },
+      filming: () => {
+        tell({ news: 'filming' });
+      },
+      filmed: (film) => {
+        tell({ news: 'film', film });
+      },
     });
     ways = new Ways({ calm: wish.calm });
     return look(camera);
@@ -137,6 +145,10 @@ function grant(wish: Wish): Promise<void> | undefined {
     return preview(camera);
   }
   if (wish.wish === 'photo') return takePhoto(camera);
+  if (wish.wish === 'film') {
+    camera.film(wish.isOn);
+    return undefined;
+  }
   if (wish.wish === 'start') return start(camera, wish.photo);
   if (wish.wish === 'stop') round?.close();
   else round?.comeBack();
