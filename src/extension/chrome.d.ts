@@ -12,6 +12,8 @@ declare const chrome: {
         ) => void,
       ): void;
     };
+    /** The windows of the extension that are open now, of each kind. */
+    getContexts(which: { contextTypes: ['POPUP'] }): Promise<readonly unknown[]>;
     /** To the other pages of the extension, and not to its scripts inside of a page. */
     sendMessage(message: unknown): Promise<unknown>;
   };

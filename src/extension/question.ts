@@ -41,6 +41,8 @@ same.addEventListener('click', () => {
 });
 retake.addEventListener('click', () => void answer(false));
 
+// The button of the extension does again what it does. The panel does this too, unless it was taken away.
+void chrome.action.setPopup({ tabId: question.tab, popup: '' });
 const photo = await savedPhoto(question);
 if (photo) {
   image.src = URL.createObjectURL(photo);

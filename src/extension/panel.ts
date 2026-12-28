@@ -168,8 +168,9 @@ async function askOutside({ width, height }: Size): Promise<void> {
     await chrome.action.openPopup().finally(() => chrome.action.setPopup({ ...of, popup: '' }));
   } catch (error) {
     console.info('The question cannot be asked.', error);
-    // It can be asked again, or be answered if the window is there after all.
-    if (changes === change) find('.hint', HTMLElement).textContent = texts.cannotAsk;
+    // Somebody who presses again, slowly, is already looking at it.
+    const isOpen = (await chrome.runtime.getContexts({ contextTypes: ['POPUP'] })).length > 0;
+    if (!isOpen && changes === change) find('.hint', HTMLElement).textContent = texts.cannotAsk;
   } finally {
     isAsking = false;
   }
