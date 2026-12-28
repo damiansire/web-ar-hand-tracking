@@ -100,6 +100,9 @@ const expectFace = (call: Page, isThere: boolean) =>
     .poll(async () => isFace(await colourAt(call, 640, 190)), { timeout: 15_000 })
     .toBe(isThere);
 
+/** What is behind their head. */
+const WALL = [141, 151, 165];
+
 /** What they wear is blue, and what is behind the log too. */
 const expectLog = (call: Page) =>
   expect
@@ -141,6 +144,16 @@ async function vanish(call: Page): Promise<void> {
   await see(call, { seal: true });
   await expectToSay(call, texts.gone);
   await expectFace(call, false);
+  // Before the wall there is smoke, and a log that falls: its wood, seen through the smoke, has almost the colour of a face.
+  await expect
+    .poll(
+      async () => {
+        const colour = await colourAt(call, 640, 190);
+        return WALL.every((part, i) => Math.abs(part - (colour[i] ?? 0)) < 15);
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true);
   await expectLog(call);
 }
 
