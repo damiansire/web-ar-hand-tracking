@@ -85,18 +85,18 @@ async function choose(call: Page, way: string): Promise<void> {
   await expect(panelOf(call).getByRole('radio', { name: way })).toBeChecked();
 }
 
-/** The colour of one place of the picture that arrives to the others, through a connection as the one of a call. */
-const colourAt = (call: Page, x: number, y: number) =>
-  call.evaluate(
-    ([x, y]) => {
-      const others = document.querySelector<HTMLVideoElement>('#others');
-      const pencil = new OffscreenCanvas(1280, 720).getContext('2d');
-      if (!others || !pencil) throw new Error('Nothing arrives');
-      pencil.drawImage(others, 0, 0, 1280, 720);
-      return [...pencil.getImageData(x, y, 1, 1).data.subarray(0, 3)];
-    },
-    [x, y] as const,
-  );
+/** The colours of some places of one same picture that arrives to the others, through a connection as the one of a call. */
+const coloursAt = (call: Page, ...places: (readonly [x: number, y: number])[]) =>
+  call.evaluate((places) => {
+    const others = document.querySelector<HTMLVideoElement>('#others');
+    const pencil = new OffscreenCanvas(1280, 720).getContext('2d');
+    if (!others || !pencil) throw new Error('Nothing arrives');
+    pencil.drawImage(others, 0, 0, 1280, 720);
+    return places.map(([x, y]) => [...pencil.getImageData(x, y, 1, 1).data.subarray(0, 3)]);
+  }, places);
+
+const colourAt = async (call: Page, x: number, y: number) =>
+  (await coloursAt(call, [x, y]))[0] ?? [];
 
 const isFace = (colour: readonly number[]) =>
   SKIN.every((part, i) => Math.abs(part - (colour[i] ?? 0)) < 30);
@@ -261,6 +261,45 @@ test('they can break up into crows, also in the next call', async ({ call }) => 
   await see(call, { seal: true });
   await expectRed();
   await expectWall(call);
+});
+
+test('a spiral can swallow them', async ({ call }) => {
+  await getReady(call);
+  await choose(call, texts.ways.spiral);
+  /** In the middle of the head and not in a corner, or it is the dark moment of when somebody is back. */
+  const expectHole = async () => {
+    await expect
+      .poll(
+        async () => {
+          const [head = [], corner = []] = await coloursAt(call, [640, 135], [1240, 40]);
+          return Math.max(...head) < 40 && Math.max(...corner) > 60;
+        },
+        { intervals: [50], timeout: 30_000 },
+      )
+      .toBe(true);
+    await setSpeed(call, 1);
+  };
+  /** The room is still again, and nothing is left there: with the smoke there would be a log. */
+  const expectRoom = (x: number, y: number, colour: readonly number[]) =>
+    expect
+      .poll(async () => {
+        const seen = await colourAt(call, x, y);
+        return Math.max(...colour.map((part, i) => Math.abs(part - (seen[i] ?? 0))));
+      })
+      .toBeLessThan(15);
+  await setSpeed(call, 0.2);
+  await see(call, { seal: true });
+  await expectHole();
+  await expectToSay(call, texts.gone);
+  await see(call, { seal: false });
+  await expectRoom(640, 135, WALL);
+  await expectRoom(640, 640, [110, 63, 53]);
+  await call.waitForTimeout(2_000);
+  await setSpeed(call, 0.2);
+  await see(call, { seal: true });
+  await expectHole();
+  await expectToSay(call, texts.back);
+  await expectFace(call, true);
 });
 
 test('with a small camera they can vanish too, also if it gets larger', async ({ call }) => {

@@ -56,8 +56,13 @@ async function cut(picture: ImageBitmap): Promise<Answer> {
     return undefined;
   });
   matchLight(room, now, person, size);
+  // Asked for, because each browser has its own way, and what paints the spiral adds these colours to the room: in
+  // Firefox all of it would be almost white.
+  const how = { premultiplyAlpha: 'premultiply' } as const;
   const [personPicture, roomPicture] = await Promise.all(
-    [person, room].map((rgba) => createImageBitmap(new ImageData(rgba, size.width, size.height))),
+    [person, room].map((rgba) =>
+      createImageBitmap(new ImageData(rgba, size.width, size.height), how),
+    ),
   );
   if (!personPicture || !roomPicture) throw new Error('A part of the cut is missing');
   return { answer: 'cut', cut: { person: personPicture, room: roomPicture, eyes } };

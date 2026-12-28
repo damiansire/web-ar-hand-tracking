@@ -18,7 +18,7 @@ for (const language of ['en', 'es'] as const) {
       await expect(page.locator('html')).toHaveAttribute('lang', language);
       await expect(page).toHaveTitle(texts.tab);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(texts.title);
-      await expect(page.getByRole('listitem')).toHaveText([...texts.how, ...texts.soon]);
+      await expect(page.getByRole('listitem')).toHaveText([...texts.how]);
       const ways = page.getByRole('group', { name: texts.waysTitle });
       await expect(ways.getByRole('radio')).toHaveCount(WAYS.length);
       await expect(ways.getByRole('radio', { name: texts.ways.smoke })).toBeChecked();
