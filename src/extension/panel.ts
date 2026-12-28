@@ -16,7 +16,7 @@ import {
   type Wish,
 } from './messages';
 import { isOff, turnOff } from './off';
-import { keepPhoto, savedPhoto } from './photo';
+import { forgetPhotos, keepPhoto, savedPhoto } from './photo';
 import { TEXTS } from './texts';
 
 /** Seconds to get out of the picture. */
@@ -36,6 +36,8 @@ interface View {
     readonly press: () => void;
   };
   readonly retake?: boolean;
+  /** For the photo of another day. */
+  readonly forget?: boolean;
   readonly privacy?: boolean;
   /** What to do when the question about the photo is answered. */
   readonly answer?: (isSame: boolean) => void;
@@ -47,6 +49,7 @@ const [nowPicture, photoPicture] = [find('.now', HTMLElement), find('.photo', HT
 const canvas = find('canvas', HTMLCanvasElement);
 const image = find('img', HTMLImageElement);
 const [main, retake] = [find('.main', HTMLButtonElement), find('.retake', HTMLButtonElement)];
+const forget = find('.forget', HTMLButtonElement);
 const [off, hide] = [find('.off', HTMLButtonElement), find('.hide', HTMLButtonElement)];
 const held = find('progress', HTMLProgressElement);
 const picker = new Picker(
@@ -77,7 +80,7 @@ let changes = 0;
 let isTaking = false;
 /** There is a photo, and the seal is looked for. */
 let isInRound = false;
-/** The call does not see them, and turning it off would show them. */
+/** The call does not see them, and turning it off would show them. They are also told that they can still be heard. */
 let isGone = false;
 /** It failed, or it was turned off: nothing more is done here. */
 let isOver = false;
@@ -95,7 +98,9 @@ find('.privacy', HTMLElement).textContent = texts.privacy;
 find('.now figcaption', HTMLElement).textContent = texts.now;
 find('.photo figcaption', HTMLElement).textContent = texts.photo;
 image.alt = texts.photo;
+find('.heard', HTMLElement).textContent = texts.heard;
 retake.textContent = texts.retake;
+forget.textContent = texts.forget;
 off.textContent = texts.turnOff;
 hide.textContent = texts.hide;
 
@@ -106,6 +111,22 @@ main.addEventListener('click', () => {
 retake.addEventListener('click', () => {
   sounds ??= new Sounds();
   void takePhoto();
+});
+forget.addEventListener('click', () => {
+  const change = changes;
+  const tell = (hint: string) => {
+    // By then the panel can be about something else, as a failure.
+    if (changes === change) askForPhoto(hint);
+  };
+  forgetPhotos().then(
+    () => {
+      tell(texts.first);
+    },
+    (error: unknown) => {
+      console.warn('The photos are still kept.', error);
+      tell(texts.notForgotten);
+    },
+  );
 });
 picker.onChange(() => {
   const { way } = picker;
@@ -149,6 +170,8 @@ function show(view: View): void {
   press = view.main?.press;
   answer = view.answer;
   retake.hidden = !view.retake;
+  forget.hidden = !view.forget;
+  find('.heard', HTMLElement).hidden = !isGone;
   find('.privacy', HTMLElement).hidden = !view.privacy;
   off.hidden = isGone;
   film.offer(isInRound);
@@ -194,6 +217,7 @@ async function offerPhoto(shape: Size, otherwise: string): Promise<void> {
     now: true,
     main: { text: texts.seePhoto, press: () => void askOutside(shape) },
     retake: true,
+    forget: true,
     answer: (isSame) => void answer(isSame),
   });
 }
