@@ -3,16 +3,29 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 /** What the extension did, and how the browser tells it that its button was pressed. */
 let [sent, opened, badges]: [unknown[], string[], string[]] = [[], [], []];
 let press: (tab: { id?: number }) => void;
+let pressKeys: (command: string, tab?: { id?: number }) => void;
+/** What the pages of the extension were told. */
+let told: unknown[];
 let kept: Record<string, unknown>;
 /** What each message to the page is answered. */
 let answer: (message: unknown) => Promise<unknown>;
 
 beforeEach(async () => {
-  [sent, opened, badges, kept] = [[], [], [], {}];
+  [sent, opened, badges, told, kept] = [[], [], [], [], {}];
   answer = () => Promise.resolve(true);
   let change = () => {};
   vi.stubGlobal('chrome', {
-    runtime: { onStartup: { addListener: vi.fn() } },
+    runtime: {
+      onStartup: { addListener: vi.fn() },
+      // As when no panel is open.
+      sendMessage: (message: unknown) => {
+        told.push(message);
+        return Promise.reject(new Error('Nobody listens'));
+      },
+    },
+    commands: {
+      onCommand: { addListener: (listener: typeof pressKeys) => (pressKeys = listener) },
+    },
     action: {
       onClicked: { addListener: (listener: typeof press) => (press = listener) },
       setBadgeText: ({ text }: { text: string }) => Promise.resolve(badges.push(text)),
@@ -46,6 +59,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -60,6 +74,30 @@ test('the button shows the panel or hides it, and opens one where there is none'
     expect(sent).toEqual(['toggle', 'toggle', 'open']);
   });
   expect(opened).toEqual([]);
+});
+
+test('the keys tell the panel of that tab, and nothing to the page of the call', () => {
+  pressKeys('turn', { id: 7 });
+  expect(told).toEqual([{ turnIn: 7 }]);
+  expect([sent, opened]).toEqual([[], []]);
+});
+
+test('keys that are held down count once, and nobody comes back without wanting to', () => {
+  const now = vi.spyOn(Date, 'now');
+  const press = (at: number) => {
+    now.mockReturnValue(at);
+    pressKeys('turn', { id: 7 });
+  };
+  // The first repeat takes longer, and some people make it take two seconds.
+  press(0);
+  for (let at = 2000; at <= 5000; at += 33) press(at);
+  expect(told).toHaveLength(1);
+  press(8000);
+  expect(told).toHaveLength(2);
+  // In another tab it is another press.
+  now.mockReturnValue(8100);
+  pressKeys('turn', { id: 9 });
+  expect(told.at(-1)).toEqual({ turnIn: 9 });
 });
 
 test('where there is no call, it opens the page where the seal can be tried', async () => {

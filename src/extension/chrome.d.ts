@@ -7,7 +7,7 @@ declare const chrome: {
       addListener(
         listener: (
           message: unknown,
-          sender: { readonly origin?: string },
+          sender: { readonly url?: string },
           answer: (value: unknown) => void,
         ) => void,
       ): void;
@@ -24,6 +24,13 @@ declare const chrome: {
     openPopup(): Promise<void>;
     setBadgeText(badge: { text: string }): Promise<void>;
     setTitle(title: { title: string }): Promise<void>;
+  };
+  readonly commands: {
+    readonly onCommand: {
+      addListener(listener: (command: string, tab?: { readonly id?: number }) => void): void;
+    };
+    /** The keys can be changed by the person, or be empty when another extension has them. */
+    getAll(): Promise<readonly { readonly name?: string; readonly shortcut?: string }[]>;
   };
   readonly tabs: {
     getCurrent(): Promise<{ readonly id?: number } | undefined>;

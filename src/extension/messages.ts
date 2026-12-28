@@ -53,7 +53,9 @@ export type Wish =
   /** How they leave from the next time on. */
   | { readonly wish: 'way'; readonly way: WayName }
   | { readonly wish: 'film'; readonly isOn: boolean }
-  | { readonly wish: 'come back' };
+  | { readonly wish: 'come back' }
+  /** They leave, or come back, without the seal. */
+  | { readonly wish: 'turn' };
 
 /** What the engine tells the panel. */
 export type News =
@@ -101,11 +103,16 @@ export interface Answered extends Question {
   readonly isSame: boolean;
 }
 
+/** The keys were pressed in this tab, to leave or to come back. */
+export interface Turn {
+  readonly turnIn: number | undefined;
+}
+
 /** What the panel says to the page where it is. */
 export type Frame =
   | { readonly height: number }
   | { readonly hide: true }
-  /** Something stopped, and whoever hid it does not know that they are seen. */
+  /** Something stopped, or has to be done first, and whoever hid it does not know. */
   | { readonly show: true }
   /** As `show`, and the call has to have its camera. */
   | { readonly failed: true }

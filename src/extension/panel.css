@@ -254,7 +254,7 @@ button:disabled {
   cursor: default;
 }
 
-:is(.privacy, .heard) {
+:is(.privacy, .heard, .keys) {
   color: var(--mist);
   font-size: 13px;
 }

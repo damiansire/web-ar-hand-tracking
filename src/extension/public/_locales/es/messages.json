@@ -2,6 +2,9 @@
   "name": {
     "message": "Desaparecé de la llamada"
   },
+  "turn": {
+    "message": "Desaparecer, o volver"
+  },
   "description": {
     "message": "Hacé un sello con las manos en una videollamada y desaparecé. Los demás ven tu cuarto vacío."
   }

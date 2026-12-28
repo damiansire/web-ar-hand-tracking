@@ -43,6 +43,12 @@
   "action": {
     "default_title": "__MSG_name__"
   },
+  "commands": {
+    "turn": {
+      "suggested_key": { "default": "Alt+Shift+K" },
+      "description": "__MSG_turn__"
+    }
+  },
   "background": {
     "service_worker": "background.js"
   },
