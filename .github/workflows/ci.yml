@@ -49,7 +49,8 @@ jobs:
   smoke:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The tests alone take most of 15 minutes, and a slow download of the browser did not fit in the rest.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
