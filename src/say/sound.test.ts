@@ -11,6 +11,7 @@ function fakeSound() {
   const sources: { start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }[] = [];
   const part = () => ({
     setValueAtTime: vi.fn(),
+    linearRampToValueAtTime: vi.fn(),
     exponentialRampToValueAtTime: vi.fn(),
   });
   const node = () => ({

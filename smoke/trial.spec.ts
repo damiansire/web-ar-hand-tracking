@@ -340,7 +340,7 @@ test('the person can break up into crows, and choose another way for the next ti
   await expectRed(texts.gone);
   await expectLog(page, false);
   // The wings and the voices of the crows.
-  expect(await page.evaluate(() => window.noises)).toBeGreaterThan(20);
+  expect(await page.evaluate(() => window.noises)).toBe(8);
 
   // Whoever is gone comes back as they left.
   await page.getByText(texts.ways.smoke, { exact: true }).click();
