@@ -1,3 +1,7 @@
+import { APART, BACK_SPEED } from '../ways/flock';
+import { FALL } from '../ways/log';
+import type { WayName } from '../ways/way';
+
 /** What is heard: the count, for somebody who is out of the picture, and how they leave. */
 export class Sounds {
   readonly #sound = openSound();
@@ -13,13 +17,23 @@ export class Sounds {
     this.#beep(990, 0.35);
   }
 
+  /** Somebody leaves or comes back in this way, now. */
+  turn(way: WayName, leaving: boolean): void {
+    if (way === 'crows') {
+      this.#crows(leaving);
+      return;
+    }
+    this.#smoke();
+    if (leaving) this.#log(FALL.land / 1000);
+  }
+
   /** A cloud that comes out at once. */
-  smoke(): void {
+  #smoke(): void {
     this.#hiss({ wait: 0, seconds: 1.1, volume: 0.6, from: 2600, to: 180, kind: 'lowpass' });
   }
 
   /** The log lands after this many seconds, and jumps a little. */
-  log(wait: number): void {
+  #log(wait: number): void {
     for (const [after, volume] of [
       [0, 1],
       [0.17, 0.3],
@@ -35,6 +49,62 @@ export class Sounds {
         kind: 'bandpass',
       });
     }
+  }
+
+  /** Many wings, and some of them call. */
+  #crows(leaving: boolean): void {
+    const back = (at: number) => (APART.still - at) / BACK_SPEED;
+    const [first, last] = [APART.from, APART.until + 500];
+    const [from, until] = leaving ? [first, last] : [back(last), back(first)];
+    const long = (until - from) / 1000;
+    const BEATS = 34;
+    for (let i = 0; i < BEATS; i++) {
+      const part = (i + Math.random()) / BEATS;
+      // More of them in the middle, and none at the ends.
+      const many = Math.sin(part * Math.PI);
+      this.#hiss({
+        wait: from / 1000 + part * long,
+        seconds: 0.07 + 0.06 * Math.random(),
+        volume: 0.16 + 0.34 * many,
+        from: 900 + 700 * Math.random(),
+        to: 240,
+        kind: 'bandpass',
+      });
+    }
+    for (const [part, pitch, volume] of [
+      [0.08, 1, 0.5],
+      [0.2, 1, 0.42],
+      [0.42, 0.86, 0.3],
+      [0.55, 1.14, 0.36],
+      [0.78, 0.94, 0.2],
+    ] as const) {
+      this.#caw(from / 1000 + part * long, pitch, volume);
+    }
+  }
+
+  /** One crow. What makes it rough is that it goes on and off faster than it can be heard. */
+  #caw(wait: number, pitch: number, volume: number): void {
+    const sound = this.#sound;
+    if (!sound) return;
+    const note = { wait, seconds: 0.3, volume, from: 1500 * pitch, to: 1050 * pitch };
+    const throat = sound.createBiquadFilter();
+    throat.type = 'bandpass';
+    throat.Q.value = 2.2;
+    slide(throat.frequency, note, sound);
+    const rough = sound.createGain();
+    rough.gain.value = 0.5;
+    const shake = sound.createOscillator();
+    shake.type = 'sawtooth';
+    shake.frequency.value = 74 * pitch;
+    const depth = sound.createGain();
+    depth.gain.value = 0.5;
+    shake.connect(depth).connect(rough.gain);
+    const voice = sound.createOscillator();
+    voice.type = 'sawtooth';
+    slide(voice.frequency, { ...note, from: 520 * pitch, to: 390 * pitch }, sound);
+    voice.connect(throat).connect(rough).connect(fade(note, sound));
+    this.#play(shake, note, sound);
+    this.#play(voice, note, sound);
   }
 
   /** Ends all sounds, also the ones that were to come: nobody hears a log land when it is not there anymore. */

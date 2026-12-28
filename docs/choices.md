@@ -171,6 +171,31 @@ could look like hands that went down, and the same seal could count twice.
 - If the graphics stop, whoever leaves after that fades, without a log.
 - The sounds were measured, for how loud they are and how long they take, and heard by nobody yet.
 
+## Leaving: broken up into crows
+
+The eyes light up red, then everything does, and the person turns into crows from the feet to the head. When they come back it is the same from the end, a quarter
+faster: the crows come back and put the person together. Then everything is dark for a quarter of a second, as in a blink, and the camera is there. The cut is from
+when they did the seal, and with the camera little by little over it there were two of them, one with the hands up. Only one way is on at a time, and the person chooses it. Whoever is gone comes back in the way in which they left,
+also if they chose another one in the meantime.
+
+**Nobody is left behind.** The cut is taken apart in 130 pieces, as far from each other as they can be. Each one turns black, opens a hole and lets a crow go. The holes are as
+large as the largest gap and one more square, because the edge of the person goes on out of the squares where they were found. A test looks at all the points of five
+shapes, 20 times each: when the painting of the person stops, all of them were already missing. A loose hair further away than that fades at the end.
+
+**Nobody turns in the middle.** Who does the seal again while they leave, or asks to come back, waits until the end of it. Before, it was cut off and they were seen to jump.
+
+**The crows leave the picture.** At first they faded in the air, and the near ones looked like ghosts. Now each one flies as far as it needs to be out, and one of each 13 crosses in
+front of the camera. The wings are open when they go down and closed when they go up, which is what makes them look like birds.
+
+**It is painted with the canvas, without WebGL2.** The 24 moments of a beat are painted once, and after that they are pictures that move. The crows are also there for a computer without graphics for the smoke. Measured at the same time, on a busy computer, with the RTX 3060 at 1280x720: 42 to 54 ms
+for the middle frame of the crows, and 28 to 64 for the smoke, which takes 20 when the computer is free.
+
+**Limits:**
+
+- Without a cut there is nobody to take apart, so they fade.
+- The sounds are made by the browser, and nobody heard them yet.
+- The drawn person of the tests has no face, so nothing automatic looks at the eyes in a call.
+
 ## Getting the picture into the call
 
 `getUserMedia` is replaced in the page, as [jutsucam](https://github.com/KASOGIT/jutsucam) (MIT) does, with

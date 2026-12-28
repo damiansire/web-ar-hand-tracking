@@ -3,7 +3,7 @@ import type { Body, Point } from './body';
 import { mixAt } from '../room/vanish';
 import { FALL } from './log';
 import program from './smoke.frag?raw';
-import { burst, COVERED, dust, HIDES, MOST, puffAt, spread } from './smoke';
+import { burst, COVERED, dust, HIDES, MOST, puffAt } from './smoke';
 
 /** All the squares of a picture that are inside of something. */
 function squares(isInside: (spot: Point) => boolean, wide = 16 / 9): Body {
@@ -76,12 +76,4 @@ test('a puff is not there before it comes out, and shrinks to nothing', () => {
   expect(puffAt(puff, 500)?.eaten).toBe(puff.thin);
   expect(puffAt(puff, 500 + puff.life - 1)?.eaten).toBeCloseTo(1, 1);
   expect(puffAt(puff, 500 + puff.life)).toBeUndefined();
-});
-
-test('the spots are far from each other, and none of the rest is farther than the gap', () => {
-  const body = squares(() => true);
-  const { spots, gap } = spread(body, { x: 0.9, y: 0.5 }, 12);
-  expect(spots).toHaveLength(12);
-  const far = (a: Point) => Math.min(...spots.map((b) => Math.hypot(a.x - b.x, a.y - b.y)));
-  expect(Math.max(...body.map(far))).toBeCloseTo(gap);
 });

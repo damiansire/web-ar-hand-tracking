@@ -78,6 +78,13 @@ const join = (call: Page) =>
     window.call = await window.join();
   });
 
+async function choose(call: Page, way: string): Promise<void> {
+  // As when a button is pressed: the panel has just grown.
+  await call.waitForTimeout(500);
+  await panelOf(call).getByText(way).click();
+  await expect(panelOf(call).getByRole('radio', { name: way })).toBeChecked();
+}
+
 /** The colour of one place of the picture that arrives to the others, through a connection as the one of a call. */
 const colourAt = (call: Page, x: number, y: number) =>
   call.evaluate(
@@ -103,6 +110,18 @@ const expectFace = (call: Page, isThere: boolean) =>
 /** What is behind their head. */
 const WALL = [141, 151, 165];
 
+/** That they are gone, whatever covers them as they leave: red, smoke, or a log that falls. */
+const expectWall = (call: Page) =>
+  expect
+    .poll(
+      async () => {
+        const colour = await colourAt(call, 640, 190);
+        return WALL.every((part, i) => Math.abs(part - (colour[i] ?? 0)) < 15);
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true);
+
 /** What they wear is blue, and what is behind the log too. */
 const expectLog = (call: Page) =>
   expect
@@ -127,6 +146,23 @@ async function pressButton(call: Page): Promise<void> {
   });
 }
 
+function engineOf(call: Page) {
+  const engine = call.workers().find((worker) => worker.url().includes('engine.worker'));
+  if (!engine) throw new Error('No engine');
+  return engine;
+}
+
+/**
+ * How fast the time of the engine goes, from 0 to 1. On a slow computer, what is seen only in the middle of leaving is
+ * over before it can be looked at.
+ */
+const setSpeed = (call: Page, speed: number) =>
+  engineOf(call).evaluate((speed) => {
+    const real = () => Performance.prototype.now.call(performance);
+    const [base, from] = [performance.now(), real()];
+    performance.now = () => base + (real() - from) * speed;
+  }, speed);
+
 /** Opens the camera, takes the photo of the room, and waits until the seal is looked for. */
 async function getReady(call: Page): Promise<void> {
   await join(call);
@@ -145,15 +181,7 @@ async function vanish(call: Page): Promise<void> {
   await expectToSay(call, texts.gone);
   await expectFace(call, false);
   // Before the wall there is smoke, and a log that falls: its wood, seen through the smoke, has almost the colour of a face.
-  await expect
-    .poll(
-      async () => {
-        const colour = await colourAt(call, 640, 190);
-        return WALL.every((part, i) => Math.abs(part - (colour[i] ?? 0)) < 15);
-      },
-      { timeout: 15_000 },
-    )
-    .toBe(true);
+  await expectWall(call);
   await expectLog(call);
 }
 
@@ -192,6 +220,49 @@ test('they can come back with a button too', async ({ call }) => {
   await expectFace(call, true);
 });
 
+test('they can break up into crows, also in the next call', async ({ call }) => {
+  await getReady(call);
+  await choose(call, texts.ways.crows);
+  /** The window of the room, which is almost white, is seen red. */
+  const expectRed = async () => {
+    await expect
+      .poll(
+        async () => {
+          const [red = 0, green = 0] = await colourAt(call, 200, 200);
+          return red > green * 1.8;
+        },
+        { intervals: [50], timeout: 30_000 },
+      )
+      .toBe(true);
+    await setSpeed(call, 1);
+  };
+  await setSpeed(call, 0.2);
+  await see(call, { seal: true });
+  await expectRed();
+  await expectToSay(call, texts.gone);
+  await expectWall(call);
+  await see(call, { seal: false });
+  await call.waitForTimeout(2_000);
+  // By now nothing is red, so what is seen next is how they come back. With the button, a slow computer has no time to
+  // cut them out before, and they fade.
+  await setSpeed(call, 0.2);
+  await see(call, { seal: true });
+  await expectRed();
+  await expectToSay(call, texts.back);
+  await expectFace(call, true);
+
+  await call.reload();
+  await join(call);
+  await pressSame(call);
+  await expectToSay(call, texts.looking);
+  const crows = panelOf(call).getByRole('radio', { name: texts.ways.crows });
+  await expect(crows).toBeChecked();
+  await setSpeed(call, 0.2);
+  await see(call, { seal: true });
+  await expectRed();
+  await expectWall(call);
+});
+
 test('with a small camera they can vanish too, also if it gets larger', async ({ call }) => {
   await see(call, { small: true });
   await getReady(call);
@@ -221,9 +292,7 @@ test('when the engine fails while they are gone, they know that they are seen', 
 }) => {
   await getReady(call);
   await vanish(call);
-  const engine = call.workers().find((worker) => worker.url().includes('engine.worker'));
-  if (!engine) throw new Error('No engine');
-  await engine.evaluate(() => {
+  await engineOf(call).evaluate(() => {
     setTimeout(() => {
       throw new Error('Not today');
     });
@@ -238,9 +307,7 @@ test('when the engine hangs while they are gone, they know that they are seen', 
   await getReady(call);
   await vanish(call);
   await press(call, texts.hide);
-  const engine = call.workers().find((worker) => worker.url().includes('engine.worker'));
-  if (!engine) throw new Error('No engine');
-  await engine.evaluate(() => {
+  await engineOf(call).evaluate(() => {
     setTimeout(() => {
       const end = Date.now() + 120_000;
       while (Date.now() < end);

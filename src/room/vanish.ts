@@ -2,7 +2,7 @@ import type { Cut } from './messages';
 import type { Size } from './size';
 
 /** How long each part takes, in milliseconds. */
-export interface Times {
+export interface Fade {
   /** From the camera to the cut, which is a little older. */
   readonly settle: number;
   /** When the person starts to go, and how long until there is nobody. */
@@ -15,15 +15,32 @@ export interface Times {
   readonly whole: number;
 }
 
+/**
+ * Another way of coming back, for who is whole again before the end. They have moved since the cut, and with the camera
+ * little by little over it they would be seen twice: so everything gets dark, and it changes when nothing is seen.
+ */
+interface Blink extends Pick<Fade, 'settle' | 'whole'> {
+  /** The darkest moment. Until then the way of leaving paints the person, and from then on it paints nothing. */
+  readonly blink: number;
+}
+
+export type Times = Fade | Blink;
+
+/** How long before the darkest moment it starts to get dark, and until when after it. */
+export const DARK = { before: 90, after: 160 } as const;
+
 /** Without a way of leaving, the person only fades. */
-export const FADING: Times = { settle: 150, hide: 150, fade: 600, whole: 750 };
+export const FADING: Fade = { settle: 150, hide: 150, fade: 600, whole: 750 };
+
+/** What is known when somebody turns. Without a cut there is still a room, but nobody knows where the person is. */
+export type Seeing = Pick<Cut, 'room'> & Partial<Cut>;
 
 /** What happens over the picture when somebody leaves and comes back, and what stays in their place. */
 export interface Way {
   /** They can change each time that somebody turns. */
   readonly times: Times;
-  /** Without a cut there is still a room, but nobody knows where the person is. */
-  turn(leaving: boolean, seen: { room: ImageBitmap; person?: ImageBitmap }, now: number): void;
+  /** The pictures can be used until the next time that somebody turns. */
+  turn(leaving: boolean, seen: Seeing, now: number): void;
   moving(now: number): boolean;
   /** How far down the whole picture is, in heights of itself. */
   shake(now: number): number;
@@ -41,8 +58,16 @@ export interface Mix {
 
 /** What is seen this long after the seal. Coming back is the same as leaving, from the end. */
 export function mixAt(since: number, leaving: boolean, times: Times): Mix {
+  if ('blink' in times) return { still: since < times.blink ? 1 : 0, person: 0 };
   const at = leaving ? since : times.whole - since;
   return { still: smooth(at / times.settle), person: 1 - smooth((at - times.hide) / times.fade) };
+}
+
+/** How dark everything is, from 0 to 1, this long after the seal. */
+export function darkAt(since: number, times: Times): number {
+  if (!('blink' in times)) return 0;
+  const left = times.blink - since;
+  return smooth(1 - (left > 0 ? left / DARK.before : -left / DARK.after));
 }
 
 function smooth(part: number): number {
@@ -51,19 +76,30 @@ function smooth(part: number): number {
 }
 
 /** Paints how somebody leaves and comes back. While they are here, the camera is all there is to see. */
-export class Vanish {
+export class Vanish<Its extends Way = Way> {
   readonly #still = new OffscreenCanvas(1, 1);
-  readonly #way: Way | undefined;
-  #times = FADING;
+  #way: Its | undefined;
+  #next: Its | undefined;
+  #times: Times = FADING;
   #room: ImageBitmap;
   #cut: Cut | undefined;
   #gone = false;
   #since = -Infinity;
 
   /** Without a cut, what is seen of the room when they are gone is this photo as it is. */
-  constructor(photo: ImageBitmap, way?: Way) {
+  constructor(photo: ImageBitmap, way?: Its) {
     this.#room = photo;
-    this.#way = way;
+    this.#way = this.#next = way;
+  }
+
+  /** The one of the last time that they turned. */
+  get way(): Its | undefined {
+    return this.#way;
+  }
+
+  /** From the next time that they leave: whoever is gone comes back in the way in which they left. */
+  use(way: Its | undefined): void {
+    this.#next = way;
   }
 
   /** From the moment they start to leave until the one when they start to come back. */
@@ -72,7 +108,12 @@ export class Vanish {
   }
 
   moving(now: number): boolean {
-    return now - this.#since < this.#times.whole || (this.#way?.moving(now) ?? false);
+    return this.busyFor(now) > 0 || (this.#way?.moving(now) ?? false);
+  }
+
+  /** How long until they can turn without cutting off how they left. Some smoke can still float after that. */
+  busyFor(now: number): number {
+    return Math.max(0, this.#since + this.#times.whole - now);
   }
 
   /** Nobody is left to paint: the camera can be seen as it comes. */
@@ -84,6 +125,7 @@ export class Vanish {
   turn(cut: Cut | undefined, now: number): void {
     this.#forget();
     this.#gone = !this.#gone;
+    if (this.#gone) this.#way = this.#next;
     this.#since = now;
     this.#cut = cut;
     this.#way?.turn(this.#gone, cut ?? { room: this.#room }, now);
@@ -106,7 +148,15 @@ export class Vanish {
     pencil.translate(-width * larger * 0.5, height * (shake - larger * 0.5));
     pencil.scale(1 + larger, 1 + larger);
     this.#paintPeople(pencil, camera, size, now);
-    this.#way?.paint(pencil, size, now);
+    const since = now - this.#since;
+    if (!('blink' in this.#times) || since < this.#times.blink) this.#way?.paint(pencil, size, now);
+    pencil.restore();
+    const dark = darkAt(since, this.#times);
+    if (dark === 0) return;
+    pencil.save();
+    pencil.globalAlpha = dark;
+    pencil.fillStyle = 'black';
+    pencil.fillRect(0, 0, width, height);
     pencil.restore();
   }
 

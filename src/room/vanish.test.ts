@@ -1,7 +1,11 @@
-import { expect, test } from 'vitest';
-import { FADING, mixAt, type Times } from './vanish';
+import { afterEach, expect, test, vi } from 'vitest';
+import { DARK, darkAt, FADING, mixAt, Vanish, type Fade, type Times, type Way } from './vanish';
 
-const fast: Times = { settle: 10, hide: 20, fade: 30, whole: 70 };
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const fast: Fade = { settle: 10, hide: 20, fade: 30, whole: 70 };
 
 const moments = ({ whole }: Times) => Array.from({ length: whole / 10 + 1 }, (_, i) => i * 10);
 
@@ -22,3 +26,82 @@ test.each([
     }
   },
 );
+
+test('with a blink, the camera takes the place of the cut when nothing is seen', () => {
+  const times: Times = { settle: 10, blink: 200, whole: 200 + DARK.after };
+  expect(darkAt(0, times)).toBe(0);
+  expect(darkAt(times.blink, times)).toBe(1);
+  expect(darkAt(times.whole, times)).toBe(0);
+  for (let since = 0; since < times.whole; since++) {
+    // The cut or the camera, and never a part of each.
+    expect(mixAt(since, false, times).still).toBe(since < times.blink ? 1 : 0);
+    expect(Math.abs(darkAt(since + 1, times) - darkAt(since, times))).toBeLessThan(0.02);
+  }
+  expect(darkAt(350, FADING)).toBe(0);
+});
+
+test('with a blink, everything is painted black before the camera is seen', () => {
+  vi.stubGlobal(
+    'OffscreenCanvas',
+    class {
+      getContext = () => undefined;
+    },
+  );
+  const size = { width: 2, height: 1 };
+  const picture = () => ({ ...size, close: vi.fn() }) as unknown as ImageBitmap;
+  const cut = () => ({ person: picture(), room: picture(), eyes: undefined });
+  const times: Times = { settle: 10, blink: 200, whole: 200 + DARK.after };
+  const paint = vi.fn<Way['paint']>();
+  const way: Way = { times, turn: vi.fn(), moving: () => false, shake: () => 0, paint };
+  const vanish = new Vanish(picture(), way);
+  vanish.turn(cut(), 0);
+  vanish.turn(cut(), 1_000);
+
+  const camera = picture();
+  /** What is painted this long after the seal, from the first to the last. */
+  const seenAt = (since: number) => {
+    const seen: string[] = [];
+    const pencil = {
+      globalAlpha: 1,
+      fillStyle: '',
+      save: vi.fn(),
+      restore: vi.fn(),
+      translate: vi.fn(),
+      scale: vi.fn(),
+      drawImage: (what: unknown) => seen.push(what === camera ? 'camera' : 'cut'),
+      fillRect: () => seen.push(`${pencil.fillStyle} ${String(pencil.globalAlpha)}`),
+    };
+    vanish.paint(pencil as unknown as CanvasRenderingContext2D, camera, size, 1_000 + since);
+    return seen;
+  };
+  expect(seenAt(100)).not.toContain('camera');
+  expect(paint).toHaveBeenCalledTimes(1);
+  expect(seenAt(times.blink)).toEqual(['camera', 'black 1']);
+  expect(seenAt(times.whole)).toEqual(['camera']);
+  expect(paint).toHaveBeenCalledTimes(1);
+});
+
+test('whoever is gone comes back in the way in which they left', () => {
+  vi.stubGlobal('OffscreenCanvas', vi.fn());
+  const makeWay = () => {
+    const turn = vi.fn<Way['turn']>();
+    const way: Way = { times: fast, turn, moving: () => false, shake: () => 0, paint: vi.fn() };
+    return { way, turn };
+  };
+  const [one, other] = [makeWay(), makeWay()];
+  const vanish = new Vanish({ close: vi.fn() } as unknown as ImageBitmap, one.way);
+  expect(vanish.busyFor(0)).toBe(0);
+  vanish.turn(undefined, 0);
+  expect(vanish.busyFor(fast.whole - 1)).toBe(1);
+  expect(vanish.busyFor(fast.whole)).toBe(0);
+  vanish.use(other.way);
+  expect(vanish.way).toBe(one.way);
+  vanish.turn(undefined, 1000);
+  expect(vanish.way).toBe(one.way);
+  expect(one.turn).toHaveBeenCalledTimes(2);
+  expect(other.turn).not.toHaveBeenCalled();
+
+  vanish.turn(undefined, 2000);
+  expect(vanish.way).toBe(other.way);
+  expect(other.turn).toHaveBeenCalledTimes(1);
+});
