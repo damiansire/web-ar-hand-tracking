@@ -252,6 +252,14 @@ the seal brought them back from there. That was in Chromium without a window, an
 - The sound of the log is heard by the person from their own speakers, and nobody checked that the microphone does not send it to the call.
 - If the shape of the picture changes when somebody is gone, the room is seen with the shape of before until they come back.
 
+## Turning it off
+
+For a serious meeting it has to be off, and it has to be known without opening anything. "Turn off" takes the panel away and gives the call its camera, in every tab. It stays off when the browser is
+opened again, and the button of the extension says OFF. Pressing it starts again with the camera that is already on. The panel does not offer it to whoever is gone, because they would be seen.
+
+The camera goes through the extension also when it is off: the page of the call takes its way of opening the camera at the very beginning, before it can be known. Nothing looks at the pictures.
+If it cannot be known whether it is off, it is off.
+
 ## Drawing: WebGL2, without a library
 
 The same scene in WebGL2 and in WebGPU took the same on the Iris Xe: 21 and 22 ms there and back. With no

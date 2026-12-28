@@ -6,6 +6,7 @@ import { Picker } from '../ways/picker';
 import { keepWay, savedWay } from './choice';
 import { HELLO, UNCOVERED, type Frame, type News, type Wish } from './messages';
 import { watchSize } from './legible';
+import { isOff, turnOff } from './off';
 import { keepPhoto, savedPhoto } from './photo';
 import { Attention } from './seen';
 import { TEXTS } from './texts';
@@ -30,6 +31,8 @@ interface View {
   };
   readonly retake?: boolean;
   readonly privacy?: boolean;
+  /** Turning it off would show them. */
+  readonly isGone?: boolean;
 }
 
 const language = pickLanguage(navigator.languages);
@@ -38,7 +41,7 @@ const [nowPicture, photoPicture] = [find('.now', HTMLElement), find('.photo', HT
 const canvas = find('canvas', HTMLCanvasElement);
 const image = find('img', HTMLImageElement);
 const [main, retake] = [find('.main', HTMLButtonElement), find('.retake', HTMLButtonElement)];
-const hide = find('.hide', HTMLButtonElement);
+const [off, hide] = [find('.off', HTMLButtonElement), find('.hide', HTMLButtonElement)];
 const held = find('progress', HTMLProgressElement);
 const attention = new Attention(document.body, main, watchSize());
 const picker = new Picker(
@@ -54,7 +57,8 @@ let press: ((click: MouseEvent) => void) | undefined;
 let changes = 0;
 /** There is a photo, and the seal is looked for. */
 let isInRound = false;
-let hasFailed = false;
+/** It failed, or it was turned off: nothing more is done here. */
+let isOver = false;
 /** The engine has the port of the page of the call. */
 let isConnected = false;
 
@@ -68,6 +72,7 @@ find('.now figcaption', HTMLElement).textContent = texts.now;
 find('.photo figcaption', HTMLElement).textContent = texts.photo;
 image.alt = texts.photo;
 retake.textContent = texts.retake;
+off.textContent = texts.turnOff;
 hide.textContent = texts.hide;
 
 main.addEventListener('click', (click) => {
@@ -84,6 +89,18 @@ picker.onChange(() => {
   // It is only for the next call.
   keepWay(way).catch((error: unknown) => {
     console.warn('The way of leaving was not kept.', error);
+  });
+});
+off.addEventListener('click', () => {
+  leave();
+  turnOff(true).catch((error: unknown) => {
+    console.warn('It is only off in this call.', error);
+  });
+});
+// Also from the panel of another call.
+chrome.storage.onChanged.addListener(() => {
+  void isOff().then((off) => {
+    if (off) leave();
   });
 });
 hide.addEventListener('click', () => {
@@ -111,6 +128,7 @@ function show(view: View): void {
   else attention.stop();
   retake.hidden = !view.retake;
   find('.privacy', HTMLElement).hidden = !view.privacy;
+  off.hidden = view.isGone ?? false;
   ask({ wish: 'preview', on: view.now ?? false });
 }
 
@@ -183,14 +201,26 @@ function start(photo: Blob): void {
 }
 
 function fail(): void {
-  hasFailed = true;
+  isOver = true;
   endRound();
-  show({ hint: texts.failed });
+  const startAgain = () => {
+    // Another panel comes in its place, if there is a camera.
+    show({ hint: texts.noCamera });
+    tellPage({ again: true });
+  };
+  show({ hint: texts.failed, main: { text: texts.again, press: startAgain } });
   engine.terminate();
 }
 
+/** All is off. The page takes the panel away. */
+function leave(): void {
+  isOver = true;
+  engine.terminate();
+  tellPage({ off: true });
+}
+
 function hear(news: News): void {
-  if (hasFailed) return;
+  if (isOver) return;
   switch (news.news) {
     case 'preview': {
       const { width, height } = news.picture;
@@ -240,7 +270,12 @@ function hear(news: News): void {
       const comeBack = () => {
         ask({ wish: 'come back' });
       };
-      show({ hint: texts.gone, seal: true, main: { text: texts.comeBack, press: comeBack } });
+      show({
+        hint: texts.gone,
+        seal: true,
+        main: { text: texts.comeBack, press: comeBack },
+        isGone: true,
+      });
       return;
     }
     case 'held':
@@ -273,7 +308,7 @@ engine.onmessage = ({ data }: MessageEvent<News>) => {
   hear(data);
 };
 engine.onerror = () => {
-  if (hasFailed) return;
+  if (isOver) return;
   fail();
   // It could not say goodbye. Before it has a port, the page is told when it gives one.
   if (isConnected) tellPage({ failed: true });
@@ -281,10 +316,10 @@ engine.onerror = () => {
 
 window.addEventListener('message', ({ data, source, ports }: MessageEvent<unknown>) => {
   // The page already knows it.
-  if (source === parent && data === UNCOVERED && !hasFailed) fail();
+  if (source === parent && data === UNCOVERED && !isOver) fail();
   const [port] = ports;
   if (source !== parent || data !== HELLO || !port) return;
-  if (hasFailed) {
+  if (isOver) {
     tellPage({ failed: true });
     return;
   }
@@ -305,8 +340,15 @@ savedWay().then(
 );
 
 show({ hint: texts.noCamera });
-new ResizeObserver(() => {
-  const height = document.body.offsetHeight;
-  // Nothing, while it is hidden.
-  if (height > 0) tellPage({ height });
-}).observe(document.body);
+void isOff().then((off) => {
+  if (off) {
+    leave();
+    return;
+  }
+  // Not before, or it would be seen for a moment in every call.
+  new ResizeObserver(() => {
+    const height = document.body.offsetHeight;
+    // Nothing, while it is hidden.
+    if (height > 0) tellPage({ height });
+  }).observe(document.body);
+});

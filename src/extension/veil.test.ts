@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { FAILED, UNCOVERED, type Order } from './messages';
+import { AGAIN, FAILED, UNCOVERED, type Order } from './messages';
 import { Veil } from './veil';
 
 /** Only what the veil does with a frame. */
@@ -196,6 +196,22 @@ test('when the engine dies without a goodbye the camera comes back, and another 
   expect(watch(veil, 1, 33)).toBe(true);
   veil.add(camera);
   expect(engine).not.toBe(first);
+});
+
+test('it can start again with the camera that is on', async () => {
+  const veil = new Veil();
+  veil.add(camera);
+  const first = engine;
+  hear({ source: window, data: FAILED });
+  hear({ source: window, data: AGAIN });
+  expect(engine).not.toBe(first);
+  // Without a camera that is on, it waits for the next one.
+  const second = engine;
+  veil.add({ readyState: 'ended' } as MediaStreamTrack);
+  hear({ source: window, data: AGAIN });
+  expect(engine).toBe(second);
+  // What the first ones were told has to arrive here, and not in another test.
+  await say({ say: 'alive' });
 });
 
 test('when a camera goes to the call uncovered, the engine is told that they are seen', async () => {

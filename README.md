@@ -11,6 +11,9 @@ You can also vanish without installing anything, in front of your own camera, on
 It takes a photo of your empty room. Then you hold one seal, both hands together with the index and middle fingers up,
 and you are gone in the way that you chose: in a cloud of smoke that leaves a log in your place, broken up into crows, or swallowed by a spiral. The same seal brings you back.
 
+Pressing the button of the extension shows its panel in a call, or hides it. Without a call, it opens the page, to try the seal. "Turn off" in the panel
+turns it off for every call, and the button says OFF until you press it.
+
 ## What it promises
 
 - **Nothing goes to anybody else.** The seal is read and you are painted in your computer. The call gets what it always gets, your
@@ -32,7 +35,7 @@ npm start
 
 That is the page. For the extension, run `npm run build`, open `chrome://extensions`, turn on the developer mode and
 load the folder `dist-extension` with "Load unpacked". Then open a call in Google Meet, Discord or Microsoft Teams, and
-turn your camera on.
+turn your camera on. If the call was already open, load it again first.
 
 [`AGENTS.md`](AGENTS.md) has the map and the rules, and [`docs/choices.md`](docs/choices.md) how the seal is
 read, how the person is cut out and how the picture gets into the call, with what was measured to decide it.

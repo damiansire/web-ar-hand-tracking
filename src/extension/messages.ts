@@ -69,6 +69,9 @@ export const FAILED = 'vanish: the engine stopped';
 /** What the page of the call says when it shows the camera again. The engine may be there no more to tell it. */
 export const UNCOVERED = 'vanish: the call has its camera';
 
+/** What the page of the call hears when the person wants to start again, with the camera that is on. */
+export const AGAIN = 'vanish: start again';
+
 /** Of the panel, in pixels. */
 export const WIDTH = 336;
 
@@ -77,4 +80,7 @@ export type Frame =
   | { readonly height: number }
   | { readonly hide: true }
   /** It has to be seen, and the call has to have its camera. */
-  | { readonly failed: true };
+  | { readonly failed: true }
+  /** All is off: the call has to have its camera, and the panel goes away. */
+  | { readonly off: true }
+  | { readonly again: true };

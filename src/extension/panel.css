@@ -36,6 +36,12 @@ header {
   gap: 8px;
 }
 
+header span {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
 h1 {
   color: var(--mist);
   font-size: 13px;
@@ -221,7 +227,7 @@ button:hover {
   background: rgb(255 255 255 / 24%);
 }
 
-.hide {
+header button {
   min-height: 28px;
   padding: 2px 12px;
   font-size: 13px;

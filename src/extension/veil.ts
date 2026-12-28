@@ -1,4 +1,4 @@
-import { FAILED, HELLO, UNCOVERED, type Answer, type Order, type Picture } from './messages';
+import { AGAIN, FAILED, HELLO, UNCOVERED, type Answer, type Order, type Picture } from './messages';
 
 /**
  * How long the engine can say nothing, or see nothing, in milliseconds. It says that it is alive much more often than
@@ -31,7 +31,9 @@ export class Veil {
 
   constructor() {
     window.addEventListener('message', ({ data, source }: MessageEvent<unknown>) => {
-      if (source === window && data === FAILED) this.#drop();
+      if (source !== window) return;
+      if (data === FAILED) this.#drop();
+      if (data === AGAIN) this.#startAgain();
     });
   }
 
@@ -45,6 +47,12 @@ export class Veil {
       if (this.#port === port1) this.#obey(data);
     };
     window.postMessage(HELLO, location.origin, [port2]);
+  }
+
+  #startAgain(): void {
+    this.#drop();
+    const camera = [this.#newest, this.#camera].find((camera) => camera?.readyState === 'live');
+    if (camera) this.add(camera);
   }
 
   /** Takes a picture of a camera and gives what the call sees. */

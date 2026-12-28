@@ -1,4 +1,4 @@
-import { expect, type FrameLocator, type Page } from '@playwright/test';
+import { expect, type FrameLocator, type Page, type Worker } from '@playwright/test';
 import { FAILED } from '../../src/extension/messages';
 import { TEXTS } from '../../src/extension/texts';
 import { see, SKIN } from '../drawn-camera';
@@ -85,6 +85,22 @@ async function vanish(call: Page): Promise<void> {
   await expectFace(call, false);
   await expectLog(call);
 }
+
+/** The button of the extension is out of the page, where a test cannot press it. */
+async function extensionOf(call: Page): Promise<Worker> {
+  // It can start later than the page.
+  return call.context().serviceWorkers()[0] ?? (await call.context().waitForEvent('serviceworker'));
+}
+
+const pressButton = async (call: Page) =>
+  (await extensionOf(call)).evaluate(async () => {
+    const { tabs, action } = chrome as unknown as {
+      tabs: { query: (which: object) => Promise<object[]> };
+      action: { onClicked: { dispatch: (tab?: object) => void } };
+    };
+    const [tab] = await tabs.query({ active: true });
+    action.onClicked.dispatch(tab);
+  });
 
 test('the seal makes the person vanish from the call, and brings them back', async ({ call }) => {
   await getReady(call);
@@ -213,6 +229,9 @@ test('when the engine fails while they are gone, they know that they are seen', 
   });
   await expectToSay(call, texts.failed);
   await expectFace(call, true);
+  // With the camera that is on, and the photo that was kept.
+  await press(call, texts.again);
+  await expectToSay(call, texts.isSame);
 });
 
 test('when the engine hangs while they are gone, they know that they are seen', async ({
@@ -499,29 +518,38 @@ test('when the picture turns it asks for another photo, and shows nobody who is 
 });
 
 test('the panel can be hidden, and shown with the button of the extension', async ({ call }) => {
-  const pressButton = async () => {
-    // It can start later than the page.
-    const extension =
-      call.context().serviceWorkers()[0] ?? (await call.context().waitForEvent('serviceworker'));
-    await extension.evaluate(async () => {
-      // The button is out of the page, where a test cannot press it.
-      const { tabs, action } = chrome as unknown as {
-        tabs: { query: (which: object) => Promise<object[]> };
-        action: { onClicked: { dispatch: (tab?: object) => void } };
-      };
-      const [tab] = await tabs.query({ active: true });
-      action.onClicked.dispatch(tab);
-    });
-  };
-  await pressButton();
+  await pressButton(call);
   await expectToSay(call, texts.noCamera);
   await join(call);
   await expectToSay(call, texts.first);
   await expect(call.locator('iframe')).toHaveCount(1);
   await press(call, texts.hide);
   await expect(call.locator('iframe')).toBeHidden();
-  await pressButton();
+  await pressButton(call);
   await expectToSay(call, texts.first);
+});
+
+test('it can be turned off for every call, and on again', async ({ call }) => {
+  await getReady(call);
+  const badge = async () =>
+    (await extensionOf(call)).evaluate(() =>
+      (
+        chrome as unknown as { action: { getBadgeText: (of: object) => Promise<string> } }
+      ).action.getBadgeText({}),
+    );
+  await press(call, texts.turnOff);
+  await expect(call.locator('iframe')).toHaveCount(0);
+  await expect.poll(badge).toBe('OFF');
+  await expectFace(call, true);
+  // The next call opens the camera, and nothing is asked.
+  await call.reload();
+  await join(call);
+  await expectFace(call, true);
+  await expect(call.locator('iframe')).toHaveCount(0);
+  await pressButton(call);
+  await expectToSay(call, texts.isSame);
+  await expect.poll(badge).toBe('');
+  await expect(call.locator('iframe')).toHaveCount(1);
 });
 
 test.describe('without its models', () => {
