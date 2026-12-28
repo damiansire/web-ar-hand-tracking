@@ -1,4 +1,4 @@
-# Minor and patch versions go together in one weekly pull request; each major gets its own.
+# Minor and patch versions go together, in one weekly pull request for npm and one for the actions; each major gets its own.
 version: 2
 updates:
   - package-ecosystem: 'npm'
@@ -21,3 +21,8 @@ updates:
     directory: '/'
     schedule:
       interval: 'weekly'
+    groups:
+      minor-and-patch:
+        update-types:
+          - 'minor'
+          - 'patch'
