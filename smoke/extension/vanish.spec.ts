@@ -156,6 +156,25 @@ test('they can break up into crows, also in the next call', async ({ call }) => 
   await expectFace(call, false);
 });
 
+test('a spiral can swallow them', async ({ call }) => {
+  await getReady(call);
+  await panelOf(call).getByText(texts.ways.spiral).click();
+  await see(call, { seal: true });
+  await expectToSay(call, texts.gone);
+  await expectFace(call, false);
+  await see(call, { seal: false });
+  // The room is still again, and nothing is left of it: neither a log nor the hole.
+  await expect
+    .poll(async () => {
+      const [red = 0, green = 0, blue = 0] = await colourAt(call, 640, 190);
+      return Math.abs(red - 141) + Math.abs(green - 151) + Math.abs(blue - 165);
+    })
+    .toBeLessThan(30);
+  await press(call, texts.comeBack);
+  await expectToSay(call, texts.back);
+  await expectFace(call, true);
+});
+
 test('with a small camera they can vanish too, also if it gets larger', async ({ call }) => {
   await see(call, { small: true });
   await getReady(call);

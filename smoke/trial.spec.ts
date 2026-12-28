@@ -97,6 +97,21 @@ const whitestNear = (page: Page, x: number, y: number) =>
     [x, y] as const,
   );
 
+/** How dark is the darkest pixel around the head, from 0 to 255. Nothing in the drawing is black. */
+const darkestInHead = (page: Page) =>
+  page.evaluate(() => {
+    const cover = document.querySelector('canvas');
+    const pencil = new OffscreenCanvas(1280, 720).getContext('2d');
+    if (!cover || cover.hidden || !pencil) return 255;
+    pencil.drawImage(cover, 0, 0, 1280, 720);
+    const { data } = pencil.getImageData(540, 60, 200, 200);
+    let darkest = 255;
+    for (let i = 0; i < data.length; i += 4) {
+      darkest = Math.min(darkest, Math.max(...data.subarray(i, i + 3)));
+    }
+    return darkest;
+  });
+
 /** Whether there is a face where the person sits. */
 const expectFace = (page: Page, isThere: boolean) =>
   expect
@@ -330,6 +345,40 @@ test('the person can break up into crows, and choose another way for the next ti
   await sealUntilSmoke(page, texts.gone);
   await expectLog(page, true);
   await expectFace(page, false);
+});
+
+test('a spiral can swallow the person, and give them back', async ({ page }) => {
+  await fakeCamera(page);
+  await page.goto('./');
+  await getReady(page);
+  await page.getByText(texts.ways.spiral, { exact: true }).click();
+  const glass = [200, 200] as const;
+  const before = await colourAt(page, ...glass);
+  for (const [turned, isThere] of [
+    [texts.gone, false],
+    [texts.back, true],
+  ] as const) {
+    await slowDownWhenSealed(page);
+    await see(page, { seal: true });
+    await expect
+      .poll(() => darkestInHead(page), { intervals: [50], timeout: 30_000 })
+      .toBeLessThan(12);
+    await page.evaluate(() => {
+      window.setSpeed(1);
+    });
+    await expect(page.getByText(turned)).toBeVisible();
+    await expectFace(page, isThere);
+    await see(page, { seal: false });
+    await page.waitForTimeout(2_500);
+    await expectLog(page, false);
+    // The room is as it was.
+    const after = await colourAt(page, ...glass);
+    before.forEach((part, i) => {
+      expect(Math.abs(part - (after[i] ?? 0))).toBeLessThan(12);
+    });
+    await untilHandsDown(page);
+  }
+  await expect(page.locator('canvas')).toBeHidden();
 });
 
 test('another photo can be taken at any moment, also by somebody who is gone', async ({ page }) => {

@@ -11,7 +11,7 @@ with a hand seal, and its public page, where anybody can vanish in front of thei
 | `src/extension/` | The extension: what covers the camera inside the page of the call, the panel that the person sees there, and the engine that does the work |
 | `src/seal/`      | Reads the seal: the model, the worker that runs it and the rule that says when it counts                                                   |
 | `src/room/`      | Cuts the person out with the photo of the empty room, gives that photo the light of now, and paints how they leave and come back           |
-| `src/ways/`      | The ways of leaving, each with what it paints: a cloud of smoke with a log, and crows. `way.ts` has the list                               |
+| `src/ways/`      | The ways of leaving, each with what it paints: a cloud of smoke with a log, crows, and a spiral. `way.ts` has the list                     |
 | `src/say/`       | How to talk to the person: in which language, and the sounds                                                                               |
 | `src/worker/`    | How to ask a worker something without waiting for ever                                                                                     |
 | `smoke/`         | The build, opened in a real browser                                                                                                        |

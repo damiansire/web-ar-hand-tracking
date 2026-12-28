@@ -16,8 +16,6 @@ export interface Texts {
   readonly privacy: string;
   readonly waysTitle: string;
   readonly ways: Readonly<Record<WayName, string>>;
-  readonly soonTitle: string;
-  readonly soon: readonly string[];
   readonly repository: string;
   readonly licenses: string;
 
@@ -49,7 +47,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     tab: 'Vanish from the call',
     status: 'A Chrome extension, in the making',
     title: 'Do the seal.\nLeave the call.',
-    lead: 'For Meet, Discord and Teams. You do the seal and you vanish: in a cloud of smoke that leaves a log in your place, or broken up into crows. It cannot be installed yet, but you can already vanish here, in front of your camera.',
+    lead: 'For Meet, Discord and Teams. You do the seal and you vanish: in a cloud of smoke that leaves a log in your place, broken up into crows, or swallowed by a spiral. It cannot be installed yet, but you can already vanish here, in front of your camera.',
     howTitle: 'How to vanish',
     how: [
       'Step out of the picture. The page takes a photo of your empty room.',
@@ -59,9 +57,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     privacy:
       'Your video and the photo of your room do not leave this device. The page saves nothing and sends nothing.',
     waysTitle: 'How you leave',
-    ways: { smoke: 'Smoke and a log', crows: 'Crows' },
-    soonTitle: 'Soon you will also leave',
-    soon: ['swallowed by a spiral'],
+    ways: { smoke: 'Smoke and a log', crows: 'Crows', spiral: 'Spiral' },
     repository: 'The code, on GitHub',
     licenses: 'Work of others',
 
@@ -99,7 +95,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     tab: 'Desaparecé de la llamada',
     status: 'Una extensión de Chrome, en construcción',
     title: 'Hacé el sello.\nAndate de la llamada.',
-    lead: 'Para Meet, Discord y Teams. Hacés el sello y desaparecés: en una nube de humo que deja un tronco en tu lugar, o deshecho en cuervos. Todavía no se puede instalar, pero ya podés desaparecer acá, delante de tu cámara.',
+    lead: 'Para Meet, Discord y Teams. Hacés el sello y desaparecés: en una nube de humo que deja un tronco en tu lugar, en una bandada de cuervos o dentro de una espiral. Todavía no se puede instalar, pero ya podés desaparecer acá, delante de tu cámara.',
     howTitle: 'Cómo se desaparece',
     how: [
       'Salí de cuadro. La página saca una foto de tu cuarto vacío.',
@@ -109,9 +105,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     privacy:
       'Tu video y la foto de tu cuarto no salen de este dispositivo. La página no guarda ni manda nada.',
     waysTitle: 'Cómo te vas',
-    ways: { smoke: 'Humo y un tronco', crows: 'Cuervos' },
-    soonTitle: 'Pronto también te vas a ir',
-    soon: ['tragado por una espiral'],
+    ways: { smoke: 'Humo y un tronco', crows: 'Cuervos', spiral: 'Espiral' },
     repository: 'El código, en GitHub',
     licenses: 'Trabajo de otros',
 

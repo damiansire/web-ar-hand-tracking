@@ -17,7 +17,7 @@ for (const element of document.querySelectorAll<HTMLElement>('[data-label]')) {
 }
 for (const list of document.querySelectorAll<HTMLElement>('[data-list]')) {
   const key = list.dataset['list'];
-  if (key !== 'how' && key !== 'soon') throw new Error(`texts.ts has no list "${key ?? ''}"`);
+  if (key !== 'how') throw new Error(`texts.ts has no list "${key ?? ''}"`);
   list.replaceChildren(
     ...texts[key].map((text) => {
       const item = document.createElement('li');
