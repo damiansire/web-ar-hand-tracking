@@ -229,6 +229,8 @@ async function expectAllOff(page: Page, cameras = 1): Promise<void> {
 
 test.use({ locale: 'en' });
 test.slow();
+// One after the other, this file alone would take almost all of the time that the checks of a pull request have.
+test.describe.configure({ mode: 'parallel' });
 
 test('the seal makes the person vanish, and brings them back', async ({ page, baseURL }) => {
   const problems = watchProblems(page, baseURL);
