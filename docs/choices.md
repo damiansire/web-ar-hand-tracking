@@ -204,7 +204,8 @@ seconds without another one, and the button fills up while they go by.
 
 **What a script inside the page of the call can still do:** it already has the camera, so it can show the person while the panel says that they
 are gone, or stop the extension. If the person also shares their whole screen, it can see the photo of another day while the window asks about it. After "It is the same", it can draw a
-seal of its own and get the room of the photo. The photo itself is out of its reach, also for the script of the extension that is in the page.
+seal of its own and get the room of the photo. The photo itself is out of its reach, also for the script of the extension that is in the page. That needs Chrome 140, and so does the extension: before it, what is saved
+in `storage.local` cannot be kept away from that script, and asking for it stopped the one that answers to the button.
 
 **Late is 20 seconds.** The engine gives 15 to its own workers, and says goodbye when it gives up: the camera comes back at once. The 20 are for when it
 could not say it, because it hangs or is not there anymore, and for when no picture of the camera can be read, or reading one never ends, because then no seal would bring them back. They count also before the camera is covered: the panel says that somebody is gone a moment before. Then the page of the call tells the panel, which comes back if it was hidden. If what stopped is the panel itself, nobody can say it. Every 5 seconds it says that it is there, so being slow does not count as being gone. Chrome does not tell who has the other end of a port. The time that

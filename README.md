@@ -31,7 +31,7 @@ npm start
 ```
 
 That is the page. For the extension, run `npm run build`, open `chrome://extensions`, turn on the developer mode and
-load the folder `dist-extension` with "Load unpacked". Then open a call in Google Meet and turn your camera on.
+load the folder `dist-extension` with "Load unpacked". It needs Chrome 140 or newer. Then open a call in Google Meet and turn your camera on.
 
 [`AGENTS.md`](AGENTS.md) has the map and the rules, and [`docs/choices.md`](docs/choices.md) how the seal is
 read, how the person is cut out and how the picture gets into the call, with what was measured to decide it.
