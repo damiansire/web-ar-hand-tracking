@@ -54,7 +54,7 @@ export class Round {
       hasTurned: () => !hasSameShape(this.#seen, this.#size),
       askForAnother: () => {
         this.close();
-        tell({ news: 'turned' });
+        tell({ news: 'turned', shape: this.#seen });
       },
       tell: (moment: Moment) => {
         // It comes with each look, and the panel only has to know when it changes.

@@ -1,27 +1,53 @@
-/** The photo of the empty room, kept in this computer from one call to the next. */
+import { hasSameShape, type Size } from '../room/size';
+
+/** Of the empty room, as it is kept in this computer from one call to the next. */
+interface Kept extends Size {
+  readonly url: string;
+}
+
 const KEY = 'photo';
 
-export async function keepPhoto(photo: Blob): Promise<void> {
-  const url = await new Promise<unknown>((resolve, reject) => {
+/** The newest first. */
+async function readKept(): Promise<Kept[]> {
+  const { [KEY]: kept } = await chrome.storage.local.get(KEY);
+  return Array.isArray(kept) ? (kept as Kept[]) : [];
+}
+
+/** In the place of the ones that would be of use for the same cameras: a call can ask for a picture of another shape. */
+export async function keepPhoto(photo: Blob, { width, height }: Size): Promise<void> {
+  const url = await toUrl(photo);
+  const others = (await readKept()).filter((one) => !hasSameShape({ width, height }, one));
+  for (const kept = [{ url, width, height }, ...others]; ; kept.pop()) {
+    try {
+      await chrome.storage.local.set({ [KEY]: kept });
+      return;
+    } catch (error) {
+      // There is no room for all of them. The oldest one is of the least use.
+      if (kept.length === 1) throw error;
+    }
+  }
+}
+
+/** Nothing when there is none for this camera, or when it cannot be read: then another one is taken. */
+export async function savedPhoto(camera: Size): Promise<Blob | undefined> {
+  try {
+    const photo = (await readKept()).find((one) => hasSameShape(camera, one));
+    return photo && (await (await fetch(photo.url)).blob());
+  } catch (error) {
+    console.warn('The photo that was kept cannot be read.', error);
+    return undefined;
+  }
+}
+
+function toUrl(photo: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
-      resolve(reader.result);
+      resolve(reader.result as string);
     };
     reader.onerror = () => {
       reject(reader.error ?? new Error('The photo cannot be read'));
     };
     reader.readAsDataURL(photo);
   });
-  await chrome.storage.local.set({ [KEY]: url });
-}
-
-/** Nothing when there is none, or when it cannot be read: then another one is taken. */
-export async function savedPhoto(): Promise<Blob | undefined> {
-  try {
-    const { [KEY]: url } = await chrome.storage.local.get(KEY);
-    return typeof url === 'string' ? await (await fetch(url)).blob() : undefined;
-  } catch (error) {
-    console.warn('The photo that was kept cannot be read.', error);
-    return undefined;
-  }
 }
