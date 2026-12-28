@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { hasSameShape, sizeToCut } from './size';
+import { hasSameShape, haveSameRatio, sizeToCut } from './size';
 
 test.each([
   { name: 'a common camera', camera: [1280, 720], cut: [1280, 720] },
@@ -22,6 +22,17 @@ test.each([
   [360, 640],
 ])('a photo of %i by %i is of that camera', (width, height) => {
   expect(hasSameShape({ width, height }, sizeToCut({ width, height }))).toBe(true);
+});
+
+test.each([
+  { before: [640, 480], now: [1280, 1024], isSame: false },
+  { before: [256, 144], now: [1280, 800], isSame: false },
+  { before: [640, 360], now: [1024, 600], isSame: false },
+  { before: [1280, 720], now: [424, 240], isSame: true },
+  { before: [1280, 720], now: [854, 480], isSame: true },
+])('from $before to $now, the shape is the same: $isSame', ({ before, now, isSame }) => {
+  const size = ([width = 0, height = 0]: number[]) => ({ width, height });
+  expect(haveSameRatio(size(now), size(before))).toBe(isSame);
 });
 
 test('a camera that only gets smaller has the same shape, and one that turns has not', () => {

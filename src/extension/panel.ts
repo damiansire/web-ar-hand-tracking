@@ -1,9 +1,18 @@
+import type { Size } from '../room/size';
 import { pickLanguage } from '../say/language';
 import { Sounds } from '../say/sound';
 import drawing from '../seal/seal.svg?raw';
 import { FALL } from '../ways/log';
 import { find } from './find';
-import { HELLO, UNCOVERED, type Answered, type Frame, type News, type Wish } from './messages';
+import {
+  HELLO,
+  UNCOVERED,
+  type Answered,
+  type Frame,
+  type News,
+  type Question,
+  type Wish,
+} from './messages';
 import { keepPhoto, savedPhoto } from './photo';
 import { TEXTS } from './texts';
 
@@ -40,10 +49,14 @@ const engine = new Worker(new URL('./engine.worker.ts', import.meta.url), { type
 let sounds: Sounds | undefined;
 let press: (() => void) | undefined;
 let answer: ((isSame: boolean) => void) | undefined;
+/** The page of the call can make another panel at any moment. */
+const me = crypto.randomUUID();
 /** The window with the question is about to be there. */
 let isAsking = false;
 /** How many times the panel changed: who waits can see that it is about something else now. */
 let changes = 0;
+/** The person is on their way out of the picture, or already there. */
+let isTaking = false;
 /** There is a photo, and the seal is looked for. */
 let isInRound = false;
 let hasFailed = false;
@@ -76,6 +89,7 @@ hide.addEventListener('click', () => {
 
 function show(view: View): void {
   changes++;
+  isTaking = false;
   find('.left-seconds', HTMLElement).hidden = true;
   find('.hint', HTMLElement).textContent = view.hint;
   URL.revokeObjectURL(image.src);
@@ -107,28 +121,38 @@ function askForPhoto(hint: string): void {
 }
 
 /**
- * From another day. The page of the call may have never seen that room, and it gets it with the photo: so the question
- * is not asked here, where the page can hide the panel and put another button in its place.
+ * The photo of another day, or a new one when there is none for a camera like this. The page of the call may have never
+ * seen that room, and it gets it with the photo: so the question is not asked here, where the page can hide the panel
+ * and put another button in its place.
  */
-function offerPhoto(): void {
+async function offerPhoto(shape: Size, otherwise: string): Promise<void> {
+  // From now on, what was asked about another shape does not count.
+  const change = ++changes;
+  const isThere = (await savedPhoto(shape)) !== undefined;
+  if (changes !== change) return;
+  if (!isThere) {
+    askForPhoto(otherwise);
+    return;
+  }
+  endRound();
   const answer = async (isSame: boolean) => {
-    const change = changes;
+    const asked = changes;
     // The one that they just saw. A call in another tab can have changed it since this was shown.
-    const photo = isSame ? await savedPhoto() : undefined;
-    if (changes !== change) return;
+    const photo = isSame ? await savedPhoto(shape) : undefined;
+    if (changes !== asked) return;
     if (photo) start(photo);
     else void takePhoto();
   };
   show({
     hint: texts.kept,
     now: true,
-    main: { text: texts.seePhoto, press: () => void askOutside() },
+    main: { text: texts.seePhoto, press: () => void askOutside(shape) },
     retake: true,
     answer: (isSame) => void answer(isSame),
   });
 }
 
-async function askOutside(): Promise<void> {
+async function askOutside({ width, height }: Size): Promise<void> {
   // Who presses twice would take the window away from the first press.
   if (isAsking) return;
   isAsking = true;
@@ -137,7 +161,9 @@ async function askOutside(): Promise<void> {
     const tab = await chrome.tabs.getCurrent();
     if (tab?.id === undefined) throw new Error('No tab');
     const of = { tabId: tab.id };
-    await chrome.action.setPopup({ ...of, popup: `question.html?tab=${String(tab.id)}` });
+    const question: Question = { tab: tab.id, panel: me, change, width, height };
+    const popup = `question.html?${encodeURIComponent(JSON.stringify(question))}`;
+    await chrome.action.setPopup({ ...of, popup });
     // Then the button of the extension does again what it does.
     await chrome.action.openPopup().finally(() => chrome.action.setPopup({ ...of, popup: '' }));
   } catch (error) {
@@ -153,6 +179,7 @@ async function takePhoto(): Promise<void> {
   endRound();
   ask({ wish: 'stop' });
   show({ hint: texts.stepOut, now: true });
+  isTaking = true;
   const change = changes;
   const seconds = find('.left-seconds', HTMLElement);
   seconds.hidden = false;
@@ -197,12 +224,16 @@ function hear(news: News): void {
       news.picture.close();
       return;
     }
+    case 'camera':
+      // Once the seal is looked for, the engine says it in another way. The photo that is being taken is of the new shape.
+      if (!isInRound && !isTaking) void offerPhoto(news.shape, texts.first);
+      return;
     case 'photo': {
-      const { photo } = news;
+      const { photo, size } = news;
       sounds?.done();
       const accept = () => {
         // It is only for the next call: this one goes on without it.
-        keepPhoto(photo).catch((error: unknown) => {
+        keepPhoto(photo, size).catch((error: unknown) => {
           console.warn('The photo was not kept.', error);
         });
         start(photo);
@@ -246,7 +277,7 @@ function hear(news: News): void {
       if (news.leaving) sounds?.log(FALL.land / 1000);
       return;
     case 'turned':
-      askForPhoto(texts.turned);
+      void offerPhoto(news.shape, texts.turned);
   }
 }
 
@@ -281,20 +312,14 @@ window.addEventListener('message', ({ data, source, ports }: MessageEvent<unknow
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   isConnected = true;
   ask({ wish: 'connect', port, calm }, [port]);
-  void savedPhoto().then((photo) => {
-    if (hasFailed) return;
-    if (photo) offerPhoto();
-    else askForPhoto(texts.first);
-  });
 });
 
 chrome.runtime.onMessage.addListener((message, sender) => {
   // Only from another page of the extension: its script inside of the page of the call has no answers to give.
   if (sender.origin !== location.origin) return;
-  const { tab, isSame } = message as Answered;
-  void chrome.tabs.getCurrent().then((mine) => {
-    if (mine?.id === tab) answer?.(isSame);
-  });
+  const { panel, change, isSame } = message as Answered;
+  // It can be about something else by now, as the photo for another shape.
+  if (panel === me && change === changes) answer?.(isSame);
 });
 
 show({ hint: texts.noCamera });
