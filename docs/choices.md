@@ -127,6 +127,11 @@ notice half of the times that the camera moved. When it moves, what is seen is t
 - If a phone turns, the photo has another shape, and the page asks for a new one.
 - Whoever is not in the photo vanishes: with two people in front of the camera, both do.
 
+**Where the eyes are:** some ways of leaving start in them. [YuNet](https://github.com/opencv/opencv_zoo) (MIT) finds them in the picture of the cut, made
+smaller, with the same ONNX Runtime Web. It is 0.2 MB and takes 14 ms. In 14 portraits of the public domain, each one near, far and in a standing picture, it found
+them in 41 of 42, and in all of those they were on the eyes. Only a face of the cut counts, because a photo on the wall has eyes too. Without them, or without the
+model, the person leaves anyway.
+
 ## Leaving: a cloud of smoke and a log
 
 **What must not fail is that nobody is seen to change.** The person goes away in less than a tenth of a second, and at

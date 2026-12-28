@@ -768,6 +768,21 @@ test('can be ended while the models arrive, and started again', async ({ page })
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
+test('what finds the eyes holds nothing up when it does not arrive', async ({ page }) => {
+  await fakeCamera(page);
+  let asked = 0;
+  await page.route('**/yunet*.onnx', () => {
+    asked++;
+  });
+  await page.goto('./');
+  await getReady(page);
+  expect(asked).toBe(1);
+  await see(page, { seal: true });
+  await expect(page.getByText(texts.gone)).toBeVisible({ timeout: 30_000 });
+  await expectFace(page, false);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 test('says so when the camera is unplugged', async ({ page }) => {
   await fakeCamera(page);
   await page.goto('./');
