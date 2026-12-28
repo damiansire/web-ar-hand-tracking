@@ -534,8 +534,48 @@ test('asking twice for the question about the photo is asking once', async ({ ca
       button.click();
     });
   await call.waitForTimeout(1_000);
+  // And slowly, with the window already there.
+  await panelOf(call).getByRole('button', { name: texts.seePhoto }).dispatchEvent('click');
+  await call.waitForTimeout(1_000);
+  await expectToSay(call, texts.kept);
   await inQuestion(call, SAME);
   await expectToSay(call, texts.looking);
+});
+
+test('when the panel goes away as it asks, the button of the extension still shows it', async ({
+  call,
+}) => {
+  await getReady(call);
+  await call.reload();
+  await join(call);
+  await expectToSay(call, texts.kept);
+  await panelOf(call)
+    .getByRole('button', { name: texts.seePhoto })
+    .evaluate((button: HTMLButtonElement) => {
+      const { action } = chrome;
+      const open = action.openPopup.bind(action);
+      action.openPopup = () => {
+        void open();
+        location.replace('about:blank');
+        return new Promise(() => undefined);
+      };
+      button.click();
+    });
+  await inQuestion(call, 'document.title');
+  const [extension] = call.context().serviceWorkers();
+  // Without another page there, it tells the panel that it was pressed.
+  await expect
+    .poll(() =>
+      extension?.evaluate(async () => {
+        const { tabs, action } = chrome as unknown as {
+          tabs: { query: (which: object) => Promise<{ id: number }[]> };
+          action: { getPopup: (of: { tabId?: number | undefined }) => Promise<string> };
+        };
+        const [tab] = await tabs.query({ active: true });
+        return action.getPopup({ tabId: tab?.id });
+      }),
+    )
+    .toBe('');
 });
 
 /** Where the script of the extension runs inside of the page of the call. */
