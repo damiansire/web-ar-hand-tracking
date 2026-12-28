@@ -1,6 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_name__",
+  "short_name": "Vamoose",
   "description": "__MSG_description__",
   "version": "0.1.0",
   "icons": {
@@ -41,7 +42,7 @@
   ],
   "permissions": ["storage"],
   "action": {
-    "default_title": "__MSG_name__"
+    "default_title": "Vamoose"
   },
   "commands": {
     "turn": {

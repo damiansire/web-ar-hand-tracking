@@ -959,7 +959,7 @@ test('they can film how they leave, with its sound, and save it', async ({ call 
   await press(call, texts.saveFilm);
   const file = await saved;
   // What follows needs to know how long it is, and a WebM of Chrome does not say it.
-  expect(file.suggestedFilename()).toBe('vanish.mp4');
+  expect(file.suggestedFilename()).toBe('vamoose.mp4');
   await expect(panelOf(call).getByRole('button', { name: texts.film })).toBeVisible();
   const film = readFileSync(await file.path()).toString('base64');
   const { size, faces, last, heard } = await call.evaluate(async (film) => {

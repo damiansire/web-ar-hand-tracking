@@ -1,7 +1,7 @@
 # What the store asks for
 
 What to fill in the [dashboard](https://chrome.google.com/webstore/devconsole) of the Chrome Web Store, so that what it says and what the extension does are the same. It is not
-published yet: the name is open.
+published yet.
 
 On the day that it is published, `src/site/texts.ts` has to stop saying that it cannot be installed, and the README that it is not in the store. The page is what the button of the extension opens where there is no call, so it also has to
 say that a call that was already open has to be loaded again.

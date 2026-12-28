@@ -47,11 +47,11 @@ export interface Texts extends FilmTexts {
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
   en: {
-    name: 'Vanish from the call',
+    name: 'Vamoose',
     hide: 'Hide',
     turnOff: 'Turn off',
     off: 'OFF',
-    isOff: 'Vanish from the call is off. Press to turn it on.',
+    isOff: 'Vamoose is off. Press to turn it on.',
     drawing: 'Two hands together: index and middle fingers up, the others crossed',
     privacy:
       'The others see this panel only if you share this tab or your screen. The photo is kept on this computer, and the call sees it only while you are gone.',
@@ -93,11 +93,11 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     again: 'Start again',
   },
   es: {
-    name: 'Desaparecé de la llamada',
+    name: 'Vamoose',
     hide: 'Esconder',
     turnOff: 'Apagar',
     off: 'OFF',
-    isOff: 'Desaparecé de la llamada está apagado. Tocá para prenderlo.',
+    isOff: 'Vamoose está apagado. Tocá para prenderlo.',
     drawing: 'Dos manos juntas: índices y mayores hacia arriba, los demás dedos cruzados',
     privacy:
       'Los demás ven este panel solo si compartís esta pestaña o tu pantalla. La foto queda en esta computadora, y la llamada la ve solo mientras no estás.',

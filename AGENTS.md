@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guide for agents, and people, that change this repository: a browser extension to vanish from a video call
+Guide for agents, and people, that change this repository: Vamoose, a browser extension to vanish from a video call
 with a hand seal, and its public page, where anybody can vanish in front of their own camera.
 
 ## Map

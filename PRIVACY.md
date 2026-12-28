@@ -1,6 +1,6 @@
 # Privacy
 
-This is about the extension "Vanish from the call" and about [its page](https://damiansire.github.io/web-ar-hand-tracking/).
+This is about the extension Vamoose and about [its page](https://damiansire.github.io/web-ar-hand-tracking/).
 
 **Nothing about you is collected, and nothing about you is sent to anybody.** There are no accounts, no analytics and no
 advertising. The code is open, and a test fails if the page or the extension asks anything from another site.

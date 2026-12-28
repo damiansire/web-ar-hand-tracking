@@ -44,9 +44,9 @@ export interface Texts {
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
   en: {
-    tab: 'Vanish from the call',
-    status: 'A Chrome extension, in the making',
-    title: 'Do the seal.\nLeave the call.',
+    tab: 'Vamoose: vanish from your camera',
+    status: 'Vamoose, an extension for Chrome',
+    title: 'Do the seal.\nVanish.',
     lead: 'For Meet, Discord and Teams. You do the seal and you vanish: in a cloud of smoke that leaves a log in your place, broken up into crows, or swallowed by a spiral. It cannot be installed yet, but you can already vanish here, in front of your camera.',
     howTitle: 'How to vanish',
     how: [
@@ -92,9 +92,9 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   es: {
-    tab: 'Desaparecé de la llamada',
-    status: 'Una extensión de Chrome, en construcción',
-    title: 'Hacé el sello.\nAndate de la llamada.',
+    tab: 'Vamoose: desaparecé de tu cámara',
+    status: 'Vamoose, una extensión para Chrome',
+    title: 'Hacé el sello.\nDesaparecé.',
     lead: 'Para Meet, Discord y Teams. Hacés el sello y desaparecés: en una nube de humo que deja un tronco en tu lugar, en una bandada de cuervos o dentro de una espiral. Todavía no se puede instalar, pero ya podés desaparecer acá, delante de tu cámara.',
     howTitle: 'Cómo se desaparece',
     how: [
