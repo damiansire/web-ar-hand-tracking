@@ -2,7 +2,8 @@ import type { Size } from '../room/size';
 import { pickLanguage } from '../say/language';
 import { Sounds } from '../say/sound';
 import drawing from '../seal/seal.svg?raw';
-import { FALL } from '../ways/log';
+import { Picker } from '../ways/picker';
+import { keepWay, savedWay } from './choice';
 import { find } from './find';
 import {
   HELLO,
@@ -26,6 +27,8 @@ interface View {
   /** The camera, as it is now. */
   readonly now?: boolean;
   readonly seal?: boolean;
+  /** The choice of how to leave. */
+  readonly ways?: boolean;
   readonly main?: {
     readonly text: string;
     readonly press: () => void;
@@ -44,6 +47,11 @@ const image = find('img', HTMLImageElement);
 const [main, retake] = [find('.main', HTMLButtonElement), find('.retake', HTMLButtonElement)];
 const hide = find('.hide', HTMLButtonElement);
 const held = find('progress', HTMLProgressElement);
+const picker = new Picker(
+  find('.ways', HTMLFieldSetElement),
+  { title: texts.waysTitle, ways: texts.ways },
+  'smoke',
+);
 const engine = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
 /** They need a click before, and nobody vanishes without one. */
 let sounds: Sounds | undefined;
@@ -83,6 +91,14 @@ retake.addEventListener('click', () => {
   sounds ??= new Sounds();
   void takePhoto();
 });
+picker.onChange(() => {
+  const { way } = picker;
+  ask({ wish: 'way', way });
+  // It is only for the next call.
+  keepWay(way).catch((error: unknown) => {
+    console.warn('The way of leaving was not kept.', error);
+  });
+});
 hide.addEventListener('click', () => {
   tellPage({ hide: true });
 });
@@ -98,6 +114,7 @@ function show(view: View): void {
   nowPicture.hidden = !view.now;
   find('.pictures', HTMLElement).hidden = !view.photo && !view.now;
   find('.drawing', HTMLElement).hidden = !view.seal;
+  picker.hidden = !view.ways;
   held.hidden = !view.seal;
   held.value = 0;
   main.textContent = view.main?.text ?? '';
@@ -257,7 +274,7 @@ function hear(news: News): void {
   switch (news.news) {
     case 'looking':
     case 'back':
-      show({ hint: texts[news.news], seal: true, retake: true });
+      show({ hint: texts[news.news], seal: true, ways: true, retake: true });
       return;
     case 'holding':
       // Only this changes: a button that goes away and comes back cannot be pressed.
@@ -273,9 +290,8 @@ function hear(news: News): void {
     case 'held':
       held.value = news.held;
       return;
-    case 'smoke':
-      sounds?.smoke();
-      if (news.leaving) sounds?.log(FALL.land / 1000);
+    case 'loud':
+      sounds?.turn(news.way, news.leaving);
       return;
     case 'turned':
       void offerPhoto(news.shape, texts.turned);
@@ -322,6 +338,17 @@ chrome.runtime.onMessage.addListener((message, sender) => {
   // It can be about something else by now, as the photo for another shape.
   if (panel === me && change === changes) answer?.(isSame);
 });
+
+savedWay().then(
+  (way) => {
+    if (!way) return;
+    picker.way = way;
+    ask({ wish: 'way', way });
+  },
+  (error: unknown) => {
+    console.warn('The way of leaving that was kept cannot be read.', error);
+  },
+);
 
 show({ hint: texts.noCamera });
 new ResizeObserver(() => {

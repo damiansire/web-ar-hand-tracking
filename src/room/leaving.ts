@@ -73,13 +73,19 @@ export class Leaving<Look extends Watched> {
   async turn(): Promise<void> {
     if (this.#turning || this.#signal.aborted) return;
     this.#turning = true;
-    const cut = await this.#ahead.take(LATE);
+    // It can end while something is waited for.
+    const isOver = () => this.#signal.aborted;
+    const busyFor = () => this.#vanish.busyFor(performance.now());
+    while (!isOver() && busyFor() > 0) {
+      // Turning now would cut off how they left, and a cut of now would be old at the end of it.
+      this.#ahead.drop();
+      await new Promise((resolve) => setTimeout(resolve, busyFor()));
+    }
+    const cut = isOver() ? undefined : await this.#ahead.take(LATE);
     this.#turning = false;
-    // It can end while the cut arrives, which the types cannot know.
-    const isOver = this.#signal.aborted as boolean;
-    if (isOver || this.#scene.hasTurned()) {
+    if (isOver() || this.#scene.hasTurned()) {
       throwAway(cut);
-      if (!isOver) this.#scene.askForAnother();
+      if (!isOver()) this.#scene.askForAnother();
       return;
     }
     this.#vanish.turn(cut, performance.now());

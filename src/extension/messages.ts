@@ -1,4 +1,5 @@
 import type { Size } from '../room/size';
+import type { WayName } from '../ways/way';
 
 /** One picture of the camera, as it can cross from the page of the call to the extension: only its pixels can. */
 export interface Pixels {
@@ -39,6 +40,8 @@ export type Wish =
   | { readonly wish: 'photo' }
   /** The person says that this is their room, with nobody in it. */
   | { readonly wish: 'start'; readonly photo: Blob }
+  /** How they leave from the next time on. */
+  | { readonly wish: 'way'; readonly way: WayName }
   | { readonly wish: 'come back' };
 
 /** What the engine tells the panel. */
@@ -50,8 +53,8 @@ export type News =
   | { readonly news: 'looking' | 'holding' | 'gone' | 'back' }
   /** From 0 to 1, how much of the seal is done. */
   | { readonly news: 'held'; readonly held: number }
-  /** They leave or come back now, with sound. */
-  | { readonly news: 'smoke'; readonly leaving: boolean }
+  /** They leave or come back now in this way, with its sound. */
+  | { readonly news: 'loud'; readonly way: WayName; readonly leaving: boolean }
   /** The camera gives a picture of another shape: the photo is of no use. */
   | { readonly news: 'turned'; readonly shape: Size }
   /** The call has the camera as it is, and the engine does nothing else. */

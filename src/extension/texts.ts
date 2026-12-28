@@ -1,4 +1,5 @@
 import type { Language } from '../say/language';
+import type { WayName } from '../ways/way';
 
 /** Everything the panel says. Both languages have the same keys, so a missing one does not compile. */
 export interface Texts {
@@ -6,6 +7,8 @@ export interface Texts {
   readonly hide: string;
   readonly drawing: string;
   readonly privacy: string;
+  readonly waysTitle: string;
+  readonly ways: Readonly<Record<WayName, string>>;
 
   readonly noCamera: string;
   readonly first: string;
@@ -38,6 +41,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     drawing: 'Two hands together: index and middle fingers up, the others crossed',
     privacy:
       'The others see this panel only if you share this tab or your screen. The photo is kept on this computer, and the call sees it only while you are gone.',
+    waysTitle: 'How you leave',
+    ways: { smoke: 'Smoke and a log', crows: 'Crows' },
 
     noCamera: 'Turn your camera on in the call, and you will be able to vanish.',
     first: 'To vanish, first a photo of your empty room. You get five seconds to step out.',
@@ -69,6 +74,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     drawing: 'Dos manos juntas: índices y mayores hacia arriba, los demás dedos cruzados',
     privacy:
       'Los demás ven este panel solo si compartís esta pestaña o tu pantalla. La foto queda en esta computadora, y la llamada la ve solo mientras no estás.',
+    waysTitle: 'Cómo te vas',
+    ways: { smoke: 'Humo y un tronco', crows: 'Cuervos' },
 
     noCamera: 'Prendé tu cámara en la llamada y vas a poder desaparecer.',
     first:

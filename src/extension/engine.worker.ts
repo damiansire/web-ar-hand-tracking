@@ -3,19 +3,18 @@ import { capture, sizeOf } from '../room/capture';
 import { Cutter } from '../room/cutter';
 import { haveSameRatio, sizeToCut, type Size } from '../room/size';
 import { SealReader } from '../seal/reader';
-import { LogAndSmoke } from '../ways/log-and-smoke';
+import type { WayName } from '../ways/way';
+import { Ways } from '../ways/ways';
 import { Camera } from './camera';
 import type { News, Wish } from './messages';
 import { Round, type Tools } from './round';
-
-/** How long the graphics can take to be ready, in milliseconds. After that, they fade. */
-const SLOW = 10_000;
 
 /** How often the panel sees the camera, in milliseconds. */
 const PREVIEW = { every: 150, width: 480 };
 
 let camera: Camera | undefined;
-let isCalm = false;
+let ways: Ways | undefined;
+let way: WayName = 'smoke';
 /** What the panel wants, and whether somebody is already doing it. */
 let [isPreviewWanted, isPreviewing] = [false, false];
 let opening: Promise<Tools> | undefined;
@@ -39,21 +38,8 @@ function tellShape(size: Size): void {
 /** The models are only opened for who is going to use them. */
 async function open(camera: Camera): Promise<Tools> {
   const [reader, cutter] = [new SealReader(), new Cutter()];
-  const [way] = await Promise.all([openWay(), reader.open(), cutter.open()]);
-  return { camera, reader, cutter, way, tell };
-}
-
-async function openWay(): Promise<LogAndSmoke | undefined> {
-  let way: LogAndSmoke | undefined;
-  try {
-    way = new LogAndSmoke({ calm: isCalm });
-    await way.open(AbortSignal.timeout(SLOW));
-    return way;
-  } catch (error) {
-    way?.close();
-    console.info('They fade, without smoke or a log.', error);
-    return undefined;
-  }
+  await Promise.all([reader.open(), cutter.open()]);
+  return { camera, reader, cutter, tell };
 }
 
 async function look(camera: Camera): Promise<void> {
@@ -85,6 +71,7 @@ async function takePhoto(camera: Camera): Promise<void> {
   opening ??= open(camera);
   // Whoever takes a photo waits for it, and whatever fails there is told later.
   opening.catch(() => undefined);
+  void ways?.open(way);
   const frame = await camera.next();
   // The panel gets a photo of this shape, so it has none to look for.
   shape = sizeOf(frame);
@@ -98,12 +85,22 @@ async function takePhoto(camera: Camera): Promise<void> {
 
 async function start(camera: Camera, file: Blob): Promise<void> {
   opening ??= open(camera);
+  const chosen = ways?.open(way);
   const [tools, photo] = await Promise.all([opening, openPhoto(file), running]);
   // If it stopped working, they leave without a cut.
   await tools.cutter.keep(await createImageBitmap(photo)).catch(() => undefined);
-  round = new Round(photo, tools);
+  round = new Round(photo, tools, await chosen);
+  // It could have changed while all of this got ready.
+  void choose(way);
   running = round.run();
   await running;
+}
+
+async function choose(name: WayName): Promise<void> {
+  way = name;
+  if (!round) return;
+  const opened = await ways?.open(name);
+  if (name === way) round.use(opened);
 }
 
 async function openPhoto(file: Blob): Promise<ImageBitmap> {
@@ -130,9 +127,10 @@ function grant(wish: Wish): Promise<void> | undefined {
     camera = new Camera(wish.port, () => {
       fail(new Error('The call shows its camera'));
     });
-    isCalm = wish.calm;
+    ways = new Ways({ calm: wish.calm });
     return look(camera);
   }
+  if (wish.wish === 'way') return choose(wish.way);
   if (!camera) return undefined;
   if (wish.wish === 'preview') {
     isPreviewWanted = wish.on;

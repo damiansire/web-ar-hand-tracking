@@ -1,8 +1,8 @@
-import type { Times } from '../room/vanish';
-import { boxOf, type Body, type Point } from './body';
+import type { Fade } from '../room/vanish';
+import { boxOf, spread, type Body, type Point } from './body';
 
 /** The person goes away while the smoke covers all of them, and comes back at the same moment of another cloud. */
-export const COVERED: Times = { settle: 150, hide: 260, fade: 80, whole: 600 };
+export const COVERED: Fade = { settle: 150, hide: 260, fade: 80, whole: 600 };
 
 /** The most puffs that smoke.frag takes. */
 export const MOST = 72;
@@ -121,33 +121,4 @@ export function floated(age: number): number {
 function smooth(part: number): number {
   const at = Math.min(1, Math.max(0, part));
   return at * at * (3 - 2 * at);
-}
-
-/**
- * Spots of a body, as far from each other as they can be, and how far from them the rest of the body is at
- * most: with puffs of that size nothing of it is seen.
- */
-export function spread(body: Body, middle: Point, count: number): { spots: Point[]; gap: number } {
-  const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
-  const spots: Point[] = [];
-  const gaps = body.map(() => Infinity);
-  let next = body.reduce<Point | undefined>(
-    (best, spot) => (!best || distance(spot, middle) < distance(best, middle) ? spot : best),
-    undefined,
-  );
-  let gap = 0;
-  while (next && spots.length < count) {
-    const spot: Point = next;
-    spots.push(spot);
-    gap = 0;
-    next = undefined;
-    body.forEach((other, i) => {
-      const left = Math.min(gaps[i] ?? Infinity, distance(other, spot));
-      gaps[i] = left;
-      if (left <= gap) return;
-      gap = left;
-      next = other;
-    });
-  }
-  return { spots, gap };
 }
