@@ -47,6 +47,27 @@ the time would keep a thread busy for most of the call. With a third of the read
 same: 15 of 15, and none alone in 72 minutes. They also do with one every 300 ms the whole time, so a computer
 three times slower should still read it, only without forgiving a bad reading in the middle. One that takes more than a second for each reading cannot.
 
+**How it gets the picture:** by copying it from memory to memory. The usual ways ask the graphics card for it, and wait while the card is
+busy with something else, as a game or another call. Then so few pictures are read that the seal is not seen to be held. Measured on
+2026-12-28 in Chromium 161 with the RTX 3060, while another window kept the card at 100%, from a picture of 1280x720 to one of
+416x234 that can be read:
+
+| Way                              | Middle value | One in twenty is over | Longest |
+| -------------------------------- | ------------ | --------------------- | ------- |
+| `createImageBitmap`, on the card | 105 ms       | 203 ms                | 532 ms  |
+| A canvas in memory               | 177 ms       | 238 ms                | 289 ms  |
+| `VideoFrame.copyTo`, chosen      | 3 ms         | 7 ms                  | 8 ms    |
+
+In the extension, with a drawn camera and another window that asks the card for more than it can draw, the seal worked 1 of 5 times in 30 seconds,
+and after 28. With the copy, 5 of 5, after 3 to 6. With a card that has time left it takes 1.3 to 1.9 seconds with both. It depends on how busy the card
+is: in two more runs, with other programs on it, the seal worked without the copy too.
+
+The three pictures are the same, but for 1 of 255 in some colours. With a camera that gives I420, thin lines change more, and the scores of the seal
+were almost the same in ten drawn pictures. In the page, each copy stops everything else for 3 ms, and for 20 with a processor four times slower, to be
+like a phone. Before, it was under 1 and up to 4. In the extension it is in a worker, and stops nothing. Where the browser cannot copy, the camera
+says that its pixels are turned, or Chrome keeps the picture of the page in the graphics card, as one of 1920x1080, it is done as before: copying that one
+stopped the page for 46 to 104 ms each time.
+
 **Limits:**
 
 - The rule was picked with these same videos, and the model may have been trained with some of these people. Both make 15 of 15 look better than it will be.
@@ -206,7 +227,8 @@ the seal brought them back from there. That was in Chromium without a window, an
 - Nobody tried it in a call with other people. The real page of Meet lets the panel and the models in, which was seen in the page that says that a call does not exist.
 - A camera of 30 frames gives 33 ms to each one, so some are going to be skipped while they leave.
 - On the RTX 3060, which was also drawing the desktop, some answers took more than a second when the way into the call was measured, and in one of 16 runs one
-  reading of the seal took 10 seconds. The cause is not known.
+  reading of the seal took 10 seconds. That was before copying the picture from memory. A busy graphics card gives times like those, but nobody saw what it was doing then.
+- What is painted still needs the graphics card: when it is busy with something else, leaving and coming back are slower and less smooth.
 - The sound of the log is heard by the person from their own speakers, and nobody checked that the microphone does not send it to the call.
 - If the shape of the picture changes when somebody is gone, the room is seen with the shape of before until they come back.
 
