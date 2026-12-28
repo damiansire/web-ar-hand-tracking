@@ -39,6 +39,11 @@ export async function savedPhoto(camera: Size): Promise<Blob | undefined> {
   }
 }
 
+/** All of them, and not only the one for this camera. */
+export async function forgetPhotos(): Promise<void> {
+  await chrome.storage.local.remove(KEY);
+}
+
 function toUrl(photo: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

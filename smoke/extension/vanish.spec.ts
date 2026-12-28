@@ -165,6 +165,7 @@ async function getReady(call: Page): Promise<void> {
 async function vanish(call: Page): Promise<void> {
   await see(call, { seal: true });
   await expectToSay(call, texts.gone);
+  await expectToSay(call, texts.heard);
   await expectFace(call, false);
   // Before the wall there is smoke, and a log that falls: its wood, seen through the smoke, has almost the colour of a face.
   await expectWall(call);
@@ -567,6 +568,34 @@ test('each shape of the picture has its own photo, because each call asks for it
   expect(await inQuestion(call, isUpright)).toBe(true);
   await inQuestion(call, SAME);
   await expectToSay(call, texts.looking);
+});
+
+test('when the photo cannot be deleted, the panel says so', async ({ call }) => {
+  await getReady(call);
+  await call.addInitScript(() => {
+    if (!location.protocol.startsWith('chrome-extension')) return;
+    chrome.storage.local.remove = () => Promise.reject(new Error('Not today'));
+  });
+  await call.reload();
+  await join(call);
+  await press(call, texts.forget);
+  await expectToSay(call, texts.notForgotten);
+});
+
+test('the photo can be deleted', async ({ call }) => {
+  await getReady(call);
+  await call.reload();
+  await join(call);
+  await expectToSay(call, texts.kept);
+  await press(call, texts.forget);
+  await expectToSay(call, texts.first);
+  const kept = await (
+    await extensionOf(call)
+  ).evaluate(async () => Object.keys(await chrome.storage.local.get()));
+  expect(kept.filter((key) => key.includes('photo'))).toEqual([]);
+  await call.reload();
+  await join(call);
+  await expectToSay(call, texts.first);
 });
 
 test('when the camera turns and turns back, the photo that is offered is the one for how it is now', async ({

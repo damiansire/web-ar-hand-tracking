@@ -27,12 +27,16 @@ export interface Texts extends FilmTexts {
   readonly cannotAsk: string;
   readonly isSame: string;
   readonly same: string;
+  readonly forget: string;
+  readonly notForgotten: string;
   readonly photo: string;
   readonly now: string;
   readonly turned: string;
   readonly looking: string;
   readonly holding: string;
   readonly gone: string;
+  /** The extension does not touch the microphone, and does not know whether it is on. */
+  readonly heard: string;
   readonly comeBack: string;
   readonly back: string;
   readonly failed: string;
@@ -64,6 +68,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     cannotAsk: 'Chrome cannot show the photo in this window. Take a new one.',
     isSame: 'Is your room still like in the photo?',
     same: 'It is the same',
+    forget: 'Delete the photo',
+    notForgotten: 'The photo could not be deleted. A new one takes its place.',
     photo: 'The photo',
     now: 'Now',
     turned: 'The picture has another shape now. Your empty room needs another photo.',
@@ -77,6 +83,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     looking: 'Do the seal and hold it for one second.',
     holding: 'Hold it…',
     gone: 'You are gone. Do the seal again to come back.',
+    heard: 'If your microphone is on, they can still hear you.',
     comeBack: 'Come back',
     back: 'You are back. Do the seal to leave again.',
     failed: 'Something stopped, and the call sees your camera.',
@@ -107,6 +114,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     cannotAsk: 'Chrome no puede mostrar la foto en esta ventana. Sacá otra.',
     isSame: '¿Tu cuarto sigue como en la foto?',
     same: 'Sigue igual',
+    forget: 'Borrar la foto',
+    notForgotten: 'La foto no se pudo borrar. Una nueva la reemplaza.',
     photo: 'La foto',
     now: 'Ahora',
     turned: 'La imagen ahora tiene otra forma. Hace falta otra foto de tu cuarto vacío.',
@@ -120,6 +129,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     looking: 'Hacé el sello y sostenelo un segundo.',
     holding: 'Sostenelo…',
     gone: 'Desapareciste. Hacé el sello otra vez para volver.',
+    heard: 'Si tu micrófono está prendido, te siguen escuchando.',
     comeBack: 'Volver',
     back: 'Volviste. Hacé el sello para irte otra vez.',
     failed: 'Algo dejó de andar, y la llamada ve tu cámara.',

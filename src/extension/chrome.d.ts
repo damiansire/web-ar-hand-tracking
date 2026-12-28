@@ -32,7 +32,9 @@ declare const chrome: {
   };
   readonly storage: {
     readonly local: {
-      get(key: string): Promise<Record<string, unknown>>;
+      /** Without a key, everything. */
+      get(key?: string): Promise<Record<string, unknown>>;
+      remove(key: string): Promise<void>;
       set(items: Record<string, unknown>): Promise<void>;
       setAccessLevel(level: { accessLevel: 'TRUSTED_CONTEXTS' }): Promise<void>;
     };
