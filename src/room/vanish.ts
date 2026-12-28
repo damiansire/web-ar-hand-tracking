@@ -18,12 +18,15 @@ export interface Times {
 /** Without a way of leaving, the person only fades. */
 export const FADING: Times = { settle: 150, hide: 150, fade: 600, whole: 750 };
 
+/** What is known when somebody turns. Without a cut there is still a room, but nobody knows where the person is. */
+export type Seeing = Pick<Cut, 'room'> & Partial<Cut>;
+
 /** What happens over the picture when somebody leaves and comes back, and what stays in their place. */
 export interface Way {
   /** They can change each time that somebody turns. */
   readonly times: Times;
-  /** Without a cut there is still a room, but nobody knows where the person is. */
-  turn(leaving: boolean, seen: { room: ImageBitmap; person?: ImageBitmap }, now: number): void;
+  /** The pictures can be used until the next time that somebody turns. */
+  turn(leaving: boolean, seen: Seeing, now: number): void;
   moving(now: number): boolean;
   /** How far down the whole picture is, in heights of itself. */
   shake(now: number): number;
@@ -51,9 +54,10 @@ function smooth(part: number): number {
 }
 
 /** Paints how somebody leaves and comes back. While they are here, the camera is all there is to see. */
-export class Vanish {
+export class Vanish<Its extends Way = Way> {
   readonly #still = new OffscreenCanvas(1, 1);
-  readonly #way: Way | undefined;
+  #way: Its | undefined;
+  #next: Its | undefined;
   #times = FADING;
   #room: ImageBitmap;
   #cut: Cut | undefined;
@@ -61,9 +65,19 @@ export class Vanish {
   #since = -Infinity;
 
   /** Without a cut, what is seen of the room when they are gone is this photo as it is. */
-  constructor(photo: ImageBitmap, way?: Way) {
+  constructor(photo: ImageBitmap, way?: Its) {
     this.#room = photo;
-    this.#way = way;
+    this.#way = this.#next = way;
+  }
+
+  /** The one of the last time that they turned. */
+  get way(): Its | undefined {
+    return this.#way;
+  }
+
+  /** From the next time that they leave: whoever is gone comes back in the way in which they left. */
+  use(way: Its | undefined): void {
+    this.#next = way;
   }
 
   /** From the moment they start to leave until the one when they start to come back. */
@@ -84,6 +98,7 @@ export class Vanish {
   turn(cut: Cut | undefined, now: number): void {
     this.#forget();
     this.#gone = !this.#gone;
+    if (this.#gone) this.#way = this.#next;
     this.#since = now;
     this.#cut = cut;
     this.#way?.turn(this.#gone, cut ?? { room: this.#room }, now);

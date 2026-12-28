@@ -1,0 +1,253 @@
+import type { Size } from '../room/size';
+import { FADING, type Pencil, type Seeing, type Times } from '../room/vanish';
+import { findBody, shrink } from './body';
+import { crowPictures, featherPicture, tearPictures, type Pictures } from './crow-shape';
+import {
+  APART,
+  crowAt,
+  featherAt,
+  GATHERED,
+  HURRY,
+  redAt,
+  takeApart,
+  TORN,
+  wearAt,
+  type Flock,
+  type Flying,
+  type Piece,
+} from './flock';
+import type { LoudWay, WayOptions } from './way';
+
+/** The side of the small picture where the person is looked for. */
+const COLUMNS = 48;
+
+/** They break up into crows, from the feet to the head. The crows come back, and they are whole again. */
+export class Crows implements LoudWay {
+  readonly name = 'crows';
+  readonly #isCalm: boolean;
+  readonly #random: () => number;
+  /** What is left of the person. */
+  readonly #left = new OffscreenCanvas(1, 1);
+  readonly #small = new OffscreenCanvas(1, 1);
+  #pictures: Record<'crows' | 'tears' | 'feather', Pictures> | undefined;
+  #flock: Flock | undefined;
+  /** The piece where each eye is: the light goes away with it. */
+  #lights: readonly { readonly x: number; readonly y: number; readonly piece: Piece }[] = [];
+  #seen: Seeing | undefined;
+  #leaving = false;
+  #since = -Infinity;
+
+  constructor({ calm = false, random = Math.random }: WayOptions = {}) {
+    this.#isCalm = calm;
+    this.#random = random;
+  }
+
+  get isLoud(): boolean {
+    return this.#flock !== undefined;
+  }
+
+  get times(): Times {
+    if (!this.#flock) return FADING;
+    return this.#leaving ? TORN : GATHERED;
+  }
+
+  async open(): Promise<void> {
+    const [crows, tears, feather] = await Promise.all([
+      crowPictures(),
+      tearPictures(this.#random),
+      featherPicture(),
+    ]);
+    this.#pictures = { crows, tears, feather };
+  }
+
+  close(): void {
+    this.#flock = undefined;
+  }
+
+  moving(now: number): boolean {
+    return now - this.#since < this.times.whole;
+  }
+
+  shake(): number {
+    return 0;
+  }
+
+  turn(leaving: boolean, seen: Seeing, now: number): void {
+    this.#leaving = leaving;
+    this.#since = now;
+    this.#seen = seen;
+    this.#flock = undefined;
+    this.#lights = [];
+    // Without a cut there is nobody to break up, and they fade.
+    if (this.#isCalm || !this.#pictures || !seen.person) return;
+    const body = findBody(shrink(this.#small, seen.person, COLUMNS), COLUMNS);
+    if (body.length === 0) return;
+    const flock = takeApart(body, seen.person.width / seen.person.height, this.#random);
+    this.#flock = flock;
+    const { left, right } = seen.eyes ?? {};
+    this.#lights = [left, right].flatMap((eye) => {
+      if (!eye) return [];
+      const far = ({ x, y }: Piece) => Math.hypot(x - eye.x, y - eye.y);
+      const piece = flock.pieces.reduce((best, one) => (far(one) < far(best) ? one : best));
+      return [{ ...eye, piece }];
+    });
+  }
+
+  paint(pencil: Pencil, size: Size, now: number): void {
+    const flock = this.#flock;
+    if (!flock) return;
+    const since = now - this.#since;
+    // Coming back is the same from the end.
+    const at = this.#leaving ? since : APART.still - since * HURRY;
+    if (at <= 0 || at >= APART.still) return;
+    this.#paintLeft(pencil, flock, size, at);
+    this.#paintRed(pencil, size, at);
+    this.#paintCrows(pencil, flock, size, at);
+  }
+
+  /** What is still there of the person: first it turns black, and then it is missing. */
+  #paintLeft(pencil: Pencil, { pieces, radius }: Flock, { width, height }: Size, at: number): void {
+    const person = this.#seen?.person;
+    const tears = this.#pictures?.tears;
+    if (!person || !tears || at < APART.from || at >= APART.until) return;
+    const left = this.#left;
+    if (left.width !== width) left.width = width;
+    if (left.height !== height) left.height = height;
+    const inside = left.getContext('2d');
+    if (!inside) return;
+    inside.globalCompositeOperation = 'copy';
+    inside.drawImage(person, 0, 0, width, height);
+    const mark = (i: number, { x, y, crow }: Piece, size: number) => {
+      const tear = tears.pictures[i % tears.pictures.length];
+      if (!tear) return;
+      const one = radius * size * height;
+      inside.setTransform(one, 0, 0, one, x * height, y * height);
+      inside.rotate(crow.phase * 6);
+      inside.drawImage(tear, ...tears.box);
+    };
+    const worn = pieces.map((piece) => wearAt(piece, at));
+    inside.globalCompositeOperation = 'source-atop';
+    pieces.forEach((piece, i) => {
+      const { dark = 0, hole = 0 } = worn[i] ?? {};
+      if (dark === 0 || hole === 1) return;
+      inside.globalAlpha = dark;
+      mark(i, piece, 0.5 + 0.6 * dark);
+    });
+    inside.globalAlpha = 1;
+    inside.globalCompositeOperation = 'destination-out';
+    pieces.forEach((piece, i) => {
+      const { hole = 0 } = worn[i] ?? {};
+      if (hole > 0) mark(i, piece, hole);
+    });
+    inside.setTransform(1, 0, 0, 1, 0, 0);
+    pencil.drawImage(left, 0, 0);
+  }
+
+  /** The eyes light up first, and then everything turns red. */
+  #paintRed(pencil: Pencil, { width, height }: Size, at: number): void {
+    const { eyes, all } = redAt(at);
+    pencil.save();
+    if (all > 0) {
+      pencil.globalCompositeOperation = 'multiply';
+      pencil.globalAlpha = all;
+      const far = Math.hypot(width, height) / 2;
+      const red = pencil.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, far);
+      red.addColorStop(0, '#e8362a');
+      red.addColorStop(0.55, '#c41a14');
+      red.addColorStop(1, '#560505');
+      pencil.fillStyle = red;
+      pencil.fillRect(0, 0, width, height);
+    }
+    const [one, other] = this.#lights;
+    if (one && other) {
+      const apart = Math.hypot(one.x - other.x, one.y - other.y) * height;
+      for (const { x, y, piece } of [one, other]) {
+        paintEye(pencil, x * height, y * height, apart, eyes * (1 - wearAt(piece, at).hole));
+      }
+    }
+    pencil.restore();
+  }
+
+  #paintCrows(pencil: Pencil, { pieces }: Flock, { height }: Size, at: number): void {
+    const flying = pieces.flatMap((piece) => crowAt(piece, at) ?? []);
+    // The nearest ones go over the others.
+    flying.sort((a, b) => a.size - b.size);
+    for (const crow of flying) this.#paintCrow(pencil, crow, height);
+    const [feather] = this.#pictures?.feather.pictures ?? [];
+    if (!feather) return;
+    for (const piece of pieces) {
+      const fallen = featherAt(piece, at);
+      if (!fallen) continue;
+      const one = fallen.size * height;
+      pencil.save();
+      pencil.globalAlpha = fallen.seen;
+      pencil.translate(fallen.x * height, fallen.y * height);
+      pencil.rotate(fallen.angle);
+      pencil.scale(one * fallen.wide, one);
+      pencil.drawImage(feather, ...(this.#pictures?.feather.box ?? [0, 0, 1, 1]));
+      pencil.restore();
+    }
+  }
+
+  #paintCrow(pencil: Pencil, crow: Flying, height: number): void {
+    // Backwards in time, the crow would fly with its tail first.
+    const way = this.#leaving ? 1 : -1;
+    const { pictures = [], box } = this.#pictures?.crows ?? {};
+    const phase = way * crow.phase;
+    const wings = pictures[Math.floor((phase - Math.floor(phase)) * pictures.length)];
+    if (!wings || !box) return;
+    const one = crow.size * height;
+    pencil.save();
+    pencil.globalAlpha = crow.seen;
+    pencil.translate(crow.x * height, crow.y * height);
+    pencil.rotate(crow.angle + (way * Math.PI) / 2);
+    // One half after the other: when it turns, one wing is nearer than the other.
+    const lean = crow.lean * way * 0.5;
+    const [left, top, wide, tall] = box;
+    const half = wings.width / 2;
+    for (const side of [0, 1]) {
+      pencil.save();
+      pencil.scale(one * (side ? 1 + lean : 1 - lean), one);
+      pencil.drawImage(
+        wings,
+        ...[side * half, 0, half, wings.height],
+        ...[side ? 0 : left, top, wide / 2, tall],
+      );
+      pencil.restore();
+    }
+    pencil.restore();
+  }
+}
+
+/** A light in the eye, with its dark middle, and what it lights around it. */
+function paintEye(pencil: Pencil, x: number, y: number, apart: number, lit: number): void {
+  if (lit === 0) return;
+  const glow = (reach: number, colours: readonly (readonly [number, string])[]) => {
+    const light = pencil.createRadialGradient(x, y, 0, x, y, reach);
+    for (const [at, colour] of colours) light.addColorStop(at, colour);
+    pencil.fillStyle = light;
+    pencil.fillRect(x - reach, y - reach, reach * 2, reach * 2);
+  };
+  pencil.globalAlpha = lit;
+  // What is around gets darker, or a red light would not be seen when everything is red.
+  pencil.globalCompositeOperation = 'multiply';
+  glow(apart * 0.34, [
+    [0, '#8c1a14'],
+    [1, '#ffffff'],
+  ]);
+  pencil.globalCompositeOperation = 'lighter';
+  glow(apart * 0.6, [
+    [0, 'rgb(255 30 5 / 80%)'],
+    [0.22, 'rgb(255 12 0 / 38%)'],
+    [1, 'rgb(160 0 0 / 0%)'],
+  ]);
+  pencil.globalCompositeOperation = 'source-over';
+  glow(apart * 0.115, [
+    [0, '#120000'],
+    [0.26, '#120000'],
+    [0.36, '#ff6a40'],
+    [0.55, '#ff2a10'],
+    [0.82, '#e01000'],
+    [1, 'rgb(190 0 0 / 0%)'],
+  ]);
+}

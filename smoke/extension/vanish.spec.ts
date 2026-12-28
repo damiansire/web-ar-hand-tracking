@@ -121,6 +121,41 @@ test('they can come back with a button too', async ({ call }) => {
   await expectFace(call, true);
 });
 
+test('they can break up into crows, also in the next call', async ({ call }) => {
+  await getReady(call);
+  await panelOf(call).getByText(texts.ways.crows).click();
+  /** The window of the room, which is almost white, is seen red. */
+  const expectRed = () =>
+    expect
+      .poll(
+        async () => {
+          const [red = 0, green = 0] = await colourAt(call, 200, 200);
+          return red > green * 1.8;
+        },
+        { intervals: [50], timeout: 30_000 },
+      )
+      .toBe(true);
+  await see(call, { seal: true });
+  await expectRed();
+  await expectToSay(call, texts.gone);
+  await expectFace(call, false);
+  await see(call, { seal: false });
+  await press(call, texts.comeBack);
+  await expectRed();
+  await expectToSay(call, texts.back);
+  await expectFace(call, true);
+
+  await call.reload();
+  await join(call);
+  await pressSame(call);
+  await expectToSay(call, texts.looking);
+  const crows = panelOf(call).getByRole('radio', { name: texts.ways.crows });
+  await expect(crows).toBeChecked();
+  await see(call, { seal: true });
+  await expectRed();
+  await expectFace(call, false);
+});
+
 test('with a small camera they can vanish too, also if it gets larger', async ({ call }) => {
   await see(call, { small: true });
   await getReady(call);

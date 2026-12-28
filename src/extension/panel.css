@@ -163,6 +163,55 @@ button:hover {
   transition: background-size 0.5s linear;
 }
 
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ways legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--mist);
+  font-size: 13px;
+}
+
+.ways label {
+  display: grid;
+  align-items: center;
+  min-height: 32px;
+  padding: 2px 12px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 10%);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.ways label:hover {
+  background: rgb(255 255 255 / 18%);
+}
+
+.ways label:has(:checked) {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.ways label:has(:focus-visible) {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+}
+
+/* It is still there for the keyboard and for who hears the page. */
+.ways input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .quiet {
   background: rgb(255 255 255 / 14%);
   color: var(--paper);

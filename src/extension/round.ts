@@ -7,7 +7,7 @@ import { Vanish } from '../room/vanish';
 import { fit } from '../seal/picture';
 import type { SealReader } from '../seal/reader';
 import { watchSeal, type Look } from '../seal/watch';
-import type { LogAndSmoke } from '../ways/log-and-smoke';
+import type { LoudWay } from '../ways/way';
 import type { Camera } from './camera';
 import type { News } from './messages';
 import { Painter } from './painter';
@@ -16,8 +16,6 @@ export interface Tools {
   readonly camera: Camera;
   readonly reader: SealReader;
   readonly cutter: Cutter;
-  /** Without it, they fade. */
-  readonly way: LogAndSmoke | undefined;
   readonly tell: (news: News) => void;
 }
 
@@ -26,7 +24,7 @@ export class Round {
   readonly #tools: Tools;
   readonly #over = new AbortController();
   readonly #painter = new Painter();
-  readonly #vanish: Vanish;
+  readonly #vanish: Vanish<LoudWay>;
   readonly #ahead: CutAhead;
   readonly #leaving: Leaving<Look>;
   readonly #size: Size;
@@ -35,12 +33,12 @@ export class Round {
   #isPainting = false;
   #told: Moment = 'looking';
 
-  /** Takes the photo, which the cutter already has. */
-  constructor(photo: ImageBitmap, tools: Tools) {
+  /** Takes the photo, which the cutter already has. Without a way, they fade. */
+  constructor(photo: ImageBitmap, tools: Tools, way: LoudWay | undefined) {
     this.#tools = tools;
     this.#size = { width: photo.width, height: photo.height };
     this.#seen = this.#size;
-    this.#vanish = new Vanish(photo, tools.way);
+    this.#vanish = new Vanish(photo, way);
     const { tell, camera, cutter } = tools;
     this.#ahead = new CutAhead(cutter, async () => {
       const frame = await camera.next();
@@ -67,7 +65,8 @@ export class Round {
       },
       turned: () => {
         void this.#paint();
-        if (tools.way?.isLoud) tell({ news: 'smoke', leaving: this.#vanish.gone });
+        const { way, gone } = this.#vanish;
+        if (way?.isLoud) tell({ news: 'loud', way: way.name, leaving: gone });
       },
     };
     this.#leaving = new Leaving(this.#vanish, this.#ahead, scene, this.#over.signal);
@@ -95,6 +94,11 @@ export class Round {
       },
     );
     await this.#ahead.free();
+  }
+
+  /** From the next time that they leave. */
+  use(way: LoudWay | undefined): void {
+    this.#vanish.use(way);
   }
 
   /** For who cannot do the seal, or does not want to. */
