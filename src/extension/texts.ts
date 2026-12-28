@@ -5,6 +5,10 @@ import type { WayName } from '../ways/way';
 export interface Texts {
   readonly name: string;
   readonly hide: string;
+  readonly turnOff: string;
+  /** What is seen over the button of the extension, where only four letters fit, and what it says of itself. */
+  readonly off: string;
+  readonly isOff: string;
   readonly drawing: string;
   readonly privacy: string;
   readonly waysTitle: string;
@@ -32,12 +36,16 @@ export interface Texts {
   readonly comeBack: string;
   readonly back: string;
   readonly failed: string;
+  readonly again: string;
 }
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
   en: {
     name: 'Vanish from the call',
     hide: 'Hide',
+    turnOff: 'Turn off',
+    off: 'OFF',
+    isOff: 'Vanish from the call is off. Press to turn it on.',
     drawing: 'Two hands together: index and middle fingers up, the others crossed',
     privacy:
       'The others see this panel only if you share this tab or your screen. The photo is kept on this computer, and the call sees it only while you are gone.',
@@ -65,12 +73,15 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     gone: 'You are gone. Do the seal again to come back.',
     comeBack: 'Come back',
     back: 'You are back. Do the seal to leave again.',
-    failed:
-      'Something stopped, and the call sees your camera. To start again, turn the camera off and on in the call.',
+    failed: 'Something stopped, and the call sees your camera.',
+    again: 'Start again',
   },
   es: {
     name: 'Desaparecé de la llamada',
     hide: 'Esconder',
+    turnOff: 'Apagar',
+    off: 'OFF',
+    isOff: 'Desaparecé de la llamada está apagado. Tocá para prenderlo.',
     drawing: 'Dos manos juntas: índices y mayores hacia arriba, los demás dedos cruzados',
     privacy:
       'Los demás ven este panel solo si compartís esta pestaña o tu pantalla. La foto queda en esta computadora, y la llamada la ve solo mientras no estás.',
@@ -99,7 +110,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     gone: 'Desapareciste. Hacé el sello otra vez para volver.',
     comeBack: 'Volver',
     back: 'Volviste. Hacé el sello para irte otra vez.',
-    failed:
-      'Algo dejó de andar, y la llamada ve tu cámara. Para empezar otra vez, apagá y prendé la cámara en la llamada.',
+    failed: 'Algo dejó de andar, y la llamada ve tu cámara.',
+    again: 'Empezar de nuevo',
   },
 };

@@ -1,5 +1,5 @@
-import { expect, type FrameLocator, type Page } from '@playwright/test';
-import { FAILED } from '../../src/extension/messages';
+import { expect, type FrameLocator, type Page, type Worker } from '@playwright/test';
+import { STOP } from '../../src/extension/messages';
 import { TEXTS } from '../../src/extension/texts';
 import { see, SKIN } from '../drawn-camera';
 import { test } from './call';
@@ -131,21 +131,6 @@ const expectLog = (call: Page) =>
     })
     .toBe(true);
 
-/** The button of the extension is out of the page, where a test cannot press it. */
-async function pressButton(call: Page): Promise<void> {
-  // It can start later than the page.
-  const extension =
-    call.context().serviceWorkers()[0] ?? (await call.context().waitForEvent('serviceworker'));
-  await extension.evaluate(async () => {
-    const { tabs, action } = chrome as unknown as {
-      tabs: { query: (which: object) => Promise<object[]> };
-      action: { onClicked: { dispatch: (tab?: object) => void } };
-    };
-    const [tab] = await tabs.query({ active: true });
-    action.onClicked.dispatch(tab);
-  });
-}
-
 function engineOf(call: Page) {
   const engine = call.workers().find((worker) => worker.url().includes('engine.worker'));
   if (!engine) throw new Error('No engine');
@@ -183,6 +168,57 @@ async function vanish(call: Page): Promise<void> {
   // Before the wall there is smoke, and a log that falls: its wood, seen through the smoke, has almost the colour of a face.
   await expectWall(call);
   await expectLog(call);
+}
+
+/** The button of the extension is out of the page, where a test cannot press it. */
+async function extensionOf(call: Page): Promise<Worker> {
+  // It can start later than the page.
+  return call.context().serviceWorkers()[0] ?? (await call.context().waitForEvent('serviceworker'));
+}
+
+const pressButton = async (call: Page) =>
+  (await extensionOf(call)).evaluate(async () => {
+    const { tabs, action } = chrome as unknown as {
+      tabs: { query: (which: object) => Promise<object[]> };
+      action: { onClicked: { dispatch: (tab?: object) => void } };
+    };
+    const [tab] = await tabs.query({ active: true });
+    action.onClicked.dispatch(tab);
+  });
+
+async function failEngine(call: Page): Promise<void> {
+  await engineOf(call).evaluate(() => {
+    setTimeout(() => {
+      throw new Error('Not today');
+    });
+  });
+}
+
+/** On a busy computer, the panel knows late whether it is off, and by then it can be another thing. */
+const slowDownStorage = (call: Page) =>
+  call.addInitScript(() => {
+    if (!location.protocol.startsWith('chrome-extension')) return;
+    const { local } = (
+      chrome as unknown as {
+        storage: { local: { get: (key: string) => Promise<unknown> } };
+      }
+    ).storage;
+    const get = local.get.bind(local);
+    local.get = async (key) => {
+      const kept = await get(key);
+      await new Promise((resolve) => setTimeout(resolve, 3_000));
+      return kept;
+    };
+  });
+
+/** Another call, and in its panel all is turned off. */
+async function turnOffInAnother(call: Page): Promise<Page> {
+  const other = await call.context().newPage();
+  await other.goto(call.url());
+  await join(other);
+  await press(other, texts.turnOff);
+  await expect(other.locator('iframe')).toHaveCount(0);
+  return other;
 }
 
 test('the seal makes the person vanish from the call, and brings them back', async ({ call }) => {
@@ -331,13 +367,12 @@ test('when the engine fails while they are gone, they know that they are seen', 
 }) => {
   await getReady(call);
   await vanish(call);
-  await engineOf(call).evaluate(() => {
-    setTimeout(() => {
-      throw new Error('Not today');
-    });
-  });
+  await failEngine(call);
   await expectToSay(call, texts.failed);
   await expectFace(call, true);
+  // With the camera that is on, and the photo that was kept.
+  await press(call, texts.again);
+  await expectToSay(call, texts.kept);
 });
 
 test('when the engine hangs while they are gone, they know that they are seen', async ({
@@ -396,9 +431,20 @@ test('when another camera cannot be covered, whoever is gone knows that they are
   await call.evaluate(() => {
     Object.assign(window, { MediaStreamTrackProcessor: undefined });
   });
+  // The browser turns off a camera that nobody has.
+  const first = await call.evaluateHandle(() => window.call);
   await join(call);
   await expectFace(call, true);
   await expectToSay(call, texts.failed);
+  // The first one is still on and could be covered, but the call sees them in this one.
+  await press(call, texts.again);
+  await call.waitForTimeout(5_000);
+  await expectToSay(call, texts.noCamera);
+  await call.evaluate(() => {
+    window.call.getVideoTracks()[0]?.stop();
+  });
+  await expectToSay(call, texts.kept);
+  await first.dispose();
 });
 
 test('when the panel goes away, the call gets its camera', async ({ call }) => {
@@ -416,8 +462,14 @@ test('when the panel goes away, the call gets its camera', async ({ call }) => {
   await expect
     .poll(async () => isFace(await colourAt(call, 640, 190)), { timeout: 40_000 })
     .toBe(true);
-  // The next camera starts again, with the photo that was kept.
   await see(call, { seal: false });
+  // Now nobody is gone, and the button starts again when that panel is not there either.
+  await call.evaluate(() => {
+    document.querySelector('iframe')?.remove();
+  });
+  await pressButton(call);
+  await expectToSay(call, texts.kept);
+  // So does the next camera, with the photo that was kept.
   await join(call);
   await expectToSay(call, texts.kept);
 });
@@ -575,7 +627,7 @@ test('an answer to a panel that is not there anymore is not for the next one', a
   // As a script of the page can do, to get an answer for a photo that nobody saw.
   await call.evaluate((failed) => {
     window.postMessage(failed, location.origin);
-  }, FAILED);
+  }, STOP);
   await expectToSay(call, texts.failed);
   await join(call);
   await expectToSay(call, texts.kept);
@@ -788,6 +840,157 @@ test('the panel can be hidden, and shown with the button of the extension', asyn
   await expectToSay(call, texts.first);
 });
 
+test('it can be turned off for every call, and on again', async ({ call }) => {
+  await getReady(call);
+  const badge = async () =>
+    (await extensionOf(call)).evaluate(() =>
+      (
+        chrome as unknown as { action: { getBadgeText: (of: object) => Promise<string> } }
+      ).action.getBadgeText({}),
+    );
+  await press(call, texts.turnOff);
+  await expect(call.locator('iframe')).toHaveCount(0);
+  await expect.poll(badge).toBe('OFF');
+  await expectFace(call, true);
+  // The next call opens the camera, and nothing is asked.
+  await call.reload();
+  await join(call);
+  await expectFace(call, true);
+  await expect(call.locator('iframe')).toHaveCount(0);
+  await pressButton(call);
+  await expectToSay(call, texts.kept);
+  await expect.poll(badge).toBe('');
+  await expect(call.locator('iframe')).toHaveCount(1);
+});
+
+test('whoever is gone in one call stays gone when all is turned off in another', async ({
+  call,
+}) => {
+  await getReady(call);
+  await vanish(call);
+  await see(call, { seal: false });
+  const other = await turnOffInAnother(call);
+  // More than enough for the first one to hear it.
+  await call.waitForTimeout(2_000);
+  await expectFace(call, false);
+  await press(call, texts.comeBack);
+  await expectFace(call, true);
+  await expect(call.locator('iframe')).toHaveCount(0);
+
+  // Turning it on in one call does not start it in the others, and their button does.
+  await other.bringToFront();
+  await pressButton(other);
+  await expectToSay(other, texts.kept);
+  await expect(call.locator('iframe')).toHaveCount(0);
+  await call.bringToFront();
+  await pressButton(call);
+  await expectToSay(call, texts.kept);
+});
+
+test('if the camera turned while they were gone, all is off when they come back', async ({
+  call,
+}) => {
+  await getReady(call);
+  await vanish(call);
+  await see(call, { seal: false, turned: true });
+  await turnOffInAnother(call);
+  await press(call, texts.comeBack);
+  await expect(call.locator('iframe')).toHaveCount(0);
+  await expect
+    .poll(() =>
+      call.evaluate(() => {
+        const others = document.querySelector<HTMLVideoElement>('#others');
+        return (others?.videoWidth ?? 0) < (others?.videoHeight ?? 0);
+      }),
+    )
+    .toBe(true);
+});
+
+test('if the engine fails when all is off, starting again turns it on', async ({ call }) => {
+  await getReady(call);
+  await vanish(call);
+  await turnOffInAnother(call);
+  await failEngine(call);
+  await expectToSay(call, texts.failed);
+  await expectFace(call, true);
+  await press(call, texts.again);
+  await expectToSay(call, texts.kept);
+});
+
+test('while it is off, nothing looks at the camera', async ({ call }) => {
+  await join(call);
+  await expectToSay(call, texts.first);
+  await press(call, texts.turnOff);
+  await expect(call.locator('iframe')).toHaveCount(0);
+  await slowDownStorage(call);
+  await call.reload();
+  await call.evaluate(() => {
+    VideoFrame.prototype.copyTo = () => {
+      document.body.dataset['read'] = 'yes';
+      return Promise.reject(new Error('Nobody should look'));
+    };
+  });
+  await join(call);
+  await expect(call.locator('iframe')).toHaveCount(1);
+  await expect(call.locator('iframe')).toHaveCount(0, { timeout: 15_000 });
+  await expect(call.locator('body')).not.toHaveAttribute('data-read');
+});
+
+test('it can be turned on while the panel still finds out that it is off', async ({ call }) => {
+  await join(call);
+  await press(call, texts.turnOff);
+  await expect(call.locator('iframe')).toHaveCount(0);
+  await slowDownStorage(call);
+  await call.reload();
+  await join(call);
+  await expect(call.locator('iframe')).toHaveCount(1);
+  await pressButton(call);
+  await expectToSay(call, texts.first);
+  await expect(call.locator('iframe')).toBeVisible();
+
+  // And with the camera off by then, it is not left without a size.
+  await press(call, texts.turnOff);
+  await expect(call.locator('iframe')).toHaveCount(0);
+  await call.reload();
+  await call.evaluate(async () => {
+    const camera = await window.join();
+    for (const track of camera.getTracks()) track.stop();
+  });
+  await expect(call.locator('iframe')).toHaveCount(1);
+  await pressButton(call);
+  await expectToSay(call, texts.noCamera);
+  await expect(call.locator('iframe')).toBeVisible();
+});
+
+test('when the engine stops before the panel knows if it is off, another camera starts again', async ({
+  call,
+}) => {
+  await slowDownStorage(call);
+  await call.reload();
+  await join(call);
+  await expect.poll(() => call.workers().some((one) => one.url().includes('engine'))).toBe(true);
+  // By now the page gave its camera to the panel.
+  await call.waitForTimeout(500);
+  await failEngine(call);
+  await expectToSay(call, texts.failed);
+  await call.waitForTimeout(4_000);
+  await call.evaluate(() => document.querySelector('iframe')?.setAttribute('id', 'first'));
+  await join(call);
+  await expect(call.locator('#first')).toHaveCount(0);
+  await expectToSay(call, texts.first);
+});
+
+test('when it is turned on without a camera, it asks for one', async ({ call }) => {
+  await join(call);
+  await press(call, texts.turnOff);
+  await expect(call.locator('iframe')).toHaveCount(0);
+  await call.evaluate(() => {
+    for (const track of window.call.getVideoTracks()) track.stop();
+  });
+  await pressButton(call);
+  await expectToSay(call, texts.noCamera);
+});
+
 test.describe('without its models', () => {
   test.use({ without: '.onnx' });
 
@@ -798,7 +1001,7 @@ test.describe('without its models', () => {
       window.addEventListener('message', ({ data }) => {
         if (data === failed) document.body.dataset['failed'] = '';
       });
-    }, FAILED);
+    }, STOP);
     await join(call);
     await press(call, texts.takePhoto);
     await expectToSay(call, texts.isEmpty);

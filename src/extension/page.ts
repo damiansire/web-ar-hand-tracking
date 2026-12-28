@@ -22,8 +22,8 @@ if (
       const track = standIn(
         camera,
         (frame, camera) => veil.through(frame, camera),
-        () => {
-          veil.lose();
+        (camera) => {
+          veil.lose(camera);
         },
       );
       if (track === camera) continue;

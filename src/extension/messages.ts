@@ -63,11 +63,14 @@ export type News =
 /** What the page of the call says when it opens a camera and nobody covers it yet, with a port. */
 export const HELLO = 'vanish: a camera was opened';
 
-/** What the page of the call hears when the engine stopped without a goodbye. */
-export const FAILED = 'vanish: the engine stopped';
+/** What the page of the call hears when the engine stopped without a goodbye, or when all was turned off. */
+export const STOP = 'vanish: stop';
 
 /** What the page of the call says when it shows the camera again. The engine may be there no more to tell it. */
 export const UNCOVERED = 'vanish: the call has its camera';
+
+/** What the page of the call hears when the person wants to start again, with the camera that is on. */
+export const AGAIN = 'vanish: start again';
 
 /** Of the panel, in pixels. */
 export const WIDTH = 336;
@@ -92,4 +95,7 @@ export type Frame =
   /** Something stopped, and whoever hid it does not know that they are seen. */
   | { readonly show: true }
   /** As `show`, and the call has to have its camera. */
-  | { readonly failed: true };
+  | { readonly failed: true }
+  /** All is off: the call has to have its camera, and the panel goes away. `isEarly` when it was so as it opened. */
+  | { readonly off: true; readonly isEarly: boolean }
+  | { readonly again: true };

@@ -67,12 +67,18 @@ test('if a copy cannot be made it is the camera, and somebody is told, but not w
   expect(track.clone()).not.toHaveProperty('isCamera');
   expect(lose).not.toHaveBeenCalled();
   isFailing = true;
-  expect(track.clone()).toHaveProperty('isCamera');
-  expect(lose).toHaveBeenCalledOnce();
+  const bare = track.clone();
+  expect(bare).toHaveProperty('isCamera');
+  expect(lose.mock.calls).toEqual([[bare]]);
+  // Its copies are the camera too.
+  const copy = bare.clone();
+  expect(lose.mock.calls).toEqual([[bare], [copy]]);
+  bare.stop();
+  bare.clone();
   isFailing = false;
   track.stop();
   expect(track.clone()).toMatchObject({ isCamera: true, readyState: 'ended' });
-  expect(lose).toHaveBeenCalledOnce();
+  expect(lose).toHaveBeenCalledTimes(2);
 });
 
 test('when the browser refuses a picture, the call is told and the camera goes off', async () => {

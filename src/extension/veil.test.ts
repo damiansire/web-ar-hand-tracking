@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { FAILED, UNCOVERED, type Order } from './messages';
+import { AGAIN, STOP, UNCOVERED, type Order } from './messages';
 import { Veil } from './veil';
 
 /** Only what the veil does with a frame. */
@@ -243,22 +243,56 @@ test('when the engine dies without a goodbye the camera comes back, and another 
   veil.add(camera);
   const first = engine;
   await say(cover());
-  hear({ source: undefined, data: FAILED });
+  hear({ source: undefined, data: STOP });
   expect(watch(veil, 1, 33)).toBe(false);
-  hear({ source: window, data: FAILED });
+  hear({ source: window, data: STOP });
   expect(watch(veil, 1, 33)).toBe(true);
   veil.add(camera);
   expect(engine).not.toBe(first);
 });
 
+test('while the call has a camera as it is nobody can be gone, also if they start again', async () => {
+  const veil = new Veil();
+  veil.add(camera);
+  const first = engine;
+  const bare = { readyState: 'live' };
+  veil.lose(bare as MediaStreamTrack);
+  hear({ source: window, data: AGAIN });
+  const second = { readyState: 'live' } as MediaStreamTrack;
+  veil.add(second);
+  watch(veil, 1, 33, second);
+  expect(engine).toBe(first);
+  // The call opened that one before it stopped this one.
+  bare.readyState = 'ended';
+  watch(veil, 1, 33, second);
+  expect(engine).not.toBe(first);
+  await say({ say: 'alive' });
+});
+
+test('it can start again with the camera that is on', async () => {
+  const veil = new Veil();
+  veil.add(camera);
+  const first = engine;
+  hear({ source: window, data: STOP });
+  hear({ source: window, data: AGAIN });
+  expect(engine).not.toBe(first);
+  // Without a camera that is on, it waits for the next one.
+  const second = engine;
+  veil.add({ readyState: 'ended' } as MediaStreamTrack);
+  hear({ source: window, data: AGAIN });
+  expect(engine).toBe(second);
+  // What the first ones were told has to arrive here, and not in another test.
+  await say({ say: 'alive' });
+});
+
 test('when a camera goes to the call uncovered, the engine is told that they are seen', async () => {
   const veil = new Veil();
   // Before there is an engine there is nobody to tell.
-  veil.lose();
+  veil.lose({ readyState: 'ended' } as MediaStreamTrack);
   expect(told).toBe(0);
   veil.add(camera);
   await say(cover());
-  veil.lose();
+  veil.lose({ readyState: 'ended' } as MediaStreamTrack);
   expect(watch(veil, 1, 33)).toBe(true);
   await vi.waitFor(() => {
     expect(heard).toEqual([{ say: 'bye' }]);

@@ -1,4 +1,4 @@
-import { FAILED, HELLO, UNCOVERED, type Answer, type Order, type Picture } from './messages';
+import { AGAIN, STOP, HELLO, UNCOVERED, type Answer, type Order, type Picture } from './messages';
 
 /**
  * How long the engine can say nothing, or see nothing, in milliseconds. It says that it is alive much more often than
@@ -28,17 +28,25 @@ export class Veil {
   #newest: MediaStreamTrack | undefined;
   /** The one that the engine sees: the newest, if it gives pictures. */
   #camera: MediaStreamTrack | undefined;
+  /** The ones that the call has as they are. They are not held, because a camera goes off when the call forgets it. */
+  readonly #bare: WeakRef<MediaStreamTrack>[] = [];
+  /** The newest one waits until the call stops those. */
+  #isWaiting = false;
 
   constructor() {
     window.addEventListener('message', ({ data, source }: MessageEvent<unknown>) => {
-      if (source === window && data === FAILED) this.#drop();
+      if (source !== window) return;
+      if (data === STOP) this.#drop();
+      if (data === AGAIN) this.#startAgain();
     });
   }
 
   /** Another camera goes through here. Whoever was gone stays gone in it. */
   add(camera: MediaStreamTrack): void {
     this.#newest = camera;
-    if (this.#port) return;
+    // Nobody can be gone while the call sees them in another one.
+    this.#isWaiting = this.#isSeen();
+    if (this.#port || this.#isWaiting) return;
     const { port1, port2 } = new MessageChannel();
     this.#port = port1;
     port1.onmessage = ({ data }: MessageEvent<Order>) => {
@@ -47,9 +55,20 @@ export class Veil {
     window.postMessage(HELLO, location.origin, [port2]);
   }
 
+  #isSeen(): boolean {
+    return this.#bare.some((bare) => bare.deref()?.readyState === 'live');
+  }
+
+  #startAgain(): void {
+    this.#drop();
+    const camera = [this.#newest, this.#camera].find((camera) => camera?.readyState === 'live');
+    if (camera) this.add(camera);
+  }
+
   /** Takes a picture of a camera and gives what the call sees. */
   through(frame: VideoFrame, camera: MediaStreamTrack): VideoFrame {
     try {
+      if (this.#isWaiting && camera === this.#newest && !this.#isSeen()) this.add(camera);
       const isQuiet = performance.now() - this.#last > QUIET;
       if (camera === this.#newest || isQuiet || this.#camera?.readyState !== 'live') {
         this.#camera = camera;
@@ -66,8 +85,9 @@ export class Veil {
     }
   }
 
-  /** The call sees a camera that does not go through here, so nobody is gone anymore. */
-  lose(): void {
+  /** The call sees this camera, which does not go through here, so nobody is gone anymore. */
+  lose(camera: MediaStreamTrack): void {
+    this.#bare.push(new WeakRef(camera));
     this.#drop();
   }
 

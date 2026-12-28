@@ -4,16 +4,15 @@
  */
 export type Through = (frame: VideoFrame, camera: MediaStreamTrack) => VideoFrame;
 
+/** Told of each camera that is on and goes to the call as it is. */
+type Lose = (camera: MediaStreamTrack) => void;
+
 /**
  * What the call gets instead of the camera: a track that says it is that camera, and shows what `through`
  * gives. When the call stops it the camera goes off, and when the camera goes off, it ends. If it cannot be made, or
- * the camera is already off, it is the camera. `lose` is told when a camera that is on goes to the call as it is.
+ * the camera is already off, it is the camera.
  */
-export function standIn(
-  camera: MediaStreamTrack,
-  through: Through,
-  lose: () => void,
-): MediaStreamTrack {
+export function standIn(camera: MediaStreamTrack, through: Through, lose: Lose): MediaStreamTrack {
   if (camera.readyState === 'ended') return camera;
   const safe: Through = (frame, camera) => {
     try {
@@ -44,9 +43,16 @@ export function standIn(
     return stand;
   } catch (error) {
     console.warn('The camera goes to the call as it is.', error);
-    lose();
-    return camera;
+    return asItIs(camera, lose);
   }
+}
+
+/** The call can make copies of it, stop this one and go on with them. */
+function asItIs(camera: MediaStreamTrack, lose: Lose): MediaStreamTrack {
+  if (camera.readyState === 'ended') return camera;
+  lose(camera);
+  const clone = camera.clone.bind(camera);
+  return Object.assign(camera, { clone: () => asItIs(clone(), lose) });
 }
 
 /** The call chooses the size of the picture, and remembers which camera it was, by what the track says. */
@@ -54,7 +60,7 @@ function disguise(
   track: MediaStreamTrack,
   camera: MediaStreamTrack,
   through: Through,
-  lose: () => void,
+  lose: Lose,
 ): MediaStreamTrack {
   const stop = track.stop.bind(track);
   Object.defineProperty(track, 'label', { value: camera.label });
