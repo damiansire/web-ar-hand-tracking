@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, type FrameLocator, type Page, type Worker } from '@playwright/test';
 import { FAILED } from '../../src/extension/messages';
 import { TEXTS } from '../../src/extension/texts';
@@ -527,6 +528,51 @@ test('the panel can be hidden, and shown with the button of the extension', asyn
   await expect(call.locator('iframe')).toBeHidden();
   await pressButton(call);
   await expectToSay(call, texts.first);
+});
+
+test('they can film how they leave, with its sound, and save it', async ({ call }) => {
+  await getReady(call);
+  await press(call, texts.film);
+  await expect(panelOf(call).getByRole('button', { name: texts.stopFilm })).toBeVisible({
+    timeout: 30_000,
+  });
+  // What it sees first is them, and what it sees last is their room.
+  await call.waitForTimeout(1_000);
+  await vanish(call);
+  await see(call, { seal: false });
+  await call.waitForTimeout(3_000);
+  await press(call, texts.stopFilm);
+  const saved = call.waitForEvent('download');
+  await press(call, texts.saveFilm);
+  const file = await saved;
+  expect(file.suggestedFilename()).toMatch(/^vanish\.(mp4|webm)$/);
+  await expect(panelOf(call).getByRole('button', { name: texts.film })).toBeVisible();
+  const film = readFileSync(await file.path()).toString('base64');
+  const { size, first, last, loudest } = await call.evaluate(async (film) => {
+    const data = await (await fetch(`data:video/mp4;base64,${film}`)).blob();
+    const video = document.createElement('video');
+    video.muted = true;
+    video.src = URL.createObjectURL(data);
+    await new Promise((resolve) => (video.onloadeddata = resolve));
+    const look = async (at: number) => {
+      video.currentTime = at;
+      await new Promise((resolve) => (video.onseeked = resolve));
+      const pencil = new OffscreenCanvas(1280, 720).getContext('2d');
+      pencil?.drawImage(video, 0, 0, 1280, 720);
+      return [...(pencil?.getImageData(640, 190, 1, 1).data.subarray(0, 3) ?? [])];
+    };
+    const sound = await new AudioContext().decodeAudioData(await data.arrayBuffer());
+    return {
+      size: [video.videoWidth, video.videoHeight],
+      first: await look(0.1),
+      last: await look(video.duration - 0.3),
+      loudest: sound.getChannelData(0).reduce((most, one) => Math.max(most, Math.abs(one)), 0),
+    };
+  }, film);
+  expect(size).toEqual([1280, 720]);
+  expect(isFace(first), String(first)).toBe(true);
+  expect(isFace(last), String(last)).toBe(false);
+  expect(loudest).toBeGreaterThan(0.05);
 });
 
 test('it can be turned off for every call, and on again', async ({ call }) => {

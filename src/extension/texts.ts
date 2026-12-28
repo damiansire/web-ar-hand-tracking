@@ -1,8 +1,9 @@
 import type { Language } from '../say/language';
+import type { FilmTexts } from './film-button';
 import type { WayName } from '../ways/way';
 
 /** Everything the panel says. Both languages have the same keys, so a missing one does not compile. */
-export interface Texts {
+export interface Texts extends FilmTexts {
   readonly name: string;
   readonly hide: string;
   readonly turnOff: string;
@@ -27,7 +28,6 @@ export interface Texts {
   readonly photo: string;
   readonly now: string;
   readonly turned: string;
-  readonly loading: string;
   readonly looking: string;
   readonly holding: string;
   readonly gone: string;
@@ -65,6 +65,11 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     now: 'Now',
     turned: 'The picture has another shape now. Your empty room needs another photo.',
     loading: 'Getting ready…',
+    film: 'Film it',
+    filmHint:
+      'Films only you, as the call sees you, for 30 seconds at most. Without the microphone.',
+    stopFilm: 'Stop',
+    saveFilm: 'Save the video',
     looking: 'Do the seal and hold it for one second.',
     holding: 'Hold it…',
     gone: 'You are gone. Do the seal again to come back.',
@@ -101,6 +106,11 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     now: 'Ahora',
     turned: 'La imagen ahora tiene otra forma. Hace falta otra foto de tu cuarto vacío.',
     loading: 'Preparando todo…',
+    film: 'Grabar',
+    filmHint:
+      'Graba solo tu imagen, como te ve la llamada, 30 segundos como máximo. Sin el micrófono.',
+    stopFilm: 'Parar',
+    saveFilm: 'Guardar el video',
     looking: 'Hacé el sello y sostenelo un segundo.',
     holding: 'Sostenelo…',
     gone: 'Desapareciste. Hacé el sello otra vez para volver.',

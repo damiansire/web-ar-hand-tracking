@@ -15,6 +15,10 @@ export interface Picture extends Pixels {
 /** What the page of the call says to the engine. */
 export type Answer =
   | Picture
+  /** From now on it is filmed. */
+  | { readonly say: 'filming' }
+  /** What was filmed, or nothing when it could not be. */
+  | { readonly say: 'film'; readonly film?: { readonly data: ArrayBuffer; readonly type: string } }
   /** The call has its camera as it is, and nothing that the engine paints is seen. */
   | { readonly say: 'bye' };
 
@@ -26,6 +30,10 @@ export type Order =
   /** From now on the call sees this, until there is another or it is uncovered. */
   | ({ readonly say: 'cover' } & Pixels)
   | { readonly say: 'uncover' }
+  /** To film what the call sees, or to stop. */
+  | { readonly say: 'film'; readonly isOn: boolean }
+  /** They leave or come back now, with sound. */
+  | { readonly say: 'loud'; readonly way: WayName; readonly leaving: boolean }
   /** The engine does nothing else, and the call has its camera as it is. */
   | { readonly say: 'bye' };
 
@@ -42,6 +50,7 @@ export type Wish =
   | { readonly wish: 'start'; readonly photo: Blob }
   /** How they leave from the next time on. */
   | { readonly wish: 'way'; readonly way: WayName }
+  | { readonly wish: 'film'; readonly isOn: boolean }
   | { readonly wish: 'come back' };
 
 /** What the engine tells the panel. */
@@ -57,6 +66,8 @@ export type News =
   | { readonly news: 'loud'; readonly way: WayName; readonly leaving: boolean }
   /** The camera gives a picture of another shape: the photo is of no use. */
   | { readonly news: 'turned'; readonly shape: Size }
+  | { readonly news: 'filming' }
+  | { readonly news: 'film'; readonly film: Blob | undefined }
   /** The call has the camera as it is, and the engine does nothing else. */
   | { readonly news: 'failed' };
 

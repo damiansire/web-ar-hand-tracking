@@ -1,3 +1,4 @@
+import type { WayName } from '../ways/way';
 import type { Answer, Order } from './messages';
 
 /**
@@ -6,6 +7,15 @@ import type { Answer, Order } from './messages';
  */
 const PULSE = 5_000;
 
+/** What the page of the call tells without being asked for a picture. */
+interface Listener {
+  /** The call does not show anymore what covers the camera. */
+  readonly lose: () => void;
+  readonly filming: () => void;
+  /** Nothing, when it could not be filmed. */
+  readonly filmed: (film: Blob | undefined) => void;
+}
+
 /** The camera of the call, as the engine sees it: one picture each time that somebody asks. */
 export class Camera {
   readonly #port: MessagePort;
@@ -13,8 +23,7 @@ export class Camera {
   /** All of them get the next picture. */
   #waiting: ((frame: VideoFrame) => void)[] = [];
 
-  /** `lose` is for when the call does not show anymore what covers the camera. */
-  constructor(port: MessagePort, lose: () => void) {
+  constructor(port: MessagePort, { lose, filming, filmed }: Listener) {
     this.#port = port;
     this.#pulse = setInterval(() => {
       this.#send({ say: 'alive' });
@@ -22,6 +31,14 @@ export class Camera {
     port.onmessage = ({ data }: MessageEvent<Answer>) => {
       if (data.say === 'bye') {
         lose();
+        return;
+      }
+      if (data.say === 'filming') {
+        filming();
+        return;
+      }
+      if (data.say === 'film') {
+        filmed(data.film && new Blob([data.film.data], { type: data.film.type }));
         return;
       }
       const frame = new VideoFrame(data.data, { ...data.init, transfer: [data.data] });
@@ -47,6 +64,15 @@ export class Camera {
 
   uncover(): void {
     this.#send({ say: 'uncover' });
+  }
+
+  film(isOn: boolean): void {
+    this.#send({ say: 'film', isOn });
+  }
+
+  /** For the film: in the call nobody hears it. */
+  hear(way: WayName, leaving: boolean): void {
+    this.#send({ say: 'loud', way, leaving });
   }
 
   /** The call has its camera as it is, and nobody asks for it anymore. */

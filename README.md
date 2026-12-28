@@ -11,6 +11,8 @@ You can also vanish without installing anything, in front of your own camera, on
 It takes a photo of your empty room. Then you hold one seal, both hands together with the index and middle fingers up,
 and you are gone in the way that you chose: in a cloud of smoke that leaves a log in your place, broken up into crows, or swallowed by a spiral. The same seal brings you back.
 
+"Film it" saves a video of how you leave, with its sound: only you, as the call sees you, without your microphone.
+
 Pressing the button of the extension shows its panel in a call, or hides it. Without a call, it opens the page, to try the seal. "Turn off" in the panel
 turns it off for every call, and the button says OFF until you press it.
 

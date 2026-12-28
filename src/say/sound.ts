@@ -6,8 +6,14 @@ import type { WayName } from '../ways/way';
 /** What is heard: the count, for somebody who is out of the picture, and how they leave. */
 export class Sounds {
   readonly #sound = openSound();
+  readonly #out: AudioNode | undefined;
   /** What is being heard, and what is to be heard later. */
   readonly #playing = new Set<AudioScheduledSourceNode>();
+
+  /** They are heard by the person, unless they go somewhere else. */
+  constructor(goTo: (sound: AudioContext) => AudioNode = ({ destination }) => destination) {
+    if (this.#sound) this.#out = goTo(this.#sound);
+  }
 
   tick(): void {
     this.#beep(660, 0.09);
@@ -132,7 +138,7 @@ export class Sounds {
     const voice = sound.createOscillator();
     voice.type = 'sawtooth';
     slide(voice.frequency, { ...note, from: 520 * pitch, to: 390 * pitch }, sound);
-    voice.connect(throat).connect(rough).connect(fade(note, sound));
+    voice.connect(throat).connect(rough).connect(this.#fade(note, sound));
     this.#play(shake, note, sound);
     this.#play(voice, note, sound);
   }
@@ -156,7 +162,7 @@ export class Sounds {
     if (!sound) return;
     const tone = sound.createOscillator();
     slide(tone.frequency, note, sound);
-    tone.connect(fade(note, sound));
+    tone.connect(this.#fade(note, sound));
     this.#play(tone, note, sound);
   }
 
@@ -176,8 +182,18 @@ export class Sounds {
     const filter = sound.createBiquadFilter();
     filter.type = note.kind;
     slide(filter.frequency, note, sound);
-    air.connect(filter).connect(fade(note, sound));
+    air.connect(filter).connect(this.#fade(note, sound));
     this.#play(air, note, sound);
+  }
+
+  #fade({ wait, seconds, volume, rising }: Note, sound: AudioContext): GainNode {
+    const start = sound.currentTime + wait;
+    const loud = sound.createGain();
+    const NOTHING = 0.001;
+    loud.gain.setValueAtTime(rising ? NOTHING : volume, start);
+    loud.gain.exponentialRampToValueAtTime(rising ? volume : NOTHING, start + seconds);
+    if (this.#out) loud.connect(this.#out);
+    return loud;
   }
 
   #play(source: AudioScheduledSourceNode, { wait, seconds }: Note, sound: AudioContext): void {
@@ -204,16 +220,6 @@ function slide(pitch: AudioParam, { wait, seconds, from, to }: Note, sound: Audi
   const start = sound.currentTime + wait;
   pitch.setValueAtTime(from, start);
   pitch.exponentialRampToValueAtTime(to, start + seconds);
-}
-
-function fade({ wait, seconds, volume, rising }: Note, sound: AudioContext): GainNode {
-  const start = sound.currentTime + wait;
-  const loud = sound.createGain();
-  const NOTHING = 0.001;
-  loud.gain.setValueAtTime(rising ? NOTHING : volume, start);
-  loud.gain.exponentialRampToValueAtTime(rising ? volume : NOTHING, start + seconds);
-  loud.connect(sound.destination);
-  return loud;
 }
 
 /** Without sound, all of this can still be seen. */

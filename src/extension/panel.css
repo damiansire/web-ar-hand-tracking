@@ -238,6 +238,22 @@ header button {
   outline-offset: 2px;
 }
 
+/* As the light of a camera that is on. */
+.filming::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: #ff4d4d;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .privacy {
   color: var(--mist);
   font-size: 13px;

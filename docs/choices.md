@@ -252,6 +252,18 @@ the seal brought them back from there. That was in Chromium without a window, an
 - The sound of the log is heard by the person from their own speakers, and nobody checked that the microphone does not send it to the call.
 - If the shape of the picture changes when somebody is gone, the room is seen with the shape of before until they come back.
 
+## The film of how they leave
+
+"Film it" keeps what the call sees of the person, for 30 seconds at most, with the sound of how they leave. Neither the others nor the microphone are in it: the camera is the only thing of the call that
+goes through the extension. The film stays in memory until it is saved, and it goes to the downloads of the browser. It is made in the page of the call, where the pictures already are.
+
+It is an MP4 with H.264 and AAC, which is what phones and social networks take, and Chrome makes it without a library. Two things of Chrome 159 had to be avoided:
+
+- When the size of the picture changes, it stops filming without a word. The room is painted at another size than some cameras, so all the pictures get the size of the first one.
+- The first film of a browser had no picture for the first 2.5 seconds, while it got ready to compress. Asking it before whether it can do it is enough: it answers when it is ready. Until then the button says so.
+
+**Limits:** it was made with a drawn person, on Windows. What the browser cannot do in another system, it does with Opus or as a WebM.
+
 ## Turning it off
 
 For a serious meeting it has to be off, and it has to be known without opening anything. "Turn off" takes the panel away and gives the call its camera, in every tab. It stays off when the browser is

@@ -66,7 +66,9 @@ export class Round {
       turned: () => {
         void this.#paint();
         const { way, gone } = this.#vanish;
-        if (way?.isLoud) tell({ news: 'loud', way: way.name, leaving: gone });
+        if (!way?.isLoud) return;
+        tell({ news: 'loud', way: way.name, leaving: gone });
+        camera.hear(way.name, gone);
       },
     };
     this.#leaving = new Leaving(this.#vanish, this.#ahead, scene, this.#over.signal);

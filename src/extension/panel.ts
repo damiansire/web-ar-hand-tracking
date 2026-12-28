@@ -4,6 +4,7 @@ import { Sounds } from '../say/sound';
 import drawing from '../seal/seal.svg?raw';
 import { Picker } from '../ways/picker';
 import { keepWay, savedWay } from './choice';
+import { FilmButton } from './film-button';
 import { HELLO, UNCOVERED, type Frame, type News, type Wish } from './messages';
 import { watchSize } from './legible';
 import { isOff, turnOff } from './off';
@@ -49,6 +50,9 @@ const picker = new Picker(
   { title: texts.waysTitle, ways: texts.ways },
   'smoke',
 );
+const film = new FilmButton(find('.film', HTMLButtonElement), texts, (isOn) => {
+  ask({ wish: 'film', isOn });
+});
 const engine = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
 /** They need a click before, and nobody vanishes without one. */
 let sounds: Sounds | undefined;
@@ -129,6 +133,7 @@ function show(view: View): void {
   retake.hidden = !view.retake;
   find('.privacy', HTMLElement).hidden = !view.privacy;
   off.hidden = view.isGone ?? false;
+  film.offer(isInRound);
   ask({ wish: 'preview', on: view.now ?? false });
 }
 
@@ -209,6 +214,7 @@ function fail(): void {
     tellPage({ again: true });
   };
   show({ hint: texts.failed, main: { text: texts.again, press: startAgain } });
+  film.end(undefined);
   engine.terminate();
 }
 
@@ -229,6 +235,12 @@ function hear(news: News): void {
       news.picture.close();
       return;
     }
+    case 'filming':
+      film.start();
+      return;
+    case 'film':
+      film.end(news.film);
+      return;
     case 'camera':
       void offerPhoto(news.shape, texts.first);
       return;

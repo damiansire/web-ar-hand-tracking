@@ -1,3 +1,4 @@
+import { Film } from './film';
 import { AGAIN, FAILED, HELLO, UNCOVERED, type Answer, type Order, type Picture } from './messages';
 
 /**
@@ -28,6 +29,7 @@ export class Veil {
   #newest: MediaStreamTrack | undefined;
   /** The one that the engine sees: the newest, if it gives pictures. */
   #camera: MediaStreamTrack | undefined;
+  #film: Film | undefined;
 
   constructor() {
     window.addEventListener('message', ({ data, source }: MessageEvent<unknown>) => {
@@ -63,9 +65,11 @@ export class Veil {
         this.#camera = camera;
       }
       if (this.#camera === camera) this.#look(frame);
-      if (!this.#cover) return frame;
-      const seen = new VideoFrame(this.#cover, { timestamp: frame.timestamp });
-      frame.close();
+      const seen = this.#cover
+        ? new VideoFrame(this.#cover, { timestamp: frame.timestamp })
+        : frame;
+      if (this.#camera === camera) this.#film?.take(seen);
+      if (seen !== frame) frame.close();
       return seen;
     } catch (error) {
       console.warn('The cover was lost.', error);
@@ -119,12 +123,36 @@ export class Veil {
       this.#drop();
       return;
     }
+    if (order.say === 'film') {
+      if (order.isOn) void this.#makeFilm();
+      else this.#film?.stop();
+      return;
+    }
+    if (order.say === 'loud') {
+      this.#film?.hear(order.way, order.leaving);
+      return;
+    }
     const before = this.#cover;
     this.#cover =
       order.say === 'cover'
         ? new VideoFrame(order.data, { ...order.init, transfer: [order.data] })
         : undefined;
     before?.close();
+  }
+
+  /** If the engine stops, what was filmed is for the panel that comes after it. */
+  async #makeFilm(): Promise<void> {
+    try {
+      this.#film = await Film.start();
+      this.#say({ say: 'filming' });
+      const film = await this.#film.made;
+      const data = await film.arrayBuffer();
+      this.#say({ say: 'film', film: { data, type: film.type } }, [data]);
+    } catch (error) {
+      console.warn('Nothing was filmed.', error);
+      this.#say({ say: 'film' });
+    }
+    this.#film = undefined;
   }
 
   #say(answer: Answer, give: Transferable[] = []): void {
@@ -141,6 +169,7 @@ export class Veil {
     this.#port = undefined;
     this.#isAsked = this.#isBlind = false;
     this.#silence = undefined;
+    this.#film?.stop();
     this.#cover?.close();
     this.#cover = undefined;
   }
