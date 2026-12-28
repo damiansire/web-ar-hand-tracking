@@ -425,11 +425,6 @@ footer {
   border-top: 1px solid var(--line);
 }
 
-footer ul {
-  display: contents;
-  list-style: none;
-}
-
 .links {
   display: flex;
   flex-wrap: wrap;

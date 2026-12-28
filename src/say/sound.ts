@@ -1,5 +1,6 @@
 import { APART, BACK_SPEED } from '../ways/flock';
 import { FALL } from '../ways/log';
+import { BACK_SPEED as SPIRAL_BACK_SPEED, SWALLOW } from '../ways/swallow';
 import type { WayName } from '../ways/way';
 
 /** What is heard: the count, for somebody who is out of the picture, and how they leave. */
@@ -21,10 +22,12 @@ export class Sounds {
   turn(way: WayName, leaving: boolean): void {
     if (way === 'crows') {
       this.#crows(leaving);
-      return;
+    } else if (way === 'spiral') {
+      this.#spiral(leaving);
+    } else {
+      this.#smoke();
+      if (leaving) this.#log(FALL.land / 1000);
     }
-    this.#smoke();
-    if (leaving) this.#log(FALL.land / 1000);
   }
 
   /** A cloud that comes out at once. */
@@ -49,6 +52,33 @@ export class Sounds {
         kind: 'bandpass',
       });
     }
+  }
+
+  /** Air that goes into a hole, higher and louder until it closes. Coming back, it opens and the air comes out. */
+  #spiral(leaving: boolean): void {
+    const { from, gone, still } = SWALLOW;
+    const seconds = (gone - from) / 1000 / (leaving ? 1 : SPIRAL_BACK_SPEED);
+    const wait = leaving ? from / 1000 : (still - gone) / 1000 / SPIRAL_BACK_SPEED;
+    const [low, high] = [190, 2400];
+    const [first, last] = leaving ? [low, high] : [high, low];
+    this.#hiss({
+      wait,
+      seconds,
+      volume: 0.6,
+      from: first,
+      to: last,
+      kind: 'bandpass',
+      rising: leaving,
+    });
+    this.#tone({ wait, seconds, volume: 0.3, from: first / 3, to: last / 3, rising: leaving });
+    // The hole closes, or opens.
+    this.#tone({
+      wait: leaving ? wait + seconds : wait,
+      seconds: 0.25,
+      volume: 0.6,
+      from: 150,
+      to: 42,
+    });
   }
 
   /** Many wings, and some of them call. */
@@ -166,6 +196,8 @@ interface Note {
   readonly volume: number;
   readonly from: number;
   readonly to: number;
+  /** From nothing to its volume, and not the other way around. */
+  readonly rising?: boolean;
 }
 
 function slide(pitch: AudioParam, { wait, seconds, from, to }: Note, sound: AudioContext): void {
@@ -174,11 +206,12 @@ function slide(pitch: AudioParam, { wait, seconds, from, to }: Note, sound: Audi
   pitch.exponentialRampToValueAtTime(to, start + seconds);
 }
 
-function fade({ wait, seconds, volume }: Note, sound: AudioContext): GainNode {
+function fade({ wait, seconds, volume, rising }: Note, sound: AudioContext): GainNode {
   const start = sound.currentTime + wait;
   const loud = sound.createGain();
-  loud.gain.setValueAtTime(volume, start);
-  loud.gain.exponentialRampToValueAtTime(0.001, start + seconds);
+  const NOTHING = 0.001;
+  loud.gain.setValueAtTime(rising ? NOTHING : volume, start);
+  loud.gain.exponentialRampToValueAtTime(rising ? volume : NOTHING, start + seconds);
   loud.connect(sound.destination);
   return loud;
 }

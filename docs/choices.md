@@ -196,6 +196,21 @@ for the middle frame of the crows, and 28 to 64 for the smoke, which takes 20 wh
 - The sounds are made by the browser, and nobody heard them yet.
 - The drawn person of the tests has no face, so nothing automatic looks at the eyes in a call.
 
+## Leaving: swallowed by a spiral
+
+The whole picture turns around one eye, and the person is pulled into it, body and all, in long arms that go around. The hole closes and the room swings back into its place. When they come back it is
+the same from the end: the hole opens and the spiral gives them back, with the same blink as the crows. It turns around the right eye of the picture, and around the middle of the head when no eyes were found.
+
+One program paints it all from two pictures, the room and the person: for each point it looks for what came there from further away. The person cannot be seen after the hole closes, because from that moment
+the program does not paint them. Whoever is cut by the edge of the picture goes on outside of it, or a straight line would be seen where they end.
+
+It needs graphics, as the smoke. Without them, or without a cut, the person fades.
+
+**Limits:**
+
+- It was seen with a drawn person, and the sound was heard by nobody.
+- The computer was too busy to say how long a frame takes. At the same moment it took between once and twice what the smoke does.
+
 ## Getting the picture into the call
 
 `getUserMedia` is replaced in the page, as [jutsucam](https://github.com/KASOGIT/jutsucam) (MIT) does, with
