@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, type FrameLocator, type Page, type Worker } from '@playwright/test';
 import { STOP } from '../../src/extension/messages';
 import { TEXTS } from '../../src/extension/texts';
@@ -838,6 +839,66 @@ test('the panel can be hidden, and shown with the button of the extension', asyn
   await expect(call.locator('iframe')).toBeHidden();
   await pressButton(call);
   await expectToSay(call, texts.first);
+});
+
+test('they can film how they leave, with its sound, and save it', async ({ call }) => {
+  await getReady(call);
+  await press(call, texts.film);
+  await expect(panelOf(call).getByRole('button', { name: texts.stopFilm })).toBeVisible({
+    timeout: 30_000,
+  });
+  // What it sees first is them, and what it sees last is their room. Until they leave there is no sound, and that is part of
+  // the film too.
+  await call.waitForTimeout(6_000);
+  await vanish(call);
+  await see(call, { seal: false });
+  await call.waitForTimeout(3_000);
+  await press(call, texts.stopFilm);
+  // As many times as they want, and pressing it twice does not start another one.
+  for (let i = 0; i < 2; i++) {
+    const again = call.waitForEvent('download');
+    await press(call, texts.saveFilm);
+    await again;
+  }
+  const saved = call.waitForEvent('download');
+  await press(call, texts.saveFilm);
+  const file = await saved;
+  // What follows needs to know how long it is, and a WebM of Chrome does not say it.
+  expect(file.suggestedFilename()).toBe('vanish.mp4');
+  await expect(panelOf(call).getByRole('button', { name: texts.film })).toBeVisible();
+  const film = readFileSync(await file.path()).toString('base64');
+  const { size, faces, last, heard } = await call.evaluate(async (film) => {
+    const data = await (await fetch(`data:video/mp4;base64,${film}`)).blob();
+    const video = document.createElement('video');
+    video.muted = true;
+    video.src = URL.createObjectURL(data);
+    await new Promise((resolve) => (video.onloadeddata = resolve));
+    const look = async (at: number) => {
+      video.currentTime = at;
+      await new Promise((resolve) => (video.onseeked = resolve));
+      const pencil = new OffscreenCanvas(1280, 720).getContext('2d');
+      pencil?.drawImage(video, 0, 0, 1280, 720);
+      return [...(pencil?.getImageData(640, 190, 1, 1).data.subarray(0, 3) ?? [])];
+    };
+    const sound = await new AudioContext().decodeAudioData(await data.arrayBuffer());
+    const faces: { at: number; colour: number[] }[] = [];
+    for (let at = 0.1; at < video.duration - 0.3; at += 0.25) {
+      faces.push({ at, colour: await look(at) });
+    }
+    return {
+      size: [video.videoWidth, video.videoHeight],
+      faces,
+      last: await look(video.duration - 0.3),
+      heard: sound.getChannelData(0).findIndex((one) => Math.abs(one) > 0.05) / sound.sampleRate,
+    };
+  }, film);
+  expect(size).toEqual([1280, 720]);
+  expect(isFace(last), String(last)).toBe(false);
+  // They are seen for all of the time before they leave, and the smoke is heard when it covers them.
+  const left = faces.find(({ colour }) => !isFace(colour))?.at ?? 0;
+  expect(left).toBeGreaterThan(5);
+  // On a slow computer each picture is late. A sound that is not kept in its place is at the very beginning.
+  expect(Math.abs(heard - left)).toBeLessThan(2.5);
 });
 
 test('it can be turned off for every call, and on again', async ({ call }) => {

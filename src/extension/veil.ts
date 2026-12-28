@@ -1,4 +1,5 @@
-import { AGAIN, STOP, HELLO, UNCOVERED, type Answer, type Order, type Picture } from './messages';
+import { Film } from './film';
+import { AGAIN, HELLO, STOP, UNCOVERED, type Answer, type Order, type Picture } from './messages';
 
 /**
  * How long the engine can say nothing, or see nothing, in milliseconds. It says that it is alive much more often than
@@ -32,6 +33,9 @@ export class Veil {
   readonly #bare: WeakRef<MediaStreamTrack>[] = [];
   /** The newest one waits until the call stops those. */
   #isWaiting = false;
+  #film: Film | undefined;
+  /** What was filmed when nobody was there to get it. */
+  #kept: Answer | undefined;
 
   constructor() {
     window.addEventListener('message', ({ data, source }: MessageEvent<unknown>) => {
@@ -74,9 +78,11 @@ export class Veil {
         this.#camera = camera;
       }
       if (this.#camera === camera) this.#look(frame);
-      if (!this.#cover) return frame;
-      const seen = new VideoFrame(this.#cover, { timestamp: frame.timestamp });
-      frame.close();
+      const seen = this.#cover
+        ? new VideoFrame(this.#cover, { timestamp: frame.timestamp })
+        : frame;
+      if (this.#camera === camera) this.#film?.take(seen);
+      if (seen !== frame) frame.close();
       return seen;
     } catch (error) {
       console.warn('The cover was lost.', error);
@@ -130,10 +136,24 @@ export class Veil {
     if (order.say === 'alive') return;
     if (order.say === 'look') {
       this.#isAsked = true;
+      if (this.#kept) this.#giveFilm(this.#kept);
       return;
     }
     if (order.say === 'bye') {
       this.#drop();
+      return;
+    }
+    if (order.say === 'film') {
+      if (order.isOn) void this.#makeFilm();
+      else this.#film?.stop();
+      return;
+    }
+    if (order.say === 'loud') {
+      this.#film?.hear(order.way, order.leaving);
+      return;
+    }
+    if (order.say === 'hush') {
+      this.#film?.hush();
       return;
     }
     const before = this.#cover;
@@ -142,6 +162,41 @@ export class Veil {
         ? new VideoFrame(order.data, { ...order.init, transfer: [order.data] })
         : undefined;
     before?.close();
+  }
+
+  async #makeFilm(): Promise<void> {
+    const port = this.#port;
+    let film: Film | undefined;
+    try {
+      film = await Film.start();
+      // It stopped, or it was turned off, before it started.
+      if (this.#port !== port) {
+        film.made.catch(() => undefined);
+        film.stop();
+        return;
+      }
+      this.#film = film;
+      this.#say({ say: 'filming' });
+      const made = await film.made;
+      this.#giveFilm({
+        say: 'film',
+        film: { data: await made.arrayBuffer(), type: made.type },
+      });
+    } catch (error) {
+      console.warn('Nothing was filmed.', error);
+      if (this.#port === port) this.#say({ say: 'film' });
+    }
+    if (this.#film === film) this.#film = undefined;
+  }
+
+  /**
+   * If the engine stopped, it is for the one that comes after it. Until that one says something it can still go away
+   * without having heard anything, as when all is off.
+   */
+  #giveFilm(answer: Answer): void {
+    const isHeard = this.#port !== undefined && this.#silence !== undefined;
+    this.#kept = isHeard ? undefined : answer;
+    if (isHeard) this.#say(answer);
   }
 
   #say(answer: Answer, give: Transferable[] = []): void {
@@ -158,6 +213,7 @@ export class Veil {
     this.#port = undefined;
     this.#isAsked = this.#isBlind = false;
     this.#silence = undefined;
+    this.#film?.stop();
     this.#cover?.close();
     this.#cover = undefined;
   }
