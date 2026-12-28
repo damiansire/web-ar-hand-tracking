@@ -1,3 +1,4 @@
+import type { Size } from '../room/size';
 import { pickLanguage } from '../say/language';
 import { Sounds } from '../say/sound';
 import drawing from '../seal/seal.svg?raw';
@@ -107,6 +108,34 @@ function askForPhoto(hint: string): void {
   });
 }
 
+/** The one of another day, or a new one when there is none for a camera like this. */
+async function offerPhoto(shape: Size, otherwise: string): Promise<void> {
+  const change = changes;
+  const photo = await savedPhoto(shape);
+  if (changes !== change) return;
+  if (!photo) {
+    askForPhoto(otherwise);
+    return;
+  }
+  endRound();
+  show({
+    hint: texts.isSame,
+    photo,
+    now: true,
+    main: {
+      text: texts.same,
+      isSlow: true,
+      press: (click) => {
+        // From here on the page of the call gets this room, and until now it may have never seen it.
+        const why = attention.doubt(click);
+        if (why) find('.hint', HTMLElement).textContent = texts[why];
+        else start(photo);
+      },
+    },
+    retake: true,
+  });
+}
+
 async function takePhoto(): Promise<void> {
   endRound();
   ask({ wish: 'stop' });
@@ -153,12 +182,15 @@ function hear(news: News): void {
       news.picture.close();
       return;
     }
+    case 'camera':
+      void offerPhoto(news.shape, texts.first);
+      return;
     case 'photo': {
-      const { photo } = news;
+      const { photo, shape } = news;
       sounds?.done();
       const accept = () => {
         // It is only for the next call: this one goes on without it.
-        keepPhoto(photo).catch((error: unknown) => {
+        keepPhoto(photo, shape).catch((error: unknown) => {
           console.warn('The photo was not kept.', error);
         });
         start(photo);
@@ -202,7 +234,7 @@ function hear(news: News): void {
       if (news.leaving) sounds?.log(FALL.land / 1000);
       return;
     case 'turned':
-      askForPhoto(texts.turned);
+      void offerPhoto(news.shape, texts.turned);
   }
 }
 
@@ -243,29 +275,6 @@ window.addEventListener('message', ({ data, source, ports }: MessageEvent<unknow
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   isConnected = true;
   ask({ wish: 'connect', port, calm }, [port]);
-  void savedPhoto().then((photo) => {
-    if (hasFailed) return;
-    if (!photo) {
-      askForPhoto(texts.first);
-      return;
-    }
-    show({
-      hint: texts.isSame,
-      photo,
-      now: true,
-      main: {
-        text: texts.same,
-        isSlow: true,
-        press: (click) => {
-          // From here on the page of the call gets this room, and until now it may have never seen it.
-          const why = attention.doubt(click);
-          if (why) find('.hint', HTMLElement).textContent = texts[why];
-          else start(photo);
-        },
-      },
-      retake: true,
-    });
-  });
 });
 
 show({ hint: texts.noCamera });

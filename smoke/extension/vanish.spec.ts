@@ -257,6 +257,29 @@ test('the photo is kept for the next call, and can be taken again', async ({ cal
   await expectToSay(call, texts.isEmpty);
 });
 
+test('each shape of the picture has its own photo, because each call asks for its own', async ({
+  call,
+}) => {
+  await getReady(call);
+  await see(call, { person: false, turned: true });
+  await expectToSay(call, texts.turned);
+  await press(call, texts.takePhoto);
+  await expectToSay(call, texts.isEmpty);
+  await press(call, texts.empty);
+  await expectToSay(call, texts.looking);
+
+  // The photo of the first shape is still there, and then the one of the second.
+  await call.reload();
+  await join(call);
+  await expectToSay(call, texts.isSame);
+  await pressSame(call);
+  await expectToSay(call, texts.looking);
+  await see(call, { turned: true });
+  await expectToSay(call, texts.isSame);
+  await pressSame(call);
+  await expectToSay(call, texts.looking);
+});
+
 test('a click on a panel that nobody sees does not use the photo of another day', async ({
   call,
 }) => {

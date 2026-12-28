@@ -47,6 +47,12 @@ async function openWay(): Promise<LogAndSmoke | undefined> {
   }
 }
 
+async function meet(camera: Camera): Promise<void> {
+  const frame = await camera.next();
+  tell({ news: 'camera', shape: sizeOf(frame) });
+  frame.close();
+}
+
 async function preview(camera: Camera): Promise<void> {
   if (isPreviewing) return;
   isPreviewing = true;
@@ -70,11 +76,12 @@ async function takePhoto(camera: Camera): Promise<void> {
   // Whoever takes a photo waits for it, and whatever fails there is told later.
   opening.catch(() => undefined);
   const frame = await camera.next();
-  const { width, height } = sizeToCut(sizeOf(frame));
+  const shape = sizeOf(frame);
+  const { width, height } = sizeToCut(shape);
   const canvas = new OffscreenCanvas(width, height);
   canvas.getContext('2d', { willReadFrequently: true })?.drawImage(frame, 0, 0, width, height);
   frame.close();
-  tell({ news: 'photo', photo: await canvas.convertToBlob({ type: 'image/png' }) });
+  tell({ news: 'photo', photo: await canvas.convertToBlob({ type: 'image/png' }), shape });
 }
 
 async function start(camera: Camera, file: Blob): Promise<void> {
@@ -112,7 +119,7 @@ function grant(wish: Wish): Promise<void> | undefined {
       fail(new Error('The call shows its camera'));
     });
     isCalm = wish.calm;
-    return undefined;
+    return meet(camera);
   }
   if (!camera) return undefined;
   if (wish.wish === 'preview') {
