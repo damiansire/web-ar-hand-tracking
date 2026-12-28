@@ -1,4 +1,4 @@
-# web-ar-hand-tracking
+# Vamoose
 
 **Do a hand seal in a video call and vanish. The others see your empty room.**
 
@@ -48,8 +48,7 @@ read, how the person is cut out and how the picture gets into the call, with wha
 
 ## Before this
 
-This repository was an augmented reality demo with figures that followed your hand. The product has no name
-yet, so it keeps the name of the demo. The demo is complete in the tag
+This repository was an augmented reality demo with figures that followed your hand, and it keeps the name of that demo. The demo is complete in the tag
 [`hand-tracking-demo`](https://github.com/damiansire/web-ar-hand-tracking/tree/hand-tracking-demo).
 
 ## License

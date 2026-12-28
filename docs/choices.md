@@ -6,6 +6,19 @@ Measured on 2026-12-27, on Windows 11 with an i7-12700H, an Intel Iris Xe and an
 Chrome 159. The Iris Xe stands for the graphics of an ordinary computer; the processor is a fast one, so an ordinary computer will be slower. The videos are public ones and are not here because
 they show people.
 
+## The name: Vamoose
+
+An informal English word for going away in a hurry, which comes from the Spanish "vamos". What goes after it in the store, "vanish from your camera in a call", says what happens: nobody leaves the call, and
+they can still be heard.
+
+A name was looked for in the 423,771 addresses that the [Chrome Web Store lists](https://chromewebstore.google.com/sitemap), also in Japanese letters, on GitHub and in the web, on 2026-12-29. Two were dropped because of what was found:
+
+- **Poofed:** [Poof: Vanish on Video Calls](https://chromewebstore.google.com/detail/onoccpelgmddceblikenidmgkbkhldhg) does almost the same.
+- **Kawarimi,** which is what ninjas in stories do when they leave a log in their place: there is already a program for video calls with that name, with the same seal, and the word makes people think of one series.
+
+**Limits:** a bus company, a safety plan for families and a finance app are called Vamoose too, and will be found first. There are registered marks with that name for travel publications and for the bus company, and an old one for software is listed as dead; no register was searched. The list of the store
+cuts long names, so one that has the word at the end would not be seen.
+
 ## Reading the seal: a detector that looks at the picture
 
 The seal is the tiger: both hands together, index and middle fingers up, the rest interlocked. Ten people

@@ -83,7 +83,7 @@ export class FilmButtons {
     if (!this.#film) return;
     const link = document.createElement('a');
     link.href = URL.createObjectURL(this.#film);
-    link.download = this.#film.type.startsWith('video/mp4') ? 'vanish.mp4' : 'vanish.webm';
+    link.download = this.#film.type.startsWith('video/mp4') ? 'vamoose.mp4' : 'vamoose.webm';
     link.click();
     // The browser needs it until it has read all of it, and does not say when.
     setTimeout(() => {
