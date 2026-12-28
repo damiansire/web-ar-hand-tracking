@@ -68,6 +68,19 @@ like a phone. Before, it was under 1 and up to 4. In the extension it is in a wo
 says that its pixels are turned, or Chrome keeps the picture of the page in the graphics card, as one of 1920x1080, it is done as before: copying that one
 stopped the page for 46 to 104 ms each time.
 
+**Through the whole extension, with people.** On 2026-12-29, in Chromium 161, the videos were the camera of a page at the address of Meet that sends its own
+camera to itself, so what was looked at is what the others would get. In front of the photo of a drawn room:
+
+| What was played                                            | What happened                                           |
+| ---------------------------------------------------------- | ------------------------------------------------------- |
+| 9 people doing the seal 16 times, in crows or a spiral     | They left 16 times and came back 16 times               |
+| The same, while they were gone                             | The others got the room each time that it was looked at |
+| The 72 minutes of people who talk with their hands         | Nobody left. The longest false start got to 38%         |
+| Somebody doing the seal after 24 minutes of others talking | It worked in 2 of 3                                     |
+
+The one that did not work was when the computer had no memory left: see the limits of [the way into the call](#getting-the-picture-into-the-call). The shortest seal, of 1.05 seconds, is at
+the limit: in two other runs it got to 81% and to 91%, and did not count. With two more calls and other heavy programs at the same time, the others took up to 4 seconds.
+
 **Limits:**
 
 - The rule was picked with these same videos, and the model may have been trained with some of these people. Both make 15 of 15 look better than it will be.
@@ -208,7 +221,7 @@ It needs graphics, as the smoke. Without them, or without a cut, the person fade
 
 **Limits:**
 
-- It was seen with a drawn person, and the sound was heard by nobody.
+- It was seen with a drawn person and with the people of the videos, and the sound was heard by nobody.
 - The computer was too busy to say how long a frame takes. At the same moment it took between once and twice what the smoke does.
 
 ## Getting the picture into the call
@@ -278,6 +291,9 @@ the seal brought them back from there. That was in Chromium without a window, an
 - A camera of 30 frames gives 33 ms to each one, so some are going to be skipped while they leave.
 - On the RTX 3060, which was also drawing the desktop, some answers took more than a second when the way into the call was measured, and in one of 16 runs one
   reading of the seal took 10 seconds. That was before copying the picture from memory. A busy graphics card gives times like those, but nobody saw what it was doing then.
+- Once, with five browsers at work on this computer, the page of a call grew to 9 GB and Chrome's process for the graphics to 12, until the computer had no memory left. It did not
+  happen in 14 more calls, also with the same programs and the graphics card over 90%: there the page went up to 575 MB for some seconds and came back to 150. The camera of that call was a canvas that played a
+  video, which a real camera is not, but nobody could prove that it was to blame.
 - What is painted still needs the graphics card: when it is busy with something else, leaving and coming back are slower and less smooth.
 - The sound of the log is heard by the person from their own speakers, and nobody checked that the microphone does not send it to the call.
 - If the shape of the picture changes when somebody is gone, the room is seen with the shape of before until they come back.
@@ -305,6 +321,13 @@ The panel does not offer to turn it off to whoever is gone, because they would b
 
 The camera goes through the extension also when it is off: the page of the call takes its way of opening the camera at the very beginning, before it can be known. Nothing looks at the pictures.
 If it cannot be known whether it is off, it is off. Where there is no call, the button turns it on and nothing else. After a failure, "Start again" turns it on too.
+
+## The page in Safari
+
+On 2026-12-29 the page was opened in WebKit 27.2, the engine of Safari, on a Mac of GitHub and with a drawn camera. The models arrive, the photo is taken, the seal is read, and the drawn person leaves and comes back, also
+broken up into crows. That Mac has no graphics, so nobody saw the smoke nor the spiral there: the person fades, which is what has to happen.
+
+**Limits:** nobody tried it in Safari itself, with a real camera, nor on an iPhone. The extension is not for Safari, which does not have what puts the picture into the call.
 
 ## Drawing: WebGL2, without a library
 
