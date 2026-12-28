@@ -13,6 +13,8 @@ declare global {
     noises: number;
     /** How many pictures the page gave to the model. */
     looks: number;
+    /** For `holdGraphics`. */
+    areGraphicsReady?: boolean;
     /** From now on, the clock of the page goes this many times faster. */
     setSpeed: (speed: number) => void;
   }
@@ -163,12 +165,11 @@ const lastPainted = (page: Page, x: number, y: number) =>
   );
 
 /**
- * Does the seal, and waits for something almost white here. Only the window of the room is. Everything goes slowly
- * from the moment when the circle closes, before they turn: on a slow machine the first painting of the smoke can
- * stop the page for longer than the smoke is there.
+ * Everything goes slowly from the moment when the circle closes, before they turn: on a slow machine the first
+ * painting can stop the page for longer than what has to be seen is there.
  */
-async function sealUntilSmoke(page: Page, turned: string, x = 640, y = 190): Promise<void> {
-  await page.evaluate(() => {
+const slowDownWhenSealed = (page: Page) =>
+  page.evaluate(() => {
     const ring = document.querySelector<SVGElement>('.ring');
     if (!ring) throw new Error('No ring');
     const watch = new MutationObserver(() => {
@@ -178,6 +179,10 @@ async function sealUntilSmoke(page: Page, turned: string, x = 640, y = 190): Pro
     });
     watch.observe(ring, { attributeFilter: ['style'] });
   });
+
+/** Does the seal, and waits for something almost white here. Only the window of the room is. */
+async function sealUntilSmoke(page: Page, turned: string, x = 640, y = 190): Promise<void> {
+  await slowDownWhenSealed(page);
   await see(page, { seal: true });
   await expect(page.getByText(turned)).toBeVisible({ timeout: 30_000 });
   await expect
@@ -271,6 +276,62 @@ test('the seal makes the person vanish, and brings them back', async ({ page, ba
   await expect(page.getByText(texts.cameraOff)).toBeVisible();
   await expectAllOff(page);
   expect(problems).toEqual([]);
+});
+
+test('the person can break up into crows, and choose another way for the next time', async ({
+  page,
+}) => {
+  await fakeCamera(page);
+  await page.goto('./');
+  await getReady(page);
+  await page.getByText(texts.ways.crows, { exact: true }).click();
+  const glass = [200, 200] as const;
+  const [red, green, blue] = await colourAt(page, ...glass);
+  /** The window of the room, which is almost white, is seen red. */
+  const expectRed = async (turned: string) => {
+    await expect
+      .poll(
+        async () => {
+          const [red, green] = await colourAt(page, ...glass);
+          return red > green * 2;
+        },
+        { intervals: [50], timeout: 30_000 },
+      )
+      .toBe(true);
+    await page.evaluate(() => {
+      window.setSpeed(1);
+    });
+    await expect(page.getByText(turned)).toBeVisible();
+  };
+  await slowDownWhenSealed(page);
+  await see(page, { seal: true });
+  await expectRed(texts.gone);
+  await expectFace(page, false);
+  await expectLog(page, false);
+  // The wings and the voices of the crows.
+  expect(await page.evaluate(() => window.noises)).toBeGreaterThan(20);
+
+  // Whoever is gone comes back as they left.
+  await page.getByText(texts.ways.smoke, { exact: true }).click();
+  await see(page, { seal: false });
+  await page.waitForTimeout(3_000);
+  // Nothing of it is left in the room.
+  const after = await colourAt(page, ...glass);
+  [red, green, blue].forEach((part, i) => {
+    expect(Math.abs(part - (after[i] ?? 0))).toBeLessThan(12);
+  });
+  await untilHandsDown(page);
+  await slowDownWhenSealed(page);
+  await see(page, { seal: true });
+  await expectRed(texts.back);
+  await expectFace(page, true);
+  await expect(page.locator('canvas')).toBeHidden();
+
+  await see(page, { seal: false });
+  await untilHandsDown(page);
+  await sealUntilSmoke(page, texts.gone);
+  await expectLog(page, true);
+  await expectFace(page, false);
 });
 
 test('another photo can be taken at any moment, also by somebody who is gone', async ({ page }) => {
@@ -436,27 +497,56 @@ test('empty pictures of the camera are not hands that went down', async ({ page 
   await expectFace(page, false);
 });
 
-test('can be ended while the graphics get ready', async ({ page, baseURL }) => {
-  const problems = watchProblems(page, baseURL);
-  await fakeCamera(page);
-  await page.addInitScript(() => {
-    // The browser of the tests cannot say that a program is not ready, so here it always says that.
-    const NOT_READY = 'KHR_parallel_shader_compile';
+/** The browser of the tests cannot say that a program is not ready, so here it says that until `areGraphicsReady`. */
+const holdGraphics = (page: Page) =>
+  page.addInitScript(() => {
+    const [NOT_READY, READY] = ['KHR_parallel_shader_compile', 0x91b1];
     window.OffscreenCanvas = class extends OffscreenCanvas {
       override getContext(kind: string, options?: unknown): never {
         const gl = super.getContext(kind as 'webgl2', options);
         if (kind !== 'webgl2' || !gl) return gl as never;
         const extension = gl.getExtension.bind(gl) as (name: string) => unknown;
+        const parameter = gl.getProgramParameter.bind(gl);
         return Object.assign(gl, {
           getExtension: (name: string) =>
-            name === NOT_READY ? { COMPLETION_STATUS_KHR: 0x91b1 } : extension(name),
-          getProgramParameter: () => false,
+            name === NOT_READY ? { COMPLETION_STATUS_KHR: READY } : extension(name),
+          getProgramParameter: (program: WebGLProgram, name: number) =>
+            window.areGraphicsReady
+              ? name === READY || (parameter(program, name) as unknown)
+              : false,
         }) as never;
       }
     };
-    // It gives up after a while, and here only the button may end it.
+    // It gives up after a while, and here only the test may end it.
     AbortSignal.timeout = () => new AbortController().signal;
   });
+
+test('another way can be chosen while the first one gets ready', async ({ page }) => {
+  await fakeCamera(page);
+  await holdGraphics(page);
+  await page.goto('./');
+  await takePhoto(page);
+  await press(page, texts.empty);
+  // By now the models are there, and only the graphics are missing.
+  await page.waitForTimeout(4_000);
+  await expect(page.getByText(texts.loading)).toBeVisible();
+  await page.getByText(texts.ways.crows, { exact: true }).click();
+  await page.evaluate(() => {
+    window.areGraphicsReady = true;
+  });
+  await expect(page.getByText(texts.looking)).toBeVisible();
+  await see(page, { seal: true });
+  await expect(page.getByText(texts.gone)).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(3_000);
+  // The smoke would have left it.
+  await expectLog(page, false);
+  await expectFace(page, false);
+});
+
+test('can be ended while the graphics get ready', async ({ page, baseURL }) => {
+  const problems = watchProblems(page, baseURL);
+  await fakeCamera(page);
+  await holdGraphics(page);
   await page.goto('./');
   await takePhoto(page);
   await press(page, texts.empty);

@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { WAYS } from '../ways/way';
 import { Sounds } from './sound';
 
 afterEach(() => {
@@ -12,7 +13,12 @@ function fakeSound() {
     setValueAtTime: vi.fn(),
     exponentialRampToValueAtTime: vi.fn(),
   });
-  const node = () => ({ gain: part(), frequency: part(), connect: (next: unknown) => next });
+  const node = () => ({
+    gain: part(),
+    frequency: part(),
+    Q: part(),
+    connect: (next: unknown) => next,
+  });
   const source = () => {
     const made = { ...node(), start: vi.fn(), stop: vi.fn(), addEventListener: vi.fn() };
     sources.push(made);
@@ -33,11 +39,10 @@ function fakeSound() {
   return sources;
 }
 
-it('does not let the log be heard once it is hushed', () => {
+it.each(WAYS)('nothing of "%s" is heard once it is hushed', (way) => {
   const sources = fakeSound();
   const sounds = new Sounds();
-  sounds.smoke();
-  sounds.log(0.96);
+  sounds.turn(way, true);
   expect(sources.length).toBeGreaterThan(1);
   for (const { stop } of sources) expect(stop).toHaveBeenCalledTimes(1);
 

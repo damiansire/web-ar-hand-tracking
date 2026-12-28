@@ -1,13 +1,14 @@
 import type { Size } from '../room/size';
-import { FADING, mixAt, type Pencil, type Times, type Way } from '../room/vanish';
+import { FADING, mixAt, type Pencil, type Seeing, type Times } from '../room/vanish';
 import barkProgram from './bark.frag?raw';
-import { findBody, type Body, type Point } from './body';
+import { findBody, shrink, type Body, type Point } from './body';
 import { Paint } from './gl';
 import { lightOf, type Light } from './light';
 import logProgram from './log.frag?raw';
 import { FALL, placeLog, poseAt, REST, type Log } from './log';
 import smokeProgram from './smoke.frag?raw';
 import { burst, COVERED, dust, floated, MOST, puffAt, type Puff } from './smoke';
+import type { LoudWay, WayOptions } from './way';
 
 /** With more pixels it takes longer, and is sharper than what the camera gives around it. */
 const PIXELS = 960 * 540;
@@ -25,7 +26,8 @@ const VIEW = { left: -1.5, bottom: -0.5, right: 2, over: 0.5 };
 const LOG_PIXELS = 900;
 
 /** They leave in a cloud of smoke, and a log falls where they were. In another cloud, they are back. */
-export class LogAndSmoke implements Way {
+export class LogAndSmoke implements LoudWay {
+  readonly name = 'smoke';
   readonly #isCalm: boolean;
   readonly #random: () => number;
   readonly #canvas = new OffscreenCanvas(1, 1);
@@ -33,7 +35,7 @@ export class LogAndSmoke implements Way {
   readonly #programs: { readonly bark: Paint; readonly log: Paint; readonly smoke: Paint };
   /** What the log looks like, from the moment when it is first seen. */
   #logPicture: OffscreenCanvas | undefined;
-  readonly #small = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+  readonly #small = new OffscreenCanvas(1, 1);
   #puffs: Puff[] = [];
   #log: Log | undefined;
   #light: Light = { colour: [1, 1, 1], side: 0 };
@@ -43,7 +45,7 @@ export class LogAndSmoke implements Way {
   #isLoud = false;
 
   /** Fails when the computer has no graphics for it, and then somebody has to leave in another way. */
-  constructor({ calm = false, random = Math.random } = {}) {
+  constructor({ calm = false, random = Math.random }: WayOptions = {}) {
     this.#isCalm = calm;
     this.#random = random;
     // Without a graphics card it would take longer to paint than to happen.
@@ -57,7 +59,6 @@ export class LogAndSmoke implements Way {
     };
   }
 
-  /** Whether the last one who turned did it with smoke, a log that falls and sound. If not, they fade. */
   get isLoud(): boolean {
     return this.#isLoud;
   }
@@ -66,7 +67,6 @@ export class LogAndSmoke implements Way {
     return this.#isLoud ? COVERED : FADING;
   }
 
-  /** Waits until all can be painted, without stopping the page. Fails when `signal` says that it is enough. */
   async open(signal: AbortSignal): Promise<void> {
     while (!Object.values(this.#programs).every((program) => program.isReady())) {
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -87,7 +87,7 @@ export class LogAndSmoke implements Way {
     return 0.007 * Math.exp(-11 * after) * Math.sin(after * 2 * Math.PI * 14);
   }
 
-  turn(leaving: boolean, { room, person }: Parameters<Way['turn']>[1], now: number): void {
+  turn(leaving: boolean, { room, person }: Seeing, now: number): void {
     this.#leaving = leaving;
     this.#since = now;
     // The graphics can stop at any moment. Then they fade, and only a log that was already there is seen.
@@ -96,13 +96,13 @@ export class LogAndSmoke implements Way {
     if (isLost && leaving) this.#log = undefined;
     if (isLost) return;
     const wide = room.width / room.height;
-    let body = person ? findBody(this.#shrink(person), COLUMNS) : [];
+    let body = person ? findBody(shrink(this.#small, person, COLUMNS), COLUMNS) : [];
     // Without a cut the whole picture changes, and all of it has to be covered.
     if (body.length === 0) body = grid(0, wide, 0, 1);
     if (leaving) {
       this.#log = placeLog(body);
       this.#logPicture = undefined;
-      this.#light = lightOf(this.#shrink(room), COLUMNS, this.#log.foot.x / wide);
+      this.#light = lightOf(shrink(this.#small, room, COLUMNS), COLUMNS, this.#log.foot.x / wide);
     } else if (this.#log) {
       // Whoever comes back may not be where they were, and the log has to be covered too.
       const { foot, tall, radius } = this.#log;
@@ -229,16 +229,6 @@ export class LogAndSmoke implements Way {
       fours: { puffs: puffs.flatMap(({ x, y, radius, eaten }) => [x, y, radius, eaten]) },
     });
     pencil.drawImage(this.#canvas, 0, 0, width, height);
-  }
-
-  #shrink(picture: ImageBitmap): Uint8ClampedArray {
-    const small = this.#small;
-    if (!small) throw new Error('No canvas');
-    const rows = Math.max(1, Math.round((COLUMNS * picture.height) / picture.width));
-    small.canvas.width = COLUMNS;
-    small.canvas.height = rows;
-    small.drawImage(picture, 0, 0, COLUMNS, rows);
-    return small.getImageData(0, 0, COLUMNS, rows).data;
   }
 
   /** Changing its size erases it, and what is painted covers all of it anyway. */
