@@ -375,7 +375,34 @@ test('when the graphics stop they vanish anyway', async ({ page }) => {
   expect(await page.evaluate(() => window.noises)).toBe(0);
 });
 
+/** As in a browser that cannot read the camera from memory, and asks the graphics for each picture. */
+const onlyGraphics = (page: Page) =>
+  page.addInitScript(() => {
+    Object.assign(window, { VideoFrame: undefined });
+  });
+
+test('a graphics card that is busy with something else does not hold up the seal', async ({
+  page,
+}) => {
+  await fakeCamera(page);
+  await page.addInitScript(() => {
+    const make = window.createImageBitmap.bind(window) as (
+      ...given: unknown[]
+    ) => Promise<ImageBitmap>;
+    window.createImageBitmap = async (...given: unknown[]) => {
+      if (given[0] instanceof HTMLVideoElement) await new Promise((r) => setTimeout(r, 2_000));
+      return make(...given);
+    };
+  });
+  await page.goto('./');
+  await getReady(page);
+  await see(page, { seal: true });
+  await expect(page.getByText(texts.gone)).toBeVisible({ timeout: 15_000 });
+  await expectLog(page, true);
+});
+
 test('whoever is gone stays gone when the browser loses what it painted', async ({ page }) => {
+  await onlyGraphics(page);
   await fakeCamera(page);
   await page.goto('./');
   await getReady(page);
@@ -411,30 +438,36 @@ test('whoever is gone stays gone when the browser loses what it painted', async 
   await expectFace(page, true);
 });
 
-test('empty pictures of the camera are not hands that went down', async ({ page }) => {
-  await fakeCamera(page);
-  await page.goto('./');
-  await getReady(page);
-  await see(page, { seal: true });
-  await expect(page.getByText(texts.gone)).toBeVisible({ timeout: 15_000 });
-  // As in Chrome while its graphics start again. They still hold the seal.
-  await page.evaluate(() => {
-    const make = window.createImageBitmap.bind(window) as (
-      ...given: unknown[]
-    ) => Promise<ImageBitmap>;
-    let left = 4;
-    window.createImageBitmap = (...given: unknown[]) =>
-      given[0] instanceof HTMLVideoElement && left-- > 0
-        ? make(new ImageData(416, 234))
-        : make(...given);
+for (const from of ['the graphics', 'memory']) {
+  test(`empty pictures of the camera from ${from} are not hands that went down`, async ({
+    page,
+  }) => {
+    if (from === 'the graphics') await onlyGraphics(page);
+    await fakeCamera(page);
+    await page.goto('./');
+    await getReady(page);
+    await see(page, { seal: true });
+    await expect(page.getByText(texts.gone)).toBeVisible({ timeout: 15_000 });
+    // As in Chrome while its graphics start again. They still hold the seal.
+    await page.evaluate(() => {
+      const make = window.createImageBitmap.bind(window) as (
+        ...given: unknown[]
+      ) => Promise<ImageBitmap>;
+      let left = 4;
+      window.createImageBitmap = (...given: unknown[]) => {
+        const [picture] = given;
+        const isCamera = picture instanceof HTMLVideoElement || picture instanceof ImageData;
+        return isCamera && left-- > 0 ? make(new ImageData(416, 234)) : make(...given);
+      };
+    });
+    // Enough for the same seal to count again, also on a slow machine.
+    const before = await page.evaluate(() => window.looks);
+    await page.waitForFunction((before) => window.looks >= before + 10, before);
+    await page.waitForTimeout(3_000);
+    await expect(page.getByText(texts.gone)).toBeVisible();
+    await expectFace(page, false);
   });
-  // Enough for the same seal to count again, also on a slow machine.
-  const before = await page.evaluate(() => window.looks);
-  await page.waitForFunction((before) => window.looks >= before + 10, before);
-  await page.waitForTimeout(3_000);
-  await expect(page.getByText(texts.gone)).toBeVisible();
-  await expectFace(page, false);
-});
+}
 
 test('can be ended while the graphics get ready', async ({ page, baseURL }) => {
   const problems = watchProblems(page, baseURL);
