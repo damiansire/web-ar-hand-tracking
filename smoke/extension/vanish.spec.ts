@@ -103,11 +103,12 @@ const colourAt = async (call: Page, x: number, y: number) =>
 const isFace = (colour: readonly number[]) =>
   SKIN.every((part, i) => Math.abs(part - (colour[i] ?? 0)) < 30);
 
-/** On a busy computer, what is sent can take some seconds to arrive. */
-const expectFace = (call: Page, isThere: boolean) =>
-  expect
-    .poll(async () => isFace(await colourAt(call, 640, 190)), { timeout: 15_000 })
-    .toBe(isThere);
+/**
+ * On a busy computer, what is sent can take some seconds to arrive. To see them again there is less time: when nobody tells
+ * the page of the call that the engine failed, it gives the camera back alone after 20 seconds, and that would pass.
+ */
+const expectFace = (call: Page, isThere: boolean, timeout = isThere ? 15_000 : 30_000) =>
+  expect.poll(async () => isFace(await colourAt(call, 640, 190)), { timeout }).toBe(isThere);
 
 /** What is behind their head. */
 const WALL = [141, 151, 165];
@@ -120,7 +121,7 @@ const expectWall = (call: Page) =>
         const colour = await colourAt(call, 640, 190);
         return WALL.every((part, i) => Math.abs(part - (colour[i] ?? 0)) < 15);
       },
-      { timeout: 15_000 },
+      { timeout: 30_000 },
     )
     .toBe(true);
 
@@ -165,7 +166,8 @@ async function takePhoto(call: Page): Promise<void> {
   await see(call, { person: true });
   await press(call, texts.empty);
   await expectToSay(call, texts.looking);
-  await expectFace(call, true);
+  // Nothing covers the camera yet.
+  await expectFace(call, true, 30_000);
 }
 
 async function vanish(call: Page): Promise<void> {
@@ -937,6 +939,8 @@ test('the panel can be hidden, and shown with the button of the extension', asyn
 });
 
 test('they can film how they leave, with its sound, and save it', async ({ call }) => {
+  // Each look at the film reads it from far behind, and on a busy computer it can take more than what the others have.
+  test.setTimeout(180_000);
   await getReady(call);
   await press(call, texts.film);
   await expect(panelOf(call).getByRole('button', { name: texts.stopFilm })).toBeVisible({
@@ -961,8 +965,8 @@ test('they can film how they leave, with its sound, and save it', async ({ call 
   // What follows needs to know how long it is, and a WebM of Chrome does not say it.
   expect(file.suggestedFilename()).toBe('vamoose.mp4');
   await expect(panelOf(call).getByRole('button', { name: texts.film })).toBeVisible();
-  const film = readFileSync(await file.path()).toString('base64');
-  const { size, faces, last, heard } = await call.evaluate(async (film) => {
+  const given = { film: readFileSync(await file.path()).toString('base64'), skin: SKIN };
+  const { size, left, last, heard } = await call.evaluate(async ({ film, skin }) => {
     const data = await (await fetch(`data:video/mp4;base64,${film}`)).blob();
     const video = document.createElement('video');
     video.muted = true;
@@ -976,21 +980,23 @@ test('they can film how they leave, with its sound, and save it', async ({ call 
       return [...(pencil?.getImageData(640, 190, 1, 1).data.subarray(0, 3) ?? [])];
     };
     const sound = await new AudioContext().decodeAudioData(await data.arrayBuffer());
-    const faces: { at: number; colour: number[] }[] = [];
-    for (let at = 0.1; at < video.duration - 0.3; at += 0.25) {
-      faces.push({ at, colour: await look(at) });
-    }
+    const isSeen = async (at: number) => {
+      const colour = await look(at);
+      return skin.every((part, i) => Math.abs(part - (colour[i] ?? 0)) < 30);
+    };
+    // Not in larger steps: a log that falls through the smoke has almost the colour of a face.
+    let left = 0.1;
+    while (left < video.duration - 0.3 && (await isSeen(left))) left += 0.25;
     return {
       size: [video.videoWidth, video.videoHeight],
-      faces,
+      left,
       last: await look(video.duration - 0.3),
       heard: sound.getChannelData(0).findIndex((one) => Math.abs(one) > 0.05) / sound.sampleRate,
     };
-  }, film);
+  }, given);
   expect(size).toEqual([1280, 720]);
   expect(isFace(last), String(last)).toBe(false);
   // They are seen for all of the time before they leave, and the smoke is heard when it covers them.
-  const left = faces.find(({ colour }) => !isFace(colour))?.at ?? 0;
   expect(left).toBeGreaterThan(5);
   // On a slow computer each picture is late. A sound that is not kept in its place is at the very beginning.
   expect(Math.abs(heard - left)).toBeLessThan(2.5);
