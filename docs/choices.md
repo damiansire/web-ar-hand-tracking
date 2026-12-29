@@ -388,12 +388,16 @@ was seen twice, and the last pictures were the camera, pixel by pixel.
 [WCAG](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html) allows three. Now the light of the water that falls stays near the one of the wall behind it, and nearer the whiter the wall is, so what tells one from the other is its colour. The lines of light stay in their place
 while the water runs through them. The dark line of an edge and the light of a lamp can be strong, because they are so thin that they change little of the light that is seen there. Where drops are many, there is less of that lamp.
 
+**What is seen through the water also has a limit.** The waves move the room that is behind them, and each drop took away the edge of what was there and gave it back. With wide stripes in black and white, a quarter of a window had 5 flashes in a second, leaving, and
+3.5 coming back. Now the light of the room can only change a little when it is bent, and behind the drops it is almost as sharp as it is, or narrow stripes, as the ones of a blind, had 5 too. On a plain wall the water looks the same.
+
 | In the worst window, in any second, on 2026-12-29             | Before, leaving | Before, coming back | Now, leaving | Now, coming back |
 | ------------------------------------------------------------- | --------------- | ------------------- | ------------ | ---------------- |
-| Flashes of a quarter of it, in a light room                   | 7               | 4.5                 | 3            | 2                |
+| Flashes of a quarter of it, in a light room                   | 7               | 4.5                 | 2.5          | 2                |
 | The same, in a dark room                                      | 3               | 2                   | 1            | 0.5              |
-| The same, in a white room                                     | not counted     | not counted         | 3            | 2.5              |
-| How much of it flashes more than three times, in a light room | 95%             | 63%                 | 14%          | 6%               |
+| The same, in a white room                                     | not counted     | not counted         | 2.5          | 1.5              |
+| The same, with wide stripes in black and white                | not counted     | not counted         | 2.5          | 1.5              |
+| How much of it flashes more than three times, in a light room | 95%             | 63%                 | 11%          | 2%               |
 
 It was counted on what is painted at 1024x768, 60 times for each second, with a drawn person in the middle and another one very near. Each square of 8 pixels has its own flashes, which is the strict way to read the rule: up and down by a tenth of the light of white, with the darker one
 under 0.8. The window is 344x256, and the limit is a quarter of it with more than three. Now it was also counted with two different lucks. The most is what the table has. It was counted with a program of our own, and not with the tools that certify a video.
@@ -411,6 +415,7 @@ It needs graphics, as the spiral. Without them, or without a cut, the person fad
 - It was seen with a drawn person, in the middle, to one side, upright and so close that the head is out of the picture. With people, not yet.
 - In front of a plain wall there is little to bend, and the water is seen by its edge, its lights and its colour.
 - Whoever moved out of the shape of their cut is seen there only when the water clears at that edge.
+- In front of a wall of a strong red, the red flashes up to 5 times in a second, because water that is seen over it takes its red away. A brick wall is under the limit.
 - The sound was measured, and heard by nobody.
 
 ## Getting the picture into the call
