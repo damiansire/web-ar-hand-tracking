@@ -57,7 +57,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     privacy:
       'Your video and the photo of your room do not leave this device. The page saves nothing and sends nothing.',
     waysTitle: 'How you leave',
-    ways: { smoke: 'Smoke and a log', crows: 'Crows', spiral: 'Spiral' },
+    ways: { smoke: 'Smoke and a log', crows: 'Crows', spiral: 'Spiral', fire: 'Fire' },
     repository: 'The code, on GitHub',
     licenses: 'Work of others',
 
@@ -105,7 +105,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     privacy:
       'Tu video y la foto de tu cuarto no salen de este dispositivo. La página no guarda ni manda nada.',
     waysTitle: 'Cómo te vas',
-    ways: { smoke: 'Humo y un tronco', crows: 'Cuervos', spiral: 'Espiral' },
+    ways: { smoke: 'Humo y un tronco', crows: 'Cuervos', spiral: 'Espiral', fire: 'Fuego' },
     repository: 'El código, en GitHub',
     licenses: 'Trabajo de otros',
 

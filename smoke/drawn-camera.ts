@@ -23,6 +23,9 @@ declare global {
 
 export const SKIN = [233, 180, 143];
 
+/** Behind their head. */
+export const WALL = [141, 151, 165];
+
 const drawing = readFileSync(new URL('../src/seal/seal.svg', import.meta.url), 'utf8');
 
 /** A camera that sees a drawn person in a drawn room: a picture of a real one never goes in the repository. */
