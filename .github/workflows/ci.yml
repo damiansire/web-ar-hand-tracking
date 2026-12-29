@@ -47,11 +47,17 @@ jobs:
             dist-extension
           retention-days: 1
 
-  # The builds of the job above, the page and the extension, opened in a real browser.
-  smoke:
+  # The builds of the job above, the page and the extension, opened in a real browser. In parts, each on a
+  # machine of its own and one test at a time: they depend on time, and with two at a time some ran out of it.
+  smoke-part:
     needs: build
+    strategy:
+      # The other parts go on: one red test should not hide the rest.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
     runs-on: ubuntu-latest
-    # The tests alone take most of 15 minutes, and a slow download of the browser did not fit in the rest.
+    # Much more than the tests of a part need: a slow install of the browser and its system packages has to fit too.
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -65,4 +71,14 @@ jobs:
           name: builds
       # Not only the shell: it does not take extensions.
       - run: npx playwright install --with-deps chromium
-      - run: npm run smoke
+      - run: npm run smoke -- --workers=1 --shard=${{ matrix.part }}/${{ strategy.job-total }}
+
+  # The check that the default branch asks for: green only when every part is.
+  smoke:
+    needs: smoke-part
+    # Without this it would be skipped when a part fails, and GitHub takes a skipped check as a good one.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.smoke-part.result }}" = success
