@@ -82,6 +82,16 @@ test('it is painted until the last ember is out, and nobody turns before', () =>
   expect(isPainted(FLARE.still + BURN.still)).toBe(false);
 });
 
+test('the program knows the room, or what is light there would not get darker', () => {
+  const paintings = fakeGraphics();
+  const fire = new Fire();
+  fire.turn(true, seeing(1280, 720), 0);
+  fire.paint(pencil, { width: 1280, height: 720 }, BURN.gone / 2);
+  const [{ person, grain, room } = {}] = paintings;
+  expect(room).toBeDefined();
+  expect(new Set([person, grain, room].map(String)).size).toBe(3);
+});
+
 test('without a cut nothing burns, and they fade', () => {
   const paintings = fakeGraphics();
   const fire = new Fire();

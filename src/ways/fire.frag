@@ -3,6 +3,14 @@ precision highp float;
 
 const int STEPS = 20;
 const int MOST = 64;
+// The camera closes with so much light, and all of the picture loses this part of its own. A flame is darker than a white wall and
+// than a face that it lights, and each hole that goes by between two of them would be a flash: what is light loses more.
+const float CLOSED = 0.12;
+const float CLOSED_LIGHT = 0.28;
+// How light something has to be to lose more. The fire lights the room, and its photo does not have that light: there a grey wall
+// is already as light as the flames. The person here has it.
+const float ROOM_FROM = 0.5;
+const float PERSON_FROM = 0.7;
 
 uniform vec2 size;
 // How wide the picture is, in heights of it. All distances are.
@@ -10,6 +18,8 @@ uniform float wide;
 // The middle of the person, their feet and how tall they are.
 uniform vec3 body;
 uniform sampler2D person;
+// The empty room.
+uniform sampler2D room;
 // Random numbers.
 uniform sampler2D grain;
 // In seconds.
@@ -94,9 +104,9 @@ float burned(vec2 at) {
     vec2 place = at / body.z;
     // Long from below to above, as tongues are. All of it changes slowly: with more, each place would flash too many
     // times in a second. See "taken by a fire" in docs/choices.md before touching a number here.
-    vec2 slow = alive(place * vec2(3.6, 1.7) + vec2(0, then * 1.4), then * 2.2);
-    vec2 fast = alive(place * vec2(11.0, 3.0) + vec2(3.7, then * 2.4), then * 2.5);
-    vec2 small = alive(place * vec2(25.0, 7.0) + vec2(1.3, then * 5.0), then * 3.0);
+    vec2 slow = alive(place * vec2(3.6, 1.7) + vec2(0, then * 1.4), then * 1.5);
+    vec2 fast = alive(place * vec2(11.0, 3.0) + vec2(3.7, then * 1.7), then * 1.7);
+    vec2 small = alive(place * vec2(25.0, 7.0) + vec2(1.3, then * 3.0), then * 2.0);
     vec2 wind = vec2(0.95 * slow.x + 0.75 * fast.x + 0.5 * small.x, 1.75 + 0.5 * slow.y + 0.35 * fast.y);
     // The air comes in from the sides, and the flames end in a point.
     wind.x -= 0.8 * (at.x - body.x) / body.z;
@@ -147,6 +157,12 @@ vec3 fireColour(float heat) {
   return mix(tone, vec3(1.0, 0.89, 0.52), smoothstep(0.95, 1.5, heat));
 }
 
+// How much of its light something loses. It starts with what is as light as `from`.
+float closedFor(vec3 tone, float from) {
+  float bright = dot(tone, vec3(0.2126, 0.7152, 0.0722));
+  return light * mix(CLOSED, CLOSED_LIGHT, smoothstep(from, from + 0.25, bright));
+}
+
 // Puts something over what is seen.
 vec4 over(vec4 seen, vec3 tone, float part) {
   return vec4(tone * part, part) + seen * (1.0 - part);
@@ -154,16 +170,18 @@ vec4 over(vec4 seen, vec3 tone, float part) {
 
 void main() {
   vec2 at = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) / size.y;
-  // The camera closes a little with so much light.
-  vec4 seen = vec4(0, 0, 0, 0.12 * light);
+  // Coming back, they are already in front of the room before it ends, and what is light behind them would be seen on them.
+  vec4 seen = vec4(0, 0, 0, isBack ? light * CLOSED : closedFor(texture(room, at / vec2(wide, 1.0)).rgb, ROOM_FROM));
 
   float line = 0.0, whole = 0.0;
   if (isBurning) {
     vec4 there = texture(person, at / vec2(wide, 1.0));
     float left = turnOf(at, true) - edge;
-    // They are lit and never dark: it is a trick, and nobody gets hurt.
+    // They are lit and never black: it is a trick, and nobody gets hurt. What would be over white is made darker with all of its
+    // colour. Cut there, it would lose its red, and light skin would look green.
     vec3 lit = there.rgb * (1.0 + vec3(0.6, 0.27, 0.05) * light * (0.25 + exp(-max(left, 0.0) * 6.0)));
-    there.rgb = min(lit, there.a);
+    lit /= max(1.0, max(lit.r, max(lit.g, lit.b)) / max(there.a, 0.01));
+    there.rgb = lit * (1.0 - closedFor(lit / max(there.a, 0.01), PERSON_FROM));
     line = there.a * exp(left > 0.0 ? left * -30.0 : left * 70.0);
     there *= smoothstep(-0.003, 0.003, left);
     whole = there.a * smoothstep(0.02, 0.2, left);
