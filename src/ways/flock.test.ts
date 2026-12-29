@@ -100,6 +100,7 @@ test('the feet go before the head', () => {
   expect(mean(head) - mean(lap)).toBeGreaterThan(400);
 });
 
+// It follows each crow for every millisecond. On a busy computer that takes more than the 5 seconds that a test has.
 test('each crow leaves where its piece was, and does not disappear in the air', () => {
   for (const [name, shape] of Object.entries(people)) {
     const body = bodyOf(shape);
@@ -120,7 +121,7 @@ test('each crow leaves where its piece was, and does not disappear in the air', 
       }
     }
   }
-});
+}, 30_000);
 
 test('all the feathers are gone at the end, and none is there before its crow', () => {
   const { pieces } = takeApart(bodyOf(atDesk), GRID, luck(9));
