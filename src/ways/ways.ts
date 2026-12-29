@@ -4,6 +4,7 @@ import { Lightning } from './lightning';
 import { LogAndSmoke } from './log-and-smoke';
 import { Sand } from './sand';
 import { Spiral } from './spiral';
+import { Water } from './water';
 import type { LoudWay, WayName, WayOptions } from './way';
 
 /** How long the graphics can take to be ready, in milliseconds. After that, they fade. */
@@ -16,6 +17,7 @@ const MAKE: Readonly<Record<WayName, new (options: WayOptions) => LoudWay>> = {
   fire: Fire,
   sand: Sand,
   lightning: Lightning,
+  water: Water,
 };
 
 interface Opening {

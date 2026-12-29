@@ -63,6 +63,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       fire: 'Fire',
       sand: 'Sand',
       lightning: 'Lightning',
+      water: 'Water',
     },
 
     noCamera: 'Turn your camera on in the call, and you will be able to vanish.',
@@ -116,6 +117,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       fire: 'Fuego',
       sand: 'Arena',
       lightning: 'Rayo',
+      water: 'Agua',
     },
 
     noCamera: 'Prendé tu cámara en la llamada y vas a poder desaparecer.',
