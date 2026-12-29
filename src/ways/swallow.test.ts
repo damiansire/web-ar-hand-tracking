@@ -1,6 +1,15 @@
 import { expect, test } from 'vitest';
 import { darkAt, mixAt } from '../room/vanish';
-import { BACK_SPEED, COMING_BACK, coverAt, LEAVING, SWALLOW, swallowAt } from './swallow';
+import {
+  ARM_TURN,
+  BACK_SPEED,
+  blurAt,
+  COMING_BACK,
+  coverAt,
+  LEAVING,
+  SWALLOW,
+  swallowAt,
+} from './swallow';
 import { headOf } from './spiral';
 
 test('it starts from the picture as it is, and ends in the room as it is', () => {
@@ -13,6 +22,36 @@ test('it starts from the picture as it is, and ends in the room as it is', () =>
   // At 1 the program does not paint the person.
   expect(pull).toBe(1);
 });
+
+test('at the ends nothing is blurred, and the person is not seen again in the blur', () => {
+  expect(blurAt(SWALLOW.from)).toEqual({ haze: 0, pullStart: 0 });
+  expect(blurAt(SWALLOW.still).haze).toBe(0);
+  for (let at: number = SWALLOW.from; at < SWALLOW.still; at++) {
+    expect(blurAt(at).pullStart).toBeLessThanOrEqual(swallowAt(at).pull);
+  }
+});
+
+test('the arms go by at most once in a second, also when they come back', () => {
+  expect((1000 * BACK_SPEED) / (2 * Math.PI * ARM_TURN)).toBeLessThan(1);
+});
+
+// How far from each other the stripes are, in heights of the picture.
+test.each([0.08, 0.13, 0.2, 0.3])(
+  'stripes %s apart are one colour before they flash',
+  (stripes) => {
+    for (const far of [0.2, 0.4, 0.6, 1]) {
+      // How far a place goes at this distance from the eye, as in spiral.frag.
+      const way = (5.2 * far) / (1 + (far / 0.42) ** 2);
+      let seen = 0;
+      for (let at: number = SWALLOW.from; at < SWALLOW.still; at++) {
+        if (blurAt(at).haze * way > stripes) continue;
+        seen += (Math.abs(swallowAt(at + 1).swirl - swallowAt(at).swirl) * way) / stripes;
+      }
+      // In all, and not in one second.
+      expect(seen, String(far)).toBeLessThan(1);
+    }
+  },
+);
 
 test('nobody is seen after the hole closes', () => {
   for (let at: number = SWALLOW.gone; at <= SWALLOW.still; at += 10) {

@@ -37,10 +37,36 @@ export function swallowAt(at: number): Swallow {
   const back = clamp((at - gone) / (still - gone));
   return {
     swirl:
-      at < gone ? smooth((at - from) / 1100) : (1 - back) ** 2.4 * Math.cos(back * 1.5 * Math.PI),
+      at < gone ? smooth((at - from) / 1100) : (1 - back) ** 3.2 * Math.cos(back * 1.5 * Math.PI),
     // Slowly at first, and at the end there is no way out.
     pull: pulled ** 1.9,
     hole: at < gone ? smooth((at - from - 150) / 700) : 1 - smooth((at - gone) / 220),
+  };
+}
+
+/**
+ * How long the arms of the spiral take to turn one radian, in milliseconds. Some people get ill with more than three
+ * flashes in a second, and each arm that goes by is one of them.
+ */
+export const ARM_TURN = 220;
+
+/** How far the person goes in one picture, as the time that they take for it, in milliseconds. */
+const EXPOSED = 110;
+
+/** How much is blurred, or a shelf of books that turns would be stripes that flash. */
+export interface Blur {
+  /** Of the way that a place of the room goes in all, how much is seen at the same time. */
+  readonly haze: number;
+  /** Where the person was, on their way into the eye, a moment before. Coming back, it is where they are going to be. */
+  readonly pullStart: number;
+}
+
+export function blurAt(at: number): Blur {
+  const { from, still } = SWALLOW;
+  return {
+    // It does not follow the speed of the room: what is sharp each time that it stops would be one flash more.
+    haze: 0.42 * smooth((at - from) / 350) * (1 - smooth((at - still + 450) / 400)),
+    pullStart: swallowAt(at - EXPOSED).pull,
   };
 }
 

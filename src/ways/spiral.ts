@@ -3,14 +3,20 @@ import { FADING, type Pencil, type Seeing, type Times } from '../room/vanish';
 import { boxOf, findBody, shrink, type Body, type Point } from './body';
 import { Paint } from './gl';
 import program from './spiral.frag?raw';
-import { BACK_SPEED, COMING_BACK, coverAt, LEAVING, SWALLOW, swallowAt } from './swallow';
+import {
+  ARM_TURN,
+  BACK_SPEED,
+  blurAt,
+  COMING_BACK,
+  coverAt,
+  LEAVING,
+  SWALLOW,
+  swallowAt,
+} from './swallow';
 import type { LoudWay, WayOptions } from './way';
 
 /** With more pixels it takes longer, and it is what most cameras give. */
 const PIXELS = 1280 * 720;
-
-/** How long the arms of the spiral take to turn one radian, in milliseconds. */
-const ARM_TURN = 110;
 
 /** The side of the small picture where the person is looked for. */
 const COLUMNS = 48;
@@ -92,6 +98,7 @@ export class Spiral implements LoudWay {
       whole: { room: 0, person: 1 },
       few: {
         ...swallowAt(at),
+        ...blurAt(at),
         eye: [this.#eye.x, this.#eye.y],
         wide: width / height,
         turned: at / ARM_TURN,
