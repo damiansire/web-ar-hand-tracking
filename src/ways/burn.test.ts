@@ -45,6 +45,30 @@ test('the program takes as many embers and moments of the past as we say', () =>
   expect(program).toContain(`const int STEPS = ${String(STEPS)};`);
 });
 
+test('a white wall between two flames is less than a flash lighter than they are', () => {
+  const numbers = (pattern: RegExp) => pattern.exec(program)?.[1]?.split(',').map(Number) ?? [];
+  const [closed = NaN] = numbers(/const float CLOSED_LIGHT = ([\d.]+);/);
+  const starts = [/const float ROOM_FROM = ([\d.]+);/, /const float PERSON_FROM = ([\d.]+);/];
+  const [until = NaN] = numbers(/smoothstep\(from, from \+ ([\d.]+), bright\)/);
+  const flame = numbers(
+    /vec3 fireColour\(float heat\) \{\s*vec3 tone = mix\(vec3\([^)]*\), vec3\(([^)]*)\)/,
+  );
+  const light = ([r = NaN, g = NaN, b = NaN]: readonly number[]) =>
+    0.2126 * r ** 2.2 + 0.7152 * g ** 2.2 + 0.0722 * b ** 2.2;
+  const most = Math.max(...Array.from({ length: BURN.gone }, (_, at) => lightAt(at, true)));
+  const white = 0.96;
+  for (const start of starts) {
+    const [from = NaN] = numbers(start);
+    expect(white).toBeGreaterThanOrEqual(from + until);
+  }
+  const wall = white * (1 - closed * most);
+  expect(light([wall, wall, wall]) - light(flame)).toBeLessThan(0.1);
+  // It counts only if the room loses it, and also who is in front of it, with all of their colour.
+  expect(program).toMatch(/closedFor\(texture\(room, .*, ROOM_FROM\)/);
+  expect(program).toMatch(/lit \/= max\(1\.0, max\(lit\.r, /);
+  expect(program).toMatch(/there\.rgb = lit \* \(1\.0 - closedFor\(.*, PERSON_FROM\)\);/);
+});
+
 test('the edge starts under all of them and ends over all of them, also where it is late', () => {
   expect(edgeAt(BURN.from)).toBeCloseTo(-UNEVEN);
   expect(edgeAt(BURN.gone)).toBeCloseTo(1 + UNEVEN);

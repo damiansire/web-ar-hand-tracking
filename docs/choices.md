@@ -266,6 +266,14 @@ every 20 ms: in the middle, near, far, to one side, upright and at 640x480.
 1024x768. On 2026-12-29 both ways were painted at that size, 60 times per second, with somebody in the middle and near, in a light room and in a dark one, and also far in the dark one. Each square of 8 pixels had its own count, also when the others changed at another moment, and
 then every window was looked at. A quarter of a window had up to 7 in a second, and also of red, which is counted apart. Now none has more than 3, and there is none of red: the flames are longer and change slower, and they go from amber to yellow.
 
+**What is light gets darker while it burns.** A flame is darker than a white wall, and than a face or a white shirt that it lights, so each hole that goes by between two flames is a flash. Leaving, a quarter of a window had 3.5 in a second, and 41% of that window
+had more than three, when the W3C lets 25% have them. With flames that only change slower, it still depended on luck. So now what is light loses more of its light, as when a camera closes, until it is almost as dark as the flames. It keeps its colour: cut at white, light
+skin lost its red and looked green. Coming back it is not needed, and the photo of the room would be seen on who is already in front of it. Three simpler versions were not enough: one number for all of the room failed with dark furniture next to a white wall, only the room
+failed with a face, and a grey wall failed with a white shirt, because the fire lights it and the photo does not have that.
+
+On 2026-12-29 somebody near was counted leaving with twelve lucks, in a white room, a grey one and the light one, with a blue shirt and with a white one: no quarter has more than 3, and at most 20% of a window has more than three. Coming back, in a white room, a grey one
+and a white one with dark furniture, it is 3 and 22%.
+
 It needs graphics, as the smoke. Without them, or without a cut, the person fades.
 
 | At 1280x720, on 2026-12-29, one after the other on the same computer | The fire    | The spiral  |

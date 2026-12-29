@@ -41,7 +41,8 @@ interface Lit {
   readonly person: WebGLTexture;
   readonly box: Box;
   readonly embers: readonly Ember[];
-  /** What a white thing looks like in this room. */
+  readonly room: WebGLTexture;
+  /** What a white thing looks like in it. */
   readonly white: readonly [number, number, number];
 }
 
@@ -99,7 +100,8 @@ export class Fire implements LoudWay {
   turn(leaving: boolean, { room, person }: Seeing, now: number): void {
     this.#leaving = leaving;
     this.#since = now;
-    if (this.#fire) this.#gl.deleteTexture(this.#fire.person);
+    if (this.#fire)
+      for (const old of [this.#fire.person, this.#fire.room]) this.#gl.deleteTexture(old);
     this.#fire = undefined;
     // Without a cut there is nobody to burn, and they fade. As when the graphics stop, which can be at any moment.
     this.#isLoud = false;
@@ -111,9 +113,10 @@ export class Fire implements LoudWay {
     const more = 1 / this.#small.height;
     this.#fire = {
       leaving,
-      person: this.#makeShape(person),
+      person: this.#makePicture(person),
       box: { ...box, top: box.top - more, bottom: box.bottom + more },
       embers: throwEmbers(body, leaving, this.#random),
+      room: this.#makePicture(room),
       white: lightOf(shrink(this.#small, room, COLUMNS), COLUMNS, 0.5).colour,
     };
     this.#isLoud = true;
@@ -146,12 +149,19 @@ export class Fire implements LoudWay {
       const { x, y } = emberAt(ember, at - STREAK) ?? here;
       return [{ place: [here.x, here.y, x, y], heat: here.heat, radius: ember.radius }];
     });
-    this.#gl.activeTexture(this.#gl.TEXTURE0);
-    this.#gl.bindTexture(this.#gl.TEXTURE_2D, person);
+    const gl = this.#gl;
+    for (const [unit, picture] of [
+      [gl.TEXTURE0, person],
+      [gl.TEXTURE2, fire.room],
+    ] as const) {
+      gl.activeTexture(unit);
+      gl.bindTexture(gl.TEXTURE_2D, picture);
+    }
     this.#paint.paint(wide, high, {
       whole: {
         person: 0,
         grain: 1,
+        room: 2,
         count: embers.length,
         isBurning: leaving && at < BURN.gone ? 1 : 0,
         isBack: leaving ? 0 : 1,
@@ -224,17 +234,17 @@ export class Fire implements LoudWay {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   }
 
-  #makeShape(person: ImageBitmap): WebGLTexture {
+  #makePicture(picture: ImageBitmap): WebGLTexture {
     const gl = this.#gl;
-    const shape = gl.createTexture();
+    const made = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, shape);
+    gl.bindTexture(gl.TEXTURE_2D, made);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, person);
-    // Smaller copies of it are what burns: the flames come out of a soft shape.
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+    // Smaller copies of the person are what burns: the flames come out of a soft shape.
     gl.generateMipmap(gl.TEXTURE_2D);
-    return shape;
+    return made;
   }
 }
