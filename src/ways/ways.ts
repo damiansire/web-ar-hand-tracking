@@ -1,5 +1,6 @@
 import { Crows } from './crows';
 import { Fire } from './fire';
+import { Lightning } from './lightning';
 import { LogAndSmoke } from './log-and-smoke';
 import { Sand } from './sand';
 import { Spiral } from './spiral';
@@ -14,6 +15,7 @@ const MAKE: Readonly<Record<WayName, new (options: WayOptions) => LoudWay>> = {
   spiral: Spiral,
   fire: Fire,
   sand: Sand,
+  lightning: Lightning,
 };
 
 interface Opening {
