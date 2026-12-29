@@ -122,10 +122,58 @@ vec3 calm(vec3 one, vec3 usual, float part) {
   return mix(usual, one, most / (most + abs(off)));
 }
 
+// By the W3C, a strong red that comes and goes is worse than a light that does. Water has little red, so in front of a red
+// wall each drop would do it. How much redder or less red than what is behind it the water can be, when it falls and before.
+const float RED = 0.04;
+const float RED_STANDING = 0.12;
+// How much more or less red than it is the noise of a camera makes a point.
+const float NOISE = 0.025;
+
+// From a number of the screen to light, as the W3C does it, and back.
+vec3 toLight(vec3 one) {
+  return mix(pow((one + 0.055) / 1.055, vec3(2.4)), one / 12.92, step(one, vec3(0.04045)));
+}
+
+vec3 toScreen(vec3 one) {
+  return mix(1.055 * pow(one, vec3(1.0 / 2.4)) - 0.055, one * 12.92, step(one, vec3(0.0031308)));
+}
+
+float redOf(vec3 one) {
+  return one.r - one.g - one.b;
+}
+
+// How much of a light is red. What is almost black has too little of it to flash.
+float partOfRed(vec3 one) {
+  return one.r / max(one.r + one.g + one.b, 0.03);
+}
+
+// `wall` is how much of the wall is red, without the noise of the camera: with it, a wall that is almost a strong red would be one
+// in some points and not in the next ones, and the water in front of it would have a grain.
+vec3 keepRed(vec3 one, vec3 usual, float wall, float most) {
+  vec3 its = toLight(usual), mine = toLight(clamp(one, 0.0, 1.0));
+  // A strong red is one from 0.8 on. Near something red, but not on it, the blurred wall is not what is here.
+  float here = max(partOfRed(its), partOfRed(mine));
+  float strong = smoothstep(0.74, 0.775, clamp(wall, here - NOISE, here + NOISE));
+  if (strong <= 0.0) return one;
+  float off = redOf(mine) - redOf(its), left = most / (most + abs(off));
+  // Something red that is seen in front of something that is not is almost as what is behind it.
+  vec3 kept = mix(its, mine, left);
+  if (off < 0.0) {
+    // In front of a red, it is given the red that it lacks and keeps its other colours, or the water would not be seen. But it
+    // is never redder than what is behind it: the shadow of the water on an orange wall would be a strong red.
+    float aim = redOf(its) + off * left;
+    float others = min(mine.g + mine.b, 1.0 - aim);
+    vec3 given = vec3(aim + others, mine.gb * others / max(mine.g + mine.b, 0.001));
+    if (partOfRed(given) <= partOfRed(its)) kept = given;
+  }
+  return toScreen(mix(mine, kept, strong));
+}
+
 void main() {
   float pixel = 1.0 / size.y;
   vec2 at = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) * pixel;
   vec3 seen = roomAt(at, 0.0);
+  float redWall = partOfRed(toLight(roomAt(at, 3.0)));
   float over = 0.0;
 
   // What falls is drawn out from top to bottom, also its waves.
@@ -150,7 +198,7 @@ void main() {
   if (near > 0.0) {
     vec3 lit = seen * (1.0 - 0.3 * near) + light * seen * vec3(0.8, 1.0, 1.0) * 0.3 * near * threads(at);
     over = smoothstep(0.0, 0.12, near);
-    seen = lit;
+    seen = keepRed(lit, seen, redWall, RED);
   }
 
   // How much of this place is water. It goes from the edge of them to the middle, and clears from there to the edge and
@@ -239,6 +287,7 @@ void main() {
     falling *= 1.0 - RIM * part * mix(0.7, 1.0, alone) * smoothstep(0.0, 1.0, 1.0 - far / 0.0032);
     falling += light * GLINT * alone * smoothstep(0.98, 0.997, dot(normal, lamp));
     look = mix(look, falling, loose);
+    look = keepRed(look, straight, redWall, mix(RED_STANDING, RED, loose));
 
     // Where the water starts there is a line of light.
     vec3 shine = light * 0.4 * (1.0 - turned) * (1.0 - loose);
