@@ -100,6 +100,76 @@ the limit: in two other runs it got to 81% and to 91%, and did not count. With t
 - None in 72 minutes does not mean never: it still allows up to two or three per hour.
 - With a real camera only one person tried it, on Opera: 3 of 3, with a best score of 0.90. Nobody else is going to before the extension.
 
+## Reading other gestures: the small hand models of MediaPipe
+
+For what should last as long as a gesture does: something in the open right hand, another thing in the open left one, and copies of the
+person when they cross their fingers. **Nothing uses it yet.** Only the rule is here, in `src/hands/hand.ts`: it turns the 21 points of a hand
+into open, closed or neither, which hand it is, and where its palm is. The models are not in the repository.
+
+Measured on 2026-12-29, on the same computer, in Chrome 159. 108 pictures come from 18 public videos of people who do seals or talk with
+their hands, and 120 from [HaGRIDv2](https://github.com/hukenovs/hagrid), where people hold up an open palm or a fist, some of them from across
+the room. In the videos, each hand was labelled by looking at it before any model did. In HaGRIDv2, only which hand it is. There are 126 hands that are
+clearly open, 55 closed, and 65 that are neither: they point, hold something or are half closed.
+
+| What finds the points                                                                                   | Open, of 126 | Closed, of 55 | Neither, but read as open, of 65 | Wrong hand   | Download |
+| ------------------------------------------------------------------------------------------------------- | ------------ | ------------- | -------------------------------- | ------------ | -------- |
+| **The small models of MediaPipe (Apache 2.0), with ONNX Runtime Web**                                   | **119**      | **45**        | **7**                            | **4 of 269** | **4 MB** |
+| Its full models, the same way                                                                           | 115          | 45            | 8                                | 7 of 268     | 8 MB     |
+| [tasks-vision](https://www.npmjs.com/package/@mediapipe/tasks-vision) 0.10.35, with the full models     | 118          | 46            | 7                                | 3 of 271     | 19 MB    |
+| [RTMDet-nano and RTMPose-m](https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose), for hands | 112          | 37            | 25                               | does not say | 59 MB    |
+
+The download does not count ONNX Runtime Web. The last one ran outside of the browser. The first three are the same but for a few hands, so the smallest wins. It needs no new package, because
+ONNX Runtime Web is already here. The model of the seal does not help: it saw no sign in any of the 120 open palms and fists of HaGRIDv2.
+
+**The rule looks at the hand in space.** The model also gives the points as a body, with their depth. A hand is open when the tips of its four
+fingers are further from the wrist than their middle joints, by a tenth, and closed when all are nearer, by a tenth. With the same rule on the
+flat picture, 28 of the 65 that are neither looked open instead of 5, outside of the browser. RTMPose has no depth, so it only has the flat one.
+
+**Which hand it is** comes from the model, for a picture that is not mirrored. Under 0.8 it is not said, which happened in 17 of 269.
+
+| Time for each picture, in the middle       | To find two hands | To follow each one |
+| ------------------------------------------ | ----------------- | ------------------ |
+| **Small models, on one thread**            | **91 ms**         | **26 ms**          |
+| Full models, on one thread                 | 135 ms            | 45 ms              |
+| Small models, with WebGPU, on the RTX 3060 | 47 ms             | 18 ms              |
+| The same, with the card at 75% to 85%      | 151 ms            | 56 ms              |
+| tasks-vision, on the processor             | 135 ms            | not measured       |
+| tasks-vision, on the card at 75% to 85%    | 28 ms             | not measured       |
+
+Reading a seal took 74 ms in the same run. To follow is to look where the hand was in the picture before, without looking for it again. Of 188 looks at a hand that three
+people held open for one to six seconds, 187 read it open and as the right one of the two; following it, 184.
+
+**A gesture has to be chosen before.** In the 72 minutes of people who only talk, looking five times per second:
+
+| What was held for one second          | Times | For each minute |
+| ------------------------------------- | ----- | --------------- |
+| An open hand                          | 326   | 4.5             |
+| The same, with the palm to the camera | 139   | 1.9             |
+| The same, and with the fingers up     | 67    | 0.9             |
+
+An open hand is in 29% of those pictures. Asking for two seconds halves it, and it is still too much. So a ball of light in the hand cannot wait for its gesture during a call.
+
+**The crossed fingers are not read.** Of five people who do it in other public videos, the small models found both hands in only one. The fingers of one hand cover the other, and two of
+the five wear gloves. **And the model of the seal took one of them for the tiger, for more than one second: that person would vanish.** Crossing the arms, with one
+fist on each side, is easier: in 21 of 33 people of HaGRIDv2 who were not far away, both hands were found, each on the side of the other. While people talk, that was held for one second
+6 times in 72 minutes.
+
+**Nothing leaves the computer** with tasks-vision 0.10.35: it asked no other site in 100 pictures. Its version 1.5.0 tried to: it sends to `odml.pa.googleapis.com`. With ONNX Runtime Web
+there is nothing to watch.
+
+**The licenses:** [the card of the models](<https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Hand%20Tracking%20(Lite_Full)%20with%20Fairness%20Oct%202021.pdf>) says Apache 2.0, and so does
+the [OpenCV Zoo](https://github.com/opencv/opencv_zoo), which has them for ONNX. In half precision they gave the same points in 140 pictures. RTMPose is Apache 2.0 too, but two of the collections it learned from,
+FreiHAND and RHD, do not allow a commercial use.
+
+**Limits:**
+
+- The numbers of the rule were picked with these same pictures, so with other people it will read less.
+- It works up to where a palm is about a thirtieth of the longest side of the picture. All of the 104 hands over 7% were found, and 98 of the 101 between 3.5% and 7%. Most of the 11 that nothing found are of people far away.
+- Of the 38 hands that are open but seen from their side, blurred or cut by the edge, 33 were read as open.
+- The card of the models leaves out gloves, and hands that hold something or have rings. Rings gave no trouble here.
+- Only this computer was measured, and never together with the seal and the drawing. The Iris Xe was not: Chrome took the RTX 3060 also when it was asked for the other one.
+- Nobody tried it with their own camera.
+
 ## Cutting out the person: with the photo of the empty room
 
 It is needed only while the person leaves or comes back: once gone, all there is to see is the photo of the empty
