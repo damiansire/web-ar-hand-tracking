@@ -103,12 +103,21 @@ const colourAt = async (call: Page, x: number, y: number) =>
 const isFace = (colour: readonly number[]) =>
   SKIN.every((part, i) => Math.abs(part - (colour[i] ?? 0)) < 30);
 
-/**
- * On a busy computer, what is sent can take some seconds to arrive. To see them again there is less time: when nobody tells
- * the page of the call that the engine failed, it gives the camera back alone after 20 seconds, and that would pass.
- */
-const expectFace = (call: Page, isThere: boolean, timeout = isThere ? 15_000 : 30_000) =>
+/** On a busy computer, what is sent can take some seconds to arrive. */
+const expectFace = (call: Page, isThere: boolean, timeout = 30_000) =>
   expect.poll(async () => isFace(await colourAt(call, 640, 190)), { timeout }).toBe(isThere);
+
+/**
+ * When the engine stops, there is less time: if nobody tells the page of the call, it gives the camera back alone after 20
+ * seconds, and that would pass.
+ */
+const expectFaceAtOnce = (call: Page) => expectFace(call, true, 15_000);
+
+/** The engine brought them back. When it does not, and the page gives the camera back alone, the panel says it. */
+async function expectBack(call: Page): Promise<void> {
+  await expectFace(call, true);
+  await expect(panelOf(call).getByText(texts.failed)).toBeHidden();
+}
 
 /** What is behind their head. */
 const WALL = [141, 151, 165];
@@ -166,8 +175,7 @@ async function takePhoto(call: Page): Promise<void> {
   await see(call, { person: true });
   await press(call, texts.empty);
   await expectToSay(call, texts.looking);
-  // Nothing covers the camera yet.
-  await expectFace(call, true, 30_000);
+  await expectFace(call, true);
 }
 
 async function vanish(call: Page): Promise<void> {
@@ -259,7 +267,7 @@ test('the seal makes the person vanish from the call, and brings them back', asy
 
   await see(call, { seal: true });
   await expectToSay(call, texts.back);
-  await expectFace(call, true);
+  await expectBack(call);
   // What arrives now is the camera again, that moves, and not a painting of it.
   await see(call, { seal: false, aside: 300 });
   await expect.poll(async () => isFace(await colourAt(call, 940, 190))).toBe(true);
@@ -272,7 +280,7 @@ test('they can come back with a button too', async ({ call }) => {
   await expectToSay(call, texts.back);
   // In the middle of the smoke, and then nothing covers them.
   await panelOf(call).getByRole('button', { name: texts.retake }).click();
-  await expectFace(call, true);
+  await expectBack(call);
   await call.waitForTimeout(1_000);
   await expectFace(call, true);
 });
@@ -308,7 +316,7 @@ test('they can leave and come back with the keys, also when the panel is hidden'
   await expectFace(call, false);
   await expect(call.locator('iframe')).toBeHidden();
   await pressKeys(call);
-  await expectFace(call, true);
+  await expectBack(call);
   expect(errors).toEqual([]);
 });
 
@@ -355,7 +363,7 @@ test('they can break up into crows, also in the next call', async ({ call }) => 
   await see(call, { seal: true });
   await expectRed();
   await expectToSay(call, texts.back);
-  await expectFace(call, true);
+  await expectBack(call);
 
   await call.reload();
   await join(call);
@@ -405,7 +413,7 @@ test('a spiral can swallow them', async ({ call }) => {
   await see(call, { seal: true });
   await expectHole();
   await expectToSay(call, texts.back);
-  await expectFace(call, true);
+  await expectBack(call);
 });
 
 test('with a small camera they can vanish too, also if it gets larger', async ({ call }) => {
@@ -429,7 +437,7 @@ test('whoever is gone stays gone when the graphics stop, and can come back', asy
   await expectToSay(call, texts.gone);
   await press(call, texts.comeBack);
   await expectToSay(call, texts.back);
-  await expectFace(call, true);
+  await expectBack(call);
 });
 
 test('when the engine fails while they are gone, they know that they are seen', async ({
@@ -439,7 +447,7 @@ test('when the engine fails while they are gone, they know that they are seen', 
   await vanish(call);
   await failEngine(call);
   await expectToSay(call, texts.failed);
-  await expectFace(call, true);
+  await expectFaceAtOnce(call);
   // With the camera that is on, and the photo that was kept.
   await press(call, texts.again);
   await expectToSay(call, texts.kept);
@@ -1036,7 +1044,7 @@ test('whoever is gone in one call stays gone when all is turned off in another',
   await call.waitForTimeout(2_000);
   await expectFace(call, false);
   await press(call, texts.comeBack);
-  await expectFace(call, true);
+  await expectFaceAtOnce(call);
   await expect(call.locator('iframe')).toHaveCount(0);
 
   // Turning it on in one call does not start it in the others, and their button does.
@@ -1074,7 +1082,7 @@ test('if the engine fails when all is off, starting again turns it on', async ({
   await turnOffInAnother(call);
   await failEngine(call);
   await expectToSay(call, texts.failed);
-  await expectFace(call, true);
+  await expectFaceAtOnce(call);
   await press(call, texts.again);
   await expectToSay(call, texts.kept);
 });
