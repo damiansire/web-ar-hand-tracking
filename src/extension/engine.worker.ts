@@ -14,6 +14,8 @@ const PREVIEW = { every: 150, width: 480 };
 
 let camera: Camera | undefined;
 let ways: Ways | undefined;
+/** How many times a way was chosen. */
+let choices = 0;
 let way: WayName = 'smoke';
 /** What the panel wants, and whether somebody is already doing it. */
 let [isPreviewWanted, isPreviewing] = [false, false];
@@ -98,9 +100,11 @@ async function start(camera: Camera, file: Blob): Promise<void> {
 
 async function choose(name: WayName): Promise<void> {
   way = name;
+  const mine = ++choices;
   if (!round) return;
-  const opened = await ways?.open(name);
-  if (name === way) round.use(opened);
+  const opened = await ways?.open(name, round.used);
+  // Another choice closes this one, and that can be of the same way again.
+  if (mine === choices) round.use(opened);
 }
 
 async function openPhoto(file: Blob): Promise<ImageBitmap> {

@@ -152,12 +152,13 @@ async function comeAndGo(stage: Stage, texts: Texts, round: Round): Promise<'ret
     },
   };
 
+  let choices = 0;
   await new Promise<void>((resolve) => {
     const choose = async () => {
-      const { way } = picker;
-      const opened = await ways.open(way);
-      // They may have chosen another one while it got ready, and that one is not waited for.
-      if (way !== picker.way && !stop.aborted) return;
+      const mine = ++choices;
+      const opened = await ways.open(picker.way, vanish.used);
+      // They may have chosen another one while it got ready, or this same one again, and the first is not waited for.
+      if (mine !== choices && !stop.aborted) return;
       vanish.use(opened);
       resolve();
     };

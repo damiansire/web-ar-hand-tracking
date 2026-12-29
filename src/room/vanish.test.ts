@@ -96,6 +96,8 @@ test('whoever is gone comes back in the way in which they left', () => {
   expect(vanish.busyFor(fast.whole)).toBe(0);
   vanish.use(other.way);
   expect(vanish.way).toBe(one.way);
+  // Neither of them can be closed.
+  expect(vanish.used).toEqual([one.way, other.way]);
   vanish.turn(undefined, 1000);
   expect(vanish.way).toBe(one.way);
   expect(one.turn).toHaveBeenCalledTimes(2);
