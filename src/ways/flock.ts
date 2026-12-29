@@ -215,11 +215,23 @@ export function featherAt({ x, y, torn, feather }: Piece, at: number) {
   };
 }
 
+/**
+ * What a white thing looks like under the red light, from the middle of the picture to its corners, from 0 to 255. Black
+ * crows cross it many times in a second, and some people get ill with flashes. It is so dark that a crow over a white
+ * wall is not one, and it does not count as a saturated red, not even after a call compresses it.
+ */
+export const RED = [
+  { at: 0, colour: [128, 57, 60] },
+  { at: 0.55, colour: [112, 50, 52] },
+  { at: 1, colour: [52, 22, 24] },
+] as const;
+
 /** How lit the eyes are, and how red everything is, from 0 to 1. The eyes go first. All ends before the crows are gone. */
 export function redAt(at: number): { eyes: number; all: number } {
   return {
     eyes: smooth((at - 60) / 260),
-    all: smooth((at - 240) / 320) * (1 - smooth((at - APART.until + 150) / 800)),
+    // With most of the crows still in front of it, a wall that is light again would flash.
+    all: smooth((at - 240) / 320) * (1 - smooth((at - APART.until - 200) / 700)),
   };
 }
 

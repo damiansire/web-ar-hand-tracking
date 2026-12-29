@@ -8,6 +8,7 @@ import {
   COMING_BACK,
   crowAt,
   featherAt,
+  RED,
   redAt,
   restAt,
   takeApart,
@@ -139,6 +140,41 @@ test('the eyes light up before the rest, and nothing is red at the ends', () => 
   expect(redAt(240).all).toBe(0);
   expect(redAt(APART.from + 200).all).toBe(1);
   expect(redAt(APART.still).all).toBe(0);
+});
+
+test('the red light stays while many crows still cross the picture', () => {
+  for (let seed = 1; seed <= 5; seed++) {
+    const { pieces } = takeApart(bodyOf(atDesk), GRID, luck(seed));
+    for (let at = APART.from + 200; at < APART.still; at += 50) {
+      const inside = pieces.filter((piece) => {
+        const crow = crowAt(piece, at);
+        return crow && crow.x > 0 && crow.x < GRID.wide && crow.y > 0 && crow.y < 1;
+      });
+      if (inside.length > 0.4 * pieces.length) expect(redAt(at).all).toBe(1);
+    }
+  }
+});
+
+test('under the red light no crow is a flash, and the red is not a saturated one', () => {
+  // As the W3C counts them: a flash is a tenth of the light of white, and in a saturated red four fifths of the light of
+  // the colour are red. The room has no colours of its own by then. A call can move a colour, so both are kept away.
+  const light = (part: number) =>
+    part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+  const colours = RED.flatMap(({ colour }, i) => {
+    const next = RED[i + 1]?.colour ?? colour;
+    return [0, 0.25, 0.5, 0.75].map((way) =>
+      colour.map((part, j) => part + ((next[j] ?? 0) - part) * way),
+    );
+  });
+  for (const colour of colours) {
+    for (const grey of [0.05, 0.2, 0.5, 1]) {
+      const [red = 0, green = 0, blue = 0] = colour.map((part) => light((part / 255) * grey));
+      expect(red / (red + green + blue)).toBeLessThan(0.72);
+      expect(0.2126 * red + 0.7152 * green + 0.0722 * blue).toBeLessThan(0.08);
+      // It is still a red, and not a brown.
+      expect(red).toBeGreaterThan(green + blue);
+    }
+  }
 });
 
 test('the wings go down open and up closed', () => {

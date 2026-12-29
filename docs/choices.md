@@ -200,6 +200,11 @@ shapes, 20 times each: when the painting of the person stops, all of them were a
 **The crows leave the picture.** At first they faded in the air, and the near ones looked like ghosts. Now each one flies as far as it needs to be out, and one of each 13 crosses in
 front of the camera. The wings are open when they go down and closed when they go up, which is what makes them look like birds.
 
+**Under the red light a crow is not a flash.** Black crows cross it many times in a second, and some people get ill with flashes. The W3C (WCAG 2.3.1) allows three in a second over a quarter of any window of 341x256 in a picture of 1024x768. One is a
+change of a tenth of the light of white, and the ones of a saturated red are counted apart. So this red is not a saturated one, and it is so dark that a white wall under it has less than that tenth. The room loses its own colours first, because something
+brown would be a saturated red. On 2026-12-29 both turns were painted at that size, 60 times per second, with somebody in the middle and near, in a light room and in a dark one, and with white walls, orange ones and stripes. Each square of 8 pixels had
+its own count. A quarter of a window had up to 6.5 red flashes in a second and 4.5 of light. Now it has 0.5 and 1.5. The room and the person are painted red once in each turn, and not in each picture.
+
 **It is painted with the canvas, without WebGL2.** The 24 moments of a beat are painted once, and after that they are pictures that move. The crows are also there for a computer without graphics for the smoke. Measured at the same time, on a busy computer, with the RTX 3060 at 1280x720: 42 to 54 ms
 for the middle frame of the crows, and 28 to 64 for the smoke, which takes 20 when the computer is free.
 

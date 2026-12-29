@@ -9,6 +9,7 @@ import {
   crowAt,
   featherAt,
   LEAVING,
+  RED,
   redAt,
   restAt,
   takeApart,
@@ -35,6 +36,8 @@ export class Crows implements LoudWay {
   /** The piece where each eye is: the light goes away with it. */
   #lights: readonly { readonly x: number; readonly y: number; readonly piece: Piece }[] = [];
   #seen: Seeing | undefined;
+  /** The room and the person under the red light. Painted once for each turn: a picture has no time for it. */
+  #red: { readonly room: OffscreenCanvas; readonly person: OffscreenCanvas } | undefined;
   #leaving = false;
   #since = -Infinity;
 
@@ -63,6 +66,7 @@ export class Crows implements LoudWay {
 
   close(): void {
     this.#flock = undefined;
+    this.#red = undefined;
   }
 
   moving(now: number): boolean {
@@ -78,6 +82,7 @@ export class Crows implements LoudWay {
     this.#since = now;
     this.#seen = seen;
     this.#flock = undefined;
+    this.#red = undefined;
     this.#lights = [];
     // Without a cut there is nobody to break up, and they fade.
     if (this.#isCalm || !this.#pictures || !seen.person) return;
@@ -86,6 +91,7 @@ export class Crows implements LoudWay {
     const grid = { wide: seen.person.width / seen.person.height, square: 1 / this.#small.height };
     const flock = takeApart(body, grid, this.#random);
     this.#flock = flock;
+    this.#red = { room: underRed(seen.room), person: underRed(seen.person) };
     const { left, right } = seen.eyes ?? {};
     this.#lights = [left, right].flatMap((eye) => {
       if (!eye) return [];
@@ -102,23 +108,38 @@ export class Crows implements LoudWay {
     // Coming back is the same from the end.
     const at = this.#leaving ? since : APART.still - since * BACK_SPEED;
     if (at <= 0 || at >= APART.still) return;
-    this.#paintLeft(pencil, flock, size, at);
-    this.#paintRed(pencil, size, at);
+    const { eyes, all } = redAt(at);
+    if (this.#red && all > 0) {
+      pencil.globalAlpha = all;
+      pencil.drawImage(this.#red.room, 0, 0, size.width, size.height);
+      pencil.globalAlpha = 1;
+    }
+    this.#paintLeft(pencil, flock, size, at, all);
+    this.#paintEyes(pencil, size, at, eyes);
     this.#paintCrows(pencil, flock, size, at);
   }
 
-  /** What is still there of the person: first it turns black, and then it is missing. */
-  #paintLeft(pencil: Pencil, { pieces, radius }: Flock, { width, height }: Size, at: number): void {
+  /** What is still there of the person, this red: first it turns black, and then it is missing. */
+  #paintLeft(pencil: Pencil, flock: Flock, { width, height }: Size, at: number, red: number): void {
+    const { pieces, radius } = flock;
     const person = this.#seen?.person;
     const tears = this.#pictures?.tears;
-    if (!person || !tears || at < APART.from || at >= APART.until) return;
+    // Before that they are whole, and are only painted here once the red room is over them.
+    if (!person || !tears || !this.#red || at >= APART.until) return;
+    if (at < APART.from && red === 0) return;
     const left = this.#left;
     if (left.width !== width) left.width = width;
     if (left.height !== height) left.height = height;
     const inside = left.getContext('2d');
     if (!inside) return;
     inside.globalCompositeOperation = 'copy';
-    inside.drawImage(person, 0, 0, width, height);
+    inside.drawImage(red < 1 ? person : this.#red.person, 0, 0, width, height);
+    if (red > 0 && red < 1) {
+      inside.globalCompositeOperation = 'source-atop';
+      inside.globalAlpha = red;
+      inside.drawImage(this.#red.person, 0, 0, width, height);
+      inside.globalAlpha = 1;
+    }
     const mark = (i: number, { x, y, crow }: Piece, size: number) => {
       const tear = tears.pictures[i % tears.pictures.length];
       if (!tear) return;
@@ -148,26 +169,13 @@ export class Crows implements LoudWay {
   }
 
   /** The eyes light up first, and then everything turns red. */
-  #paintRed(pencil: Pencil, { width, height }: Size, at: number): void {
-    const { eyes, all } = redAt(at);
-    pencil.save();
-    if (all > 0) {
-      pencil.globalCompositeOperation = 'multiply';
-      pencil.globalAlpha = all;
-      const far = Math.hypot(width, height) / 2;
-      const red = pencil.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, far);
-      red.addColorStop(0, '#e8362a');
-      red.addColorStop(0.55, '#c41a14');
-      red.addColorStop(1, '#560505');
-      pencil.fillStyle = red;
-      pencil.fillRect(0, 0, width, height);
-    }
+  #paintEyes(pencil: Pencil, { height }: Size, at: number, lit: number): void {
     const [one, other] = this.#lights;
-    if (one && other) {
-      const apart = Math.hypot(one.x - other.x, one.y - other.y) * height;
-      for (const { x, y, piece } of [one, other]) {
-        paintEye(pencil, x * height, y * height, apart, eyes * (1 - wearAt(piece, at).hole));
-      }
+    if (!one || !other) return;
+    pencil.save();
+    const apart = Math.hypot(one.x - other.x, one.y - other.y) * height;
+    for (const { x, y, piece } of [one, other]) {
+      paintEye(pencil, x * height, y * height, apart, lit * (1 - wearAt(piece, at).hole));
     }
     pencil.restore();
   }
@@ -221,6 +229,33 @@ export class Crows implements LoudWay {
     }
     pencil.restore();
   }
+}
+
+/** A picture as it is under the red light, and with its own shape. */
+function underRed(picture: ImageBitmap): OffscreenCanvas {
+  const { width, height } = picture;
+  const canvas = new OffscreenCanvas(width, height);
+  const pencil = canvas.getContext('2d');
+  if (!pencil) throw new Error('No canvas');
+  const cover = (how: GlobalCompositeOperation, what: string | CanvasGradient) => {
+    pencil.globalCompositeOperation = how;
+    pencil.fillStyle = what;
+    pencil.fillRect(0, 0, width, height);
+  };
+  cover('copy', 'black');
+  pencil.globalCompositeOperation = 'source-over';
+  pencil.drawImage(picture, 0, 0);
+  // Without its own colours, or something brown would be a saturated red. And lighter, because this red is dark: what is
+  // white already does not get lighter than that.
+  cover('saturation', 'grey');
+  cover('color-dodge', 'rgb(64 64 64)');
+  const far = Math.hypot(width, height) / 2;
+  const red = pencil.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, far);
+  for (const { at, colour } of RED) red.addColorStop(at, `rgb(${colour.join(' ')})`);
+  cover('multiply', red);
+  pencil.globalCompositeOperation = 'destination-in';
+  pencil.drawImage(picture, 0, 0);
+  return canvas;
 }
 
 /** A light in the eye, with its dark middle, and what it lights around it. */
