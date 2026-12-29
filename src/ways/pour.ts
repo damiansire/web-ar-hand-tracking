@@ -33,7 +33,13 @@ export const LEAVING: Fade = { settle: 150, hide: POUR.from, fade: 1, whole: POU
  * The camera takes the place of the room behind the water, which does not let anything be seen of it until it clears. So who
  * comes out of the water is how they are now, and the person of the cut is never seen.
  */
-export const COMING_BACK: Fade = { settle: 150, hide: -1, fade: 1, whole: RISE.clears };
+export const COMING_BACK: Fade = {
+  settle: 150,
+  hide: -1,
+  fade: 1,
+  whole: RISE.clears,
+  ends: RISE.still,
+};
 
 /** How long the water takes to hide all of the picture before the camera is behind it. */
 const SHUTS = 80;

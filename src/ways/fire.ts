@@ -7,7 +7,6 @@ import {
   COMING_BACK,
   edgeAt,
   emberAt,
-  FLARE,
   FRAYED,
   LEAVING,
   lightAt,
@@ -35,10 +34,9 @@ const GRAIN = 128;
 /** How long an ember leaves a line behind it, in milliseconds. */
 const STREAK = 20;
 
-/** One fire, since the moment when somebody left or came back in it. */
+/** The fire of the last time that somebody left or came back in it. */
 interface Lit {
   readonly leaving: boolean;
-  readonly since: number;
   /** The shape of who is in it, and where they are. */
   readonly person: WebGLTexture;
   readonly box: Box;
@@ -56,8 +54,7 @@ export class Fire implements LoudWay {
   readonly #small = new OffscreenCanvas(1, 1);
   readonly #gl: WebGL2RenderingContext;
   readonly #paint: Paint;
-  /** The last one goes first, because the others are over it. */
-  #fires: readonly Lit[] = [];
+  #fire: Lit | undefined;
   #leaving = false;
   #since = -Infinity;
   #isLoud = false;
@@ -91,7 +88,8 @@ export class Fire implements LoudWay {
   }
 
   moving(now: number): boolean {
-    return now - this.#since < this.times.whole || this.#fires.some((fire) => isLit(fire, now));
+    const { whole, ends = whole } = this.times;
+    return now - this.#since < ends;
   }
 
   shake(): number {
@@ -101,10 +99,8 @@ export class Fire implements LoudWay {
   turn(leaving: boolean, { room, person }: Seeing, now: number): void {
     this.#leaving = leaving;
     this.#since = now;
-    // Whoever is back can leave again before the last flames are out, and that does not cut them off.
-    const lit = this.#fires.filter((fire) => isLit(fire, now));
-    for (const fire of this.#fires) if (!lit.includes(fire)) this.#gl.deleteTexture(fire.person);
-    this.#fires = lit;
+    if (this.#fire) this.#gl.deleteTexture(this.#fire.person);
+    this.#fire = undefined;
     // Without a cut there is nobody to burn, and they fade. As when the graphics stop, which can be at any moment.
     this.#isLoud = false;
     if (this.#isCalm || !person || this.#gl.isContextLost()) return;
@@ -113,30 +109,25 @@ export class Fire implements LoudWay {
     const box = boxOf(body);
     // The squares are known by their middle, and some hair goes on out of them.
     const more = 1 / this.#small.height;
-    const fire = {
+    this.#fire = {
       leaving,
-      since: now,
       person: this.#makeShape(person),
       box: { ...box, top: box.top - more, bottom: box.bottom + more },
       embers: throwEmbers(body, leaving, this.#random),
       white: lightOf(shrink(this.#small, room, COLUMNS), COLUMNS, 0.5).colour,
     };
-    this.#fires = [fire, ...lit];
     this.#isLoud = true;
   }
 
   paint(pencil: Pencil, size: Size, now: number): void {
-    if (this.#gl.isContextLost()) return;
-    for (const fire of this.#fires) {
-      if (isLit(fire, now) && now - fire.since > (fire.leaving ? BURN.from : 0)) {
-        this.#paintFire(pencil, size, fire, now - fire.since);
-      }
-    }
+    const at = now - this.#since;
+    if (!this.#fire || !this.moving(now) || at <= (this.#leaving ? BURN.from : 0)) return;
+    if (!this.#gl.isContextLost()) this.#paintFire(pencil, size, this.#fire, at);
   }
 
   close(): void {
     this.#isLoud = false;
-    this.#fires = [];
+    this.#fire = undefined;
     this.#gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
@@ -246,9 +237,4 @@ export class Fire implements LoudWay {
     gl.generateMipmap(gl.TEXTURE_2D);
     return shape;
   }
-}
-
-/** Whether something of it is still seen. */
-function isLit({ leaving, since }: Lit, now: number): boolean {
-  return now - since < (leaving ? BURN.still : FLARE.still);
 }

@@ -260,7 +260,7 @@ was burning there. So the tongues bend, get thin and break off by themselves, an
 
 **There is no blink when they come back.** The person, and then the camera, take the place of the room behind the wall of flames, as in the smoke. So the program paints only what goes over the picture, and the light of the
 fire is painted under it by the canvas, which makes each colour of the room brighter. A test looks at the numbers of the wall for each millisecond of the change. On 2026-12-29 nothing of the drawn person was seen through it in six pictures, looked at
-every 20 ms: in the middle, near, far, to one side, upright and at 640x480. Whoever leaves again before the last flames are out does not cut them off: for that moment both fires are painted.
+every 20 ms: in the middle, near, far, to one side, upright and at 640x480.
 
 **No place flashes more than three times in a second,** because some people get ill with more. The W3C (WCAG 2.3.1) counts one when the light of a place goes up and down by a tenth of what white gives, over a quarter of any window of 341x256 in a picture of
 1024x768. On 2026-12-29 both ways were painted at that size, 60 times per second, with somebody in the middle and near, in a light room and in a dark one, and also far in the dark one. Each square of 8 pixels had its own count, also when the others changed at another moment, and
@@ -290,7 +290,7 @@ the sand comes, and it has weight. When they come back, the same sand comes alon
 **The grains are one small picture, made once.** After that they only move with the sand that they are in: with other ones in each frame they would blink as an old television. What falls fast is seen as streaks, and slower than it would fall, because nobody can follow
 a grain that goes further than its own length from one frame to the next.
 
-**There is no blink when they come back.** Under the statue there is already the camera, and not the cut, so whoever comes out of it is moving. Until a piece falls, the program paints the room over everything around it, and the person
+**There is no blink when they come back.** Under the statue there is already the camera, and not the cut, so whoever comes out of it is moving. Until the pieces around it fall, the program paints the room over everything else, far from them until about 1.3 seconds, and the person
 who is no longer where the cut was is not seen beside the statue.
 
 **The person goes away under the sand.** That happens when it has climbed over all of them, and the statue is a little larger than they are. A test looks at the times of it, and another one at the height, which has to count hair that is too thin to be found.
@@ -311,7 +311,6 @@ It is painted in one program, as the spiral, and without graphics or without a c
 - It was seen with drawn people only: in the middle, at one side, far away, cut by the edges, upright and in the dark. Nobody saw it yet in a call or with a real camera.
 - The sound was measured, for how loud it is and when, and heard by nobody.
 - Whoever comes back and has moved an arm out of the statue has it cut at its edge until the pieces around it fall.
-- Somebody who does the seal again while the last pieces fall cuts them off, as with the last of the smoke.
 
 ## Leaving: struck by lightning
 
@@ -404,7 +403,6 @@ It needs graphics, as the spiral. Without them, or without a cut, the person fad
 - It was seen with a drawn person, in the middle, to one side, upright and so close that the head is out of the picture. With people, not yet.
 - In front of a plain wall there is little to bend, and the water is seen by its edge, its lights and its colour.
 - Whoever moved out of the shape of their cut is seen there only when the water clears at that edge.
-- Somebody who does the seal again while the picture still trembles cuts that off.
 - The sound was measured, and heard by nobody.
 
 ## Getting the picture into the call
