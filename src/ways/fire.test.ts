@@ -1,7 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import type { Pencil } from '../room/vanish';
-import { RULE } from '../seal/rule';
-import { BURN, FLARE } from './burn';
+import { BURN, COMING_BACK, FLARE } from './burn';
 import { Fire } from './fire';
 
 afterEach(() => {
@@ -63,38 +62,32 @@ const seeing = (width: number, height: number) => {
   return { room: picture, person: picture };
 };
 
-test('whoever leaves again as soon as they can does not cut off the fire that brought them back', () => {
+test('it is painted until the last ember is out, and nobody turns before', () => {
   const paintings = fakeGraphics();
   const fire = new Fire();
-  const size = { width: 1280, height: 720 };
-  /** Which fires are painted at this moment: the one of coming back or the one of leaving. */
-  const painted = (now: number) => {
+  const isPainted = (now: number) => {
     paintings.length = 0;
-    fire.paint(pencil, size, now);
-    return paintings.map(({ isBack }) => (isBack?.[0] === 1 ? 'back' : 'leaving'));
+    fire.paint(pencil, { width: 1280, height: 720 }, now);
+    return paintings.length > 0;
   };
   fire.turn(false, seeing(1280, 720), 0);
-  // The hands can go up again at once, and then the flames are still there.
-  const again = RULE.hold;
-  expect(again).toBeLessThan(FLARE.still);
-  expect(painted(again)).toEqual(['back']);
-  fire.turn(true, seeing(1280, 720), again);
-  expect(painted(again)).toEqual(['back']);
-  expect(painted(again + BURN.from + 1)).toEqual(['leaving', 'back']);
-  expect(painted(FLARE.still)).toEqual(['leaving']);
-  expect(fire.moving(again + BURN.still - 1)).toBe(true);
-  expect(fire.moving(again + BURN.still)).toBe(false);
-  expect(painted(again + BURN.still)).toEqual([]);
+  expect(COMING_BACK.ends).toBe(FLARE.still);
+  expect([isPainted(FLARE.still - 1), fire.moving(FLARE.still - 1)]).toEqual([true, true]);
+  expect([isPainted(FLARE.still), fire.moving(FLARE.still)]).toEqual([false, false]);
+
+  fire.turn(true, seeing(1280, 720), FLARE.still);
+  // At first nothing burns yet.
+  expect(isPainted(FLARE.still + BURN.from)).toBe(false);
+  expect(isPainted(FLARE.still + BURN.still - 1)).toBe(true);
+  expect(isPainted(FLARE.still + BURN.still)).toBe(false);
 });
 
-test('without a cut they fade, and the fire that brought them back goes on until it is out', () => {
+test('without a cut nothing burns, and they fade', () => {
   const paintings = fakeGraphics();
   const fire = new Fire();
   fire.turn(false, seeing(1280, 720), 0);
-  fire.turn(true, { room: seeing(1280, 720).room }, RULE.hold);
+  fire.turn(true, { room: seeing(1280, 720).room }, FLARE.still);
   expect(fire.isLoud).toBe(false);
-  fire.paint(pencil, { width: 1280, height: 720 }, FLARE.still - 1);
-  expect(paintings).toHaveLength(1);
-  fire.paint(pencil, { width: 1280, height: 720 }, FLARE.still);
-  expect(paintings).toHaveLength(1);
+  fire.paint(pencil, { width: 1280, height: 720 }, FLARE.still + BURN.from + 1);
+  expect(paintings).toEqual([]);
 });

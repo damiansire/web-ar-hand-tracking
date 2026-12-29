@@ -13,13 +13,15 @@ export interface Fade {
    * what has to be covered then is covered only if `hide` and `fade` are in the middle.
    */
   readonly whole: number;
+  /** Until nothing of how they left or came back is seen, when that is later: nobody turns before. */
+  readonly ends?: number;
 }
 
 /**
  * Another way of coming back, for who is whole again before the end. They have moved since the cut, and with the camera
  * little by little over it they would be seen twice: so everything gets dark, and it changes when nothing is seen.
  */
-interface Blink extends Pick<Fade, 'settle' | 'whole'> {
+interface Blink extends Pick<Fade, 'settle' | 'whole' | 'ends'> {
   /** The darkest moment. Until then the way of leaving paints the person, and from then on it paints nothing. */
   readonly blink: number;
 }
@@ -116,9 +118,10 @@ export class Vanish<Its extends Way = Way> {
     return this.busyFor(now) > 0 || (this.#way?.moving(now) ?? false);
   }
 
-  /** How long until they can turn without cutting off how they left. Some smoke can still float after that. */
+  /** How long until they can turn without cutting off how they left or came back. Some smoke can still float after that. */
   busyFor(now: number): number {
-    return Math.max(0, this.#since + this.#times.whole - now);
+    const { whole, ends = whole } = this.#times;
+    return Math.max(0, this.#since + ends - now);
   }
 
   /** Nobody is left to paint: the camera can be seen as it comes. */

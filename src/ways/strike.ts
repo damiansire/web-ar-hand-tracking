@@ -42,6 +42,7 @@ export const COMING_BACK: Fade = {
   hide: CHANGE,
   fade: 1,
   whole: LANDING.cools,
+  ends: LANDING.still,
 };
 
 /** How long the light of the bolt takes to be at its brightest. Faster, it can make some people ill. */

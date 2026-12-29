@@ -17,7 +17,13 @@ export const LEAVING: Fade = { settle: 150, hide: LEAVES.stands, fade: 80, whole
  * The camera is under the sand from the moment when it opens, so whoever comes out of the statue is already moving. The
  * person of the cut is never seen.
  */
-export const COMING_BACK: Fade = { settle: 150, hide: -1, fade: 1, whole: RETURNS.opens };
+export const COMING_BACK: Fade = {
+  settle: 150,
+  hide: -1,
+  fade: 1,
+  whole: RETURNS.opens,
+  ends: RETURNS.still,
+};
 
 /** One moment of the sand. Distances are in heights of the person. */
 export interface Sand {

@@ -14,7 +14,13 @@ export const FLARE = { full: 470, falls: 700, out: 1000, still: 1600 } as const;
 export const LEAVING: Fade = { settle: 150, hide: BURN.from, fade: 1, whole: BURN.still };
 
 /** The person, and then the camera, take the place of the room behind the wall. When it falls, it is the camera. */
-export const COMING_BACK: Fade = { settle: 150, hide: 160, fade: 60, whole: FLARE.falls };
+export const COMING_BACK: Fade = {
+  settle: 150,
+  hide: 160,
+  fade: 60,
+  whole: FLARE.falls,
+  ends: FLARE.still,
+};
 
 /** Heights of the person are from 0, at their feet, to 1. This is how much before or after the others some places burn. */
 export const UNEVEN = 0.16;

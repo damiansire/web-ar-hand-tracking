@@ -1,5 +1,9 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { DARK, darkAt, FADING, mixAt, Vanish, type Fade, type Times, type Way } from './vanish';
+import { COMING_BACK as FIRE, FLARE } from '../ways/burn';
+import { COMING_BACK as WATER, RISE } from '../ways/pour';
+import { COMING_BACK as SAND, RETURNS } from '../ways/statue';
+import { COMING_BACK as LIGHTNING, LANDING } from '../ways/strike';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -79,6 +83,26 @@ test('with a blink, everything is painted black before the camera is seen', () =
   expect(seenAt(times.blink)).toEqual(['camera', 'black 1']);
   expect(seenAt(times.whole)).toEqual(['camera']);
   expect(paint).toHaveBeenCalledTimes(1);
+});
+
+test('nobody turns until the end, also when the camera is seen before', () => {
+  vi.stubGlobal('OffscreenCanvas', vi.fn());
+  const times = { ...fast, ends: fast.whole + 500 };
+  const way: Way = { times, turn: vi.fn(), moving: () => false, shake: () => 0, paint: vi.fn() };
+  const vanish = new Vanish({ close: vi.fn() } as unknown as ImageBitmap, way);
+  vanish.turn(undefined, 0);
+  expect(vanish.busyFor(fast.whole)).toBe(500);
+  expect(vanish.busyFor(times.ends)).toBe(0);
+});
+
+test.each([
+  ['fire', FIRE, FLARE.still],
+  ['sand', SAND, RETURNS.still],
+  ['lightning', LIGHTNING, LANDING.still],
+  ['water', WATER, RISE.still],
+] as const)('in the %s nobody turns until nothing of it is seen', (_, times, still) => {
+  expect(times.ends).toBe(still);
+  expect(still).toBeGreaterThan(times.whole);
 });
 
 test('whoever is gone comes back in the way in which they left', () => {
