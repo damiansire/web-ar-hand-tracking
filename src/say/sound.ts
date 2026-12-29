@@ -6,6 +6,7 @@ import { lightning } from './lightning';
 import { sand } from './sand';
 import { smoke } from './smoke';
 import { spiral } from './spiral';
+import { water } from './water';
 
 /** What is heard in each way of leaving, and of coming back. */
 const TURNS: Readonly<Record<WayName, (instrument: Instrument, leaving: boolean) => void>> = {
@@ -15,6 +16,7 @@ const TURNS: Readonly<Record<WayName, (instrument: Instrument, leaving: boolean)
   fire,
   sand,
   lightning,
+  water,
 };
 
 /** What is heard: the count, for somebody who is out of the picture, and how they leave. */

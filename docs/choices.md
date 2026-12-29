@@ -355,6 +355,58 @@ The crack of the bolt opens in 7 ms. With five different lucks and at three rate
 - It was seen with a drawn person, not with people, and the sound was heard by nobody.
 - Who moved a lot since the seal is seen next to the light of where they were, for a moment.
 
+## Leaving: turned into water
+
+Their picture trembles as if it was seen through water, and they turn into water from the edge to the middle: a statue that is clear, with the lines of their face. Then it
+falls, breaks on the lower edge of the picture in a crown of drops, and some drops stay on the glass of the camera until they dry. When they come back, the water comes in along the floor from
+both sides, rises in a column and opens into them, and it clears from the middle to the edge.
+
+**Coming back is not the same from the end.** A splash that goes backwards looks like a film that goes backwards.
+
+**It falls as things fall.** Each part of the water, each drop of the crown and each one that is left behind has its whole way decided when they leave, with one gravity for all. So what is
+seen depends only on the time: a slow computer shows fewer pictures of the same fall, and a test can look at any moment of it.
+
+**The water is one surface, and not many drops.** How deep it is gets added up in a grid of some 40,000 squares, and one program paints the picture from it: where drops are near they
+melt together, and where the water gets thin it breaks. The first grid had the pattern of its parts in it, and the room was seen through it in saw teeth. Now the depth is softened, and
+its slope is taken over one whole part to each side.
+
+**What is bent is the real room,** the photo with the light of now, and what is on one side is seen on the other, as through a glass of water. Where a lot of the room fits in one pixel the
+program takes a smaller copy of it, or a shelf of books turned into a dust of colours.
+
+**There is no blink when they come back.** While they are a statue, the camera takes the place of the room behind it, and the program paints the room over everything around. Then the water clears from the middle to the
+edge, and goes on out of it: what is seen is the camera of now, never the cut, and it is that same picture that still trembles for a moment. With a drawn person who was 40 pixels to one side of their cut, looked at every 40 ms, nobody
+was seen twice, and the last pictures were the camera, pixel by pixel.
+
+**What moves fast changes its colour more than its light.** At first, glints and dark edges changed places all the time where the water falls and breaks, and in a light room it flashed 7 times in a second. Flashes can make people with photosensitive epilepsy ill, and the
+[WCAG](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html) allows three. Now the light of the water that falls stays near the one of the wall behind it, and nearer the whiter the wall is, so what tells one from the other is its colour. The lines of light stay in their place
+while the water runs through them. The dark line of an edge and the light of a lamp can be strong, because they are so thin that they change little of the light that is seen there. Where drops are many, there is less of that lamp.
+
+| In the worst window, in any second, on 2026-12-29             | Before, leaving | Before, coming back | Now, leaving | Now, coming back |
+| ------------------------------------------------------------- | --------------- | ------------------- | ------------ | ---------------- |
+| Flashes of a quarter of it, in a light room                   | 7               | 4.5                 | 3            | 2                |
+| The same, in a dark room                                      | 3               | 2                   | 1            | 0.5              |
+| The same, in a white room                                     | not counted     | not counted         | 3            | 2.5              |
+| How much of it flashes more than three times, in a light room | 95%             | 63%                 | 14%          | 6%               |
+
+It was counted on what is painted at 1024x768, 60 times for each second, with a drawn person in the middle and another one very near. Each square of 8 pixels has its own flashes, which is the strict way to read the rule: up and down by a tenth of the light of white, with the darker one
+under 0.8. The window is 344x256, and the limit is a quarter of it with more than three. Now it was also counted with two different lucks. The most is what the table has. It was counted with a program of our own, and not with the tools that certify a video.
+
+It needs graphics, as the spiral. Without them, or without a cut, the person fades.
+
+| At 1280x720, on 2026-12-29, one after the other on the same computer | The water   | The spiral  |
+| -------------------------------------------------------------------- | ----------- | ----------- |
+| The middle picture                                                   | 16 to 17 ms | 13 ms       |
+| The same, with more programs at work                                 | 27 to 29 ms | 27 to 28 ms |
+| To start, when the seal is over                                      | 30 to 56 ms | 11 to 26 ms |
+
+**Limits:**
+
+- It was seen with a drawn person, in the middle, to one side, upright and so close that the head is out of the picture. With people, not yet.
+- In front of a plain wall there is little to bend, and the water is seen by its edge, its lights and its colour.
+- Whoever moved out of the shape of their cut is seen there only when the water clears at that edge.
+- Somebody who does the seal again while the picture still trembles cuts that off.
+- The sound was measured, and heard by nobody.
+
 ## Getting the picture into the call
 
 `getUserMedia` is replaced in the page, as [jutsucam](https://github.com/KASOGIT/jutsucam) (MIT) does, with

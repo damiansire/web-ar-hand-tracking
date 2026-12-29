@@ -1,7 +1,7 @@
 import type { Way } from '../room/vanish';
 
 /** The ways of leaving, as they are offered. */
-export const WAYS = ['smoke', 'crows', 'spiral', 'fire', 'sand', 'lightning'] as const;
+export const WAYS = ['smoke', 'crows', 'spiral', 'fire', 'sand', 'lightning', 'water'] as const;
 export type WayName = (typeof WAYS)[number];
 
 export interface LoudWay extends Way {
