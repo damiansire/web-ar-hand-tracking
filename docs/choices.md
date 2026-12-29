@@ -307,6 +307,9 @@ who is no longer where the cut was is not seen beside the statue.
 25%. Most of it came from the single grains that run down, and not from the pieces nor the cracks: each bright one that crosses a dark shirt is a flash. Now they are fewer and darker, and the part of a window over three is 16% at most, leaving, and 15% coming back. In a light room it was counted with three
 different lucks, and in a dark one no place gets near.
 
+**The light of the room has a limit in its colour.** The sand takes some of it, and in a room of a strong red it took so much that it was a strong red too. That one is counted apart, and each grain was a flash of it: 4.5 in a second over a quarter of a window, on 2026-12-30. Now it has 1.5 at
+most, in front of four reds. What the others take from that light has the same limit.
+
 It is painted in one program, as the spiral, and without graphics or without a cut they fade.
 
 | Middle frame at 1280x720, three times each, one after the other, on a busy computer, 2026-12-29 | Sand        | Spiral      |

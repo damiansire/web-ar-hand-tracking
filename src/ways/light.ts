@@ -24,8 +24,9 @@ export function lightOf(rgba: Uint8ClampedArray, columns: number, x: number): Li
   const whole = brightness(r, g, b);
   // A white thing is much brighter than what is around it, but in a dark room it does not shine.
   const level = Math.min(1, 0.45 + 1.1 * whole);
+  // Never more than this, also in a room of one colour: sand in a red light is so red that each grain would flash.
   const tint = (part: number) =>
-    Math.min(1, level * (whole > 0 ? 1 + 0.16 * (part / whole - 1) : 1));
+    Math.min(1, level * (whole > 0 ? 1 + 0.16 * Math.min(0.7, part / whole - 1) : 1));
   const mean = ({ sum: all, count }: { sum: number; count: number }) => (count ? all / count : 0);
   const [left, right] = [mean(halves.left), mean(halves.right)];
   const side = left + right > 0 ? (3 * (right - left)) / (right + left) : 0;
