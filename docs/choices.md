@@ -234,6 +234,39 @@ It needs graphics, as the smoke. Without them, or without a cut, the person fade
 - The computer was too busy to say how long a frame takes. At the same moment it took between once and twice what the smoke does.
 - By a stricter reading, where one quarter of a window can go up and another one down within 50 ms, wide stripes in black and white still give up to 4.5 flashes in a second.
 
+## Leaving: taken by a fire
+
+The fire starts at the floor and goes up through the person. An edge as the one of burning paper, white, yellow and orange, eats them, and behind it there is only the room. The flames go up from the edge, over their head, and
+leave embers and a little smoke. When they come back it is not the same from the end: a flare goes up from the floor, becomes a wall of flames, and when the wall goes down they are there.
+
+**It has to look like a trick, and not like somebody who is hurt.** The person is never black nor burnt: they are only lit, until the edge gets to them. It goes through them in one second, and they are still seen through the
+flames in front of them.
+
+**The flames are followed back, and not moved up.** With a noise that goes up, everything goes up at once. Here, each point asks where its gas was at 20 moments of the last 0.6 seconds, with a wind that changes, and whether something
+was burning there. So the tongues bend, get thin and break off by themselves, and they come out of the shape of the person. The smoke is done in the same way, with a slower wind.
+
+**There is no blink when they come back.** The person, and then the camera, take the place of the room behind the wall of flames, as in the smoke. So the program paints only what goes over the picture, and the light of the
+fire is painted under it by the canvas, which makes each colour of the room brighter. A test looks at the numbers of the wall for each millisecond of the change. On 2026-12-29 nothing of the drawn person was seen through it in six pictures, looked at
+every 20 ms: in the middle, near, far, to one side, upright and at 640x480. Whoever leaves again before the last flames are out does not cut them off: for that moment both fires are painted.
+
+**No place flashes more than three times in a second,** because some people get ill with more. The W3C (WCAG 2.3.1) counts one when the light of a place goes up and down by a tenth of what white gives, over a quarter of any window of 341x256 in a picture of
+1024x768. On 2026-12-29 both ways were painted at that size, 60 times per second, with somebody in the middle and near, in a light room and in a dark one, and also far in the dark one. Each square of 8 pixels had its own count, also when the others changed at another moment, and
+then every window was looked at. A quarter of a window had up to 7 in a second, and also of red, which is counted apart. Now none has more than 3, and there is none of red: the flames are longer and change slower, and they go from amber to yellow.
+
+It needs graphics, as the smoke. Without them, or without a cut, the person fades.
+
+| At 1280x720, on 2026-12-29, one after the other on the same computer | The fire    | The spiral  |
+| -------------------------------------------------------------------- | ----------- | ----------- |
+| The middle picture, with little else to do                           | 10 to 11 ms | 9 to 10 ms  |
+| The same, with other programs at work                                | 25 to 29 ms | 19 to 24 ms |
+
+**Limits:**
+
+- It was seen only with a drawn person, in a light room and in a dark one, and the sound was heard by nobody.
+- The flashes were counted with a program of our own and a drawn person, and not with the tools that certify a video.
+- Whoever moves out of the shape of their cut before the wall goes down is seen next to the flames a moment before.
+- The light of the fire has no shadows: it only gets weaker further away.
+
 ## Getting the picture into the call
 
 `getUserMedia` is replaced in the page, as [jutsucam](https://github.com/KASOGIT/jutsucam) (MIT) does, with

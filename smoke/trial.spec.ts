@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEXTS } from '../src/site/texts';
-import { drawCamera, see, SKIN } from './drawn-camera';
+import { WAYS } from '../src/ways/way';
+import { drawCamera, see, SKIN, WALL } from './drawn-camera';
 import { watchProblems } from './problems';
 
 const texts = TEXTS.en;
@@ -428,6 +429,73 @@ test('whoever is gone comes back as they left, also when they chose others in th
   await expectLog(page, false);
   await expectFace(page, true);
 });
+
+/**
+ * How far the strangest pixel of their face is, from 0 to 255, from all the colours between their skin and the wall
+ * behind it: whoever is there, is not, or only fades has no other.
+ */
+const strangestInFace = (page: Page) =>
+  page.evaluate(
+    ([skin, wall]) => {
+      const cover = document.querySelector('canvas');
+      const pencil = new OffscreenCanvas(1280, 720).getContext('2d');
+      if (!cover || cover.hidden || !pencil) return 0;
+      pencil.drawImage(cover, 0, 0, 1280, 720);
+      const { data } = pencil.getImageData(616, 166, 48, 48);
+      const across = wall.map((part, j) => part - (skin[j] ?? 0));
+      const long = across.reduce((sum, part) => sum + part * part, 0);
+      let strangest = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const from = skin.map((part, j) => (data[i + j] ?? 0) - part);
+        const along = across.reduce((sum, part, j) => sum + part * (from[j] ?? 0), 0) / long;
+        const faded = Math.min(1, Math.max(0, along));
+        const far = from.map((part, j) => Math.abs(part - faded * (across[j] ?? 0)));
+        strangest = Math.max(strangest, ...far);
+      }
+      return strangest;
+    },
+    [SKIN, WALL] as const,
+  );
+
+// The first three have their own tests.
+for (const way of WAYS.slice(3)) {
+  test(`the person can leave in "${way}", and come back`, async ({ page }) => {
+    await fakeCamera(page);
+    await page.goto('./');
+    // Before: then the page waits for it, and nobody leaves in the smoke because this one was not ready.
+    await page.getByText(texts.ways[way], { exact: true }).click();
+    await getReady(page);
+    const glass = [200, 200] as const;
+    const before = await colourAt(page, ...glass);
+    for (const [turned, isThere] of [
+      [texts.gone, false],
+      [texts.back, true],
+    ] as const) {
+      const noises = await page.evaluate(() => window.noises);
+      await sealSlowly(page);
+      await expect(page.getByText(turned)).toBeVisible({ timeout: 30_000 });
+      // Who only fades does it without a sound, and nothing else is seen in their place.
+      await expect.poll(() => page.evaluate(() => window.noises)).toBeGreaterThan(noises);
+      await expect
+        .poll(() => strangestInFace(page), { intervals: [50], timeout: 30_000 })
+        .toBeGreaterThan(20);
+      await page.evaluate(() => {
+        window.setSpeed(1);
+      });
+      await see(page, { seal: false });
+      await page.waitForTimeout(3_000);
+      await expectFace(page, isThere);
+      await expectLog(page, false);
+      // Nothing of it is left in the room.
+      const after = await colourAt(page, ...glass);
+      before.forEach((part, i) => {
+        expect(Math.abs(part - (after[i] ?? 0))).toBeLessThan(12);
+      });
+      await untilHandsDown(page);
+    }
+    await expect(page.locator('canvas')).toBeHidden();
+  });
+}
 
 test('another photo can be taken at any moment, also by somebody who is gone', async ({ page }) => {
   await fakeCamera(page);
