@@ -2,14 +2,14 @@
 
 **Do a hand seal in a video call and vanish. The others see your empty room.**
 
-A Chrome extension for people who want to leave a call in a cloud of smoke, as a flock of crows or through a spiral. It is in the making. It is for
+A Chrome extension for people who want to leave a call in a cloud of smoke, as a flock of crows, through a spiral, or in fire, sand, lightning or water. It is in the making. It is for
 Google Meet, Discord and Microsoft Teams, opened in the browser and not in their own programs. It is not in the store: you have to
 [build it](#try-the-code).
 You can also vanish without installing anything, in front of your own camera, on
 [its page](https://damiansire.github.io/web-ar-hand-tracking/).
 
 It takes a photo of your empty room. Then you hold one seal, both hands together with the index and middle fingers up,
-and you are gone in the way that you chose: in a cloud of smoke that leaves a log in your place, broken up into crows, or swallowed by a spiral. The same seal brings you back.
+and you are gone in the way that you chose: in a cloud of smoke that leaves a log in your place, broken up into crows, swallowed by a spiral, taken by a fire, as a statue of sand that falls apart, struck by lightning, or turned into water. The same seal brings you back.
 
 Alt+Shift+K, in the tab of the call, does the same as the seal, for who cannot do it or does not want to. `chrome://extensions/shortcuts` changes those keys.
 

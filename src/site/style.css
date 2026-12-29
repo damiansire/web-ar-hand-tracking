@@ -474,8 +474,8 @@ a {
 /* On a laptop all of it is seen without scrolling. */
 @media (width >= 60rem) and (height < 60rem) {
   body {
-    gap: 1.25rem;
-    padding-block: 1.25rem;
+    gap: 1rem;
+    padding-block: 1rem;
   }
 
   main {
@@ -487,7 +487,16 @@ a {
   }
 
   .ways {
-    margin-bottom: 1.1rem;
+    gap: 0.4rem;
+    margin-bottom: 1rem;
+  }
+
+  .ways legend {
+    margin-bottom: 0.5rem;
+  }
+
+  .ways label {
+    min-height: 2.2rem;
   }
 
   .how ol {
@@ -502,10 +511,6 @@ a {
 @media (width >= 60rem) and (height < 50rem) {
   body {
     line-height: 1.42;
-  }
-
-  .ways label {
-    min-height: 2.2rem;
   }
 }
 

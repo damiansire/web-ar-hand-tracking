@@ -16,7 +16,7 @@ The name and the short description come from `src/extension/public/_locales`. Ca
 
 > Hold a hand seal for one second in a video call, and vanish. The others see your empty room.
 >
-> Choose how you leave: in a cloud of smoke that leaves a log in your place, broken up into crows, or swallowed by a spiral. The same seal brings you back. Alt+Shift+K does it too, in the tab of the call and without the seal.
+> Choose how you leave: in a cloud of smoke that leaves a log in your place, broken up into crows, swallowed by a spiral, taken by a fire, as a statue of sand that falls apart, struck by lightning, or turned into water. The same seal brings you back. Alt+Shift+K does it too, in the tab of the call and without the seal.
 >
 > It works in Google Meet, Discord and Microsoft Teams, opened in the browser and not in their own programs.
 >
@@ -30,7 +30,7 @@ The name and the short description come from `src/extension/public/_locales`. Ca
 
 > Sostené un sello con las manos un segundo en una videollamada y desaparecé. Los demás ven tu cuarto vacío.
 >
-> Elegí cómo te vas: en una nube de humo que deja un tronco en tu lugar, en una bandada de cuervos o dentro de una espiral. El mismo sello te trae de vuelta. Alt+Shift+K hace lo mismo, en la pestaña de la llamada y sin el sello.
+> Elegí cómo te vas: en una nube de humo que deja un tronco en tu lugar, en una bandada de cuervos, dentro de una espiral, en un fuego que te lleva, como una estatua de arena que se desarma, con un rayo o hecho agua. El mismo sello te trae de vuelta. Alt+Shift+K hace lo mismo, en la pestaña de la llamada y sin el sello.
 >
 > Anda en Google Meet, Discord y Microsoft Teams, abiertos en el navegador y no en sus programas.
 >
