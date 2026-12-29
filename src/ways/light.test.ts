@@ -25,6 +25,21 @@ test('it takes some of the colour of the room, and stays almost white', () => {
   expect(blue / red).toBeGreaterThan(0.75);
 });
 
+test.each([
+  ['#b00010', [176, 0, 16]],
+  ['#e00000', [224, 0, 0]],
+  ['#ff2020', [255, 32, 32]],
+  ['#ff0000', [255, 0, 0]],
+  ['#701010', [112, 16, 16]],
+])('in a room of %s, sand is not a strong red too', (_, wall) => {
+  const { colour } = lightOf(room(wall, wall), 16, 0.5);
+  // The sand of sand.frag in the light that sand.ts gives it, as the W3C turns it into light. A red is strong from 0.8 on.
+  const [r = NaN, g = NaN, b = NaN] = [0.72, 0.53, 0.33]
+    .map((part, i) => part * (colour[i] ?? NaN) ** 1.5)
+    .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+  expect(r / (r + g + b)).toBeLessThan(0.78);
+});
+
 test('nothing is brighter than white, also in a bright room of one colour', () => {
   for (const rgb of [
     [230, 120, 80],
