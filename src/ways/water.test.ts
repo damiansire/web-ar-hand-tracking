@@ -46,6 +46,8 @@ test('a drop that passes in front of a wall is less than a flash, which is a ten
   // It counts only if all that falls goes through it.
   expect(program).toMatch(/vec3 falling = calm\(look, usual, part\);/);
   expect(program).toMatch(/look = mix\(look, falling, loose\);/);
+  // And what is seen through the water, which its waves move.
+  expect(program).toMatch(/behind = calm\(behind, straight, 2\.0 \* part\);/);
 });
 
 test('who moved since the cut is hidden until the water clears, or they would be seen twice', async () => {

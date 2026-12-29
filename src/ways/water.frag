@@ -198,7 +198,14 @@ void main() {
   float blur = min(6.0, log2(max(1.4, max(length(dFdx(next)), length(dFdy(next))) * size.y)));
 
   if (inside > 0.0) {
+    // Almost as sharp as it is, or where the wall has an edge each drop would take it away and give it back.
+    vec3 straight = roomAt(at, 1.0);
+    float wall = max(lightOf(straight), 0.002);
+    // A white wall gives so much light that a small part of it is already a flash. There, what tells the water is its colour.
+    float part = min(1.0, WHITE / wall);
     vec3 behind = vec3(roomAt(at + bend * 0.97, blur).r, roomAt(next, blur).g, roomAt(at + bend * 1.03, blur).b);
+    // The waves move what is behind them. With wide stripes all of the person would flash.
+    behind = calm(behind, straight, 2.0 * part);
     vec3 look = behind * exp(-thick * vec3(0.36, 0.09, 0.05)) + light * vec3(0.0, 0.02, 0.035) * thick;
     // The light comes from above, and gathers in threads inside of it.
     look *= 1.0 - 0.55 * normal.y * (1.0 - 0.4 * loose);
@@ -220,13 +227,9 @@ void main() {
     float much = smoothstep(0.12, 0.8, around);
     float lines = pow(max(0.0, 0.5 + 0.5 * sin(at.x * 34.0 + 2.5 * sin(at.x * 13.0) + seconds * 1.5)), 5.0);
     vec3 clear = mix(vec3(0.9, 1.0, 1.05), vec3(0.6, 0.85, 0.92) * (1.0 + 0.35 * lines), much);
-    vec3 usual = roomAt(at, 4.5);
-    float wall = max(lightOf(usual), 0.002);
-    usual *= clear;
+    vec3 usual = straight * clear;
     // A little lighter where there are only drops, less than what counts as a flash.
     float shown = max(lightOf(usual), 0.002);
-    // A white wall gives so much light that a small part of it is already a flash. There, what tells the water is its colour.
-    float part = min(1.0, WHITE / wall);
     float aim = clamp(shown, wall - DEEP * part, wall + DEEP * part) + DROPS * part * (1.0 - much);
     usual *= sqrt(aim / shown);
     vec3 falling = calm(look, usual, part);
