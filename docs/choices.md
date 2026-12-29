@@ -313,6 +313,48 @@ It is painted in one program, as the spiral, and without graphics or without a c
 - Whoever comes back and has moved an arm out of the statue has it cut at its edge until the pieces around it fall.
 - Somebody who does the seal again while the last pieces fall cuts them off, as with the last of the smoke.
 
+## Leaving: struck by lightning
+
+The room gets a little darker and small arcs run over the person, more and more. A bolt comes down through them to the floor, light fills them from the bolt to the sides, and that shape of light is drawn up
+along the bolt until it is one line. Sparks and some arcs are left on the floor. Coming back, the arcs draw their outline in the empty place, the bolt lands, and its line opens into the shape of light, which cools down.
+
+**There is one large flash in each turn, and it goes up slowly.** Flashes can make people with photosensitive epilepsy ill, and more than three in a second is the limit of the
+[WCAG](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html). So the room loses only a little light before the bolt, less where it is bright: with more, getting dark and
+getting light again were flashes of their own. Light fills the person in the same time whether they are far or fill the picture. At first it took much less, and with somebody very near in a dark room all the light went up in 40 ms.
+What moves inside of the shape of light does not jump, because it is large. Only the thin lines do.
+
+It was measured on 2026-12-29 on what is painted, with a drawn person in front of grey, dark and white walls: in the middle, near, very near, far and at one side of a wide picture, and in the middle, near and very near
+in an upright one. Each picture was made smaller, to 320 by 180, and its relative luminance is the mean of all of it, or of each of 576 squares. The way up was looked at every 5 ms, from the darkest moment
+before the bolt to the brightest one, and the flashes 60 times for each second. A flash is going up and down, or down and up, by a tenth or more, with the darker one under 0.8.
+
+| In 48 turns, each with one bolt                                         | Leaving       | Coming back   |
+| ----------------------------------------------------------------------- | ------------- | ------------- |
+| Flashes of the whole picture, at most                                   | 1             | 1             |
+| From a tenth to nine tenths of the way up                               | 130 to 190 ms | 160 to 250 ms |
+| What the whole picture loses before the bolt, of a maximum of 1         | 0.06 at most  | 0.06 at most  |
+| Squares with three flashes or more in the whole turn, in a wide picture | 7% at most    | 4% at most    |
+| The same, in an upright one                                             | 12% at most   | 7% at most    |
+| Squares that changed at the same time, in a wide picture                | 90% at most   | 90% at most   |
+| The same, in an upright one                                             | 99% at most   | 100% at most  |
+
+So the bolt changes almost all of the picture when somebody is near, once, and the squares that change more times are the ones where the thin lines go by. Another bolt, room or person gives other numbers.
+A test works out the light of the whole picture from what the program is given, without a browser, and fails if it goes up in less than 100 ms, if it blinks or if there is another flash.
+
+**The person comes back without a blink.** The camera takes the place of the empty room while the light covers all of them, so what is seen when it cools down is how they are now. A test looks at 25 bolts on seven shapes, and
+the light always gets further than the body at that moment.
+
+It is one program, as the spiral, and each picture took less at the same moment: 31 to 32 ms in the middle on a busy computer, and the spiral 39 to 46. The slowest one took 60 to 100 ms, and the slowest of the spiral 59 to 76.
+The lines are in a block of the program: outside of one, not every computer with WebGL2 has place for all of them.
+It needs graphics. Without them, or without a cut, the person fades.
+
+The crack of the bolt opens in 7 ms. With five different lucks and at three rates, no peak was over 0.87.
+
+**Limits:**
+
+- Most of a bright picture gets lighter with the bolt, above all when it is upright or the person is very near. Nobody with a medical eye looked at it, and measuring it is not a promise for everybody.
+- It was seen with a drawn person, not with people, and the sound was heard by nobody.
+- Who moved a lot since the seal is seen next to the light of where they were, for a moment.
+
 ## Getting the picture into the call
 
 `getUserMedia` is replaced in the page, as [jutsucam](https://github.com/KASOGIT/jutsucam) (MIT) does, with
