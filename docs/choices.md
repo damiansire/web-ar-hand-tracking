@@ -280,6 +280,39 @@ It needs graphics, as the smoke. Without them, or without a cut, the person fade
 - Whoever moves out of the shape of their cut before the wall goes down is seen next to the flames a moment before.
 - The light of the fire has no shadows: it only gets weaker further away.
 
+## Leaving: a statue of sand
+
+Sand climbs the person in tongues until they are a statue of it, which cracks and falls from the top. What is left is a small dune, and the wind takes it to the nearest side of the picture. It is not dust that flies away from them:
+the sand comes, and it has weight. When they come back, the same sand comes along the floor and puts the statue together, which breaks from the middle and falls off them in pieces.
+
+**The statue is their own picture.** What is bright in it comes out and what is dark goes in, between the darkest and the brightest of the person, so who wears black in a dark room is carved too. The light comes from the side where the room has it.
+
+**The grains are one small picture, made once.** After that they only move with the sand that they are in: with other ones in each frame they would blink as an old television. What falls fast is seen as streaks, and slower than it would fall, because nobody can follow
+a grain that goes further than its own length from one frame to the next.
+
+**There is no blink when they come back.** Under the statue there is already the camera, and not the cut, so whoever comes out of it is moving. Until a piece falls, the program paints the room over everything around it, and the person
+who is no longer where the cut was is not seen beside the statue.
+
+**The person goes away under the sand.** That happens when it has climbed over all of them, and the statue is a little larger than they are. A test looks at the times of it, and another one at the height, which has to count hair that is too thin to be found.
+
+**No place flashes more than three times in a second,** counted on 2026-12-29 in the same way as in the fire, with somebody in the middle and near, in a light room and in a dark one. Coming back it had 3.5, over up to 31% of the worst window, and the most that the W3C lets be over three is
+25%. Most of it came from the single grains that run down, and not from the pieces nor the cracks: each bright one that crosses a dark shirt is a flash. Now they are fewer and darker, and the part of a window over three is 16% at most, leaving, and 15% coming back. In a light room it was counted with three
+different lucks, and in a dark one no place gets near.
+
+It is painted in one program, as the spiral, and without graphics or without a cut they fade.
+
+| Middle frame at 1280x720, three times each, one after the other, on a busy computer, 2026-12-29 | Sand        | Spiral      |
+| ----------------------------------------------------------------------------------------------- | ----------- | ----------- |
+| Leaving                                                                                         | 24 to 31 ms | 24 to 35 ms |
+| Coming back                                                                                     | 25 to 36 ms | 24 to 35 ms |
+
+**Limits:**
+
+- It was seen with drawn people only: in the middle, at one side, far away, cut by the edges, upright and in the dark. Nobody saw it yet in a call or with a real camera.
+- The sound was measured, for how loud it is and when, and heard by nobody.
+- Whoever comes back and has moved an arm out of the statue has it cut at its edge until the pieces around it fall.
+- Somebody who does the seal again while the last pieces fall cuts them off, as with the last of the smoke.
+
 ## Getting the picture into the call
 
 `getUserMedia` is replaced in the page, as [jutsucam](https://github.com/KASOGIT/jutsucam) (MIT) does, with

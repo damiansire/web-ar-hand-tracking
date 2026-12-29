@@ -2,6 +2,7 @@ import type { WayName } from '../ways/way';
 import { crows } from './crows';
 import { fire } from './fire';
 import { Instrument } from './instrument';
+import { sand } from './sand';
 import { smoke } from './smoke';
 import { spiral } from './spiral';
 
@@ -11,6 +12,7 @@ const TURNS: Readonly<Record<WayName, (instrument: Instrument, leaving: boolean)
   crows,
   spiral,
   fire,
+  sand,
 };
 
 /** What is heard: the count, for somebody who is out of the picture, and how they leave. */

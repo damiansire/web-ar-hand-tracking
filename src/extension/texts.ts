@@ -56,7 +56,13 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     privacy:
       'The others see this panel only if you share this tab or your screen. The photo is kept on this computer, and the call sees it only while you are gone.',
     waysTitle: 'How you leave',
-    ways: { smoke: 'Smoke and a log', crows: 'Crows', spiral: 'Spiral', fire: 'Fire' },
+    ways: {
+      smoke: 'Smoke and a log',
+      crows: 'Crows',
+      spiral: 'Spiral',
+      fire: 'Fire',
+      sand: 'Sand',
+    },
 
     noCamera: 'Turn your camera on in the call, and you will be able to vanish.',
     first: 'To vanish, first a photo of your empty room. You get five seconds to step out.',
@@ -102,7 +108,13 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     privacy:
       'Los demás ven este panel solo si compartís esta pestaña o tu pantalla. La foto queda en esta computadora, y la llamada la ve solo mientras no estás.',
     waysTitle: 'Cómo te vas',
-    ways: { smoke: 'Humo y un tronco', crows: 'Cuervos', spiral: 'Espiral', fire: 'Fuego' },
+    ways: {
+      smoke: 'Humo y un tronco',
+      crows: 'Cuervos',
+      spiral: 'Espiral',
+      fire: 'Fuego',
+      sand: 'Arena',
+    },
 
     noCamera: 'Prendé tu cámara en la llamada y vas a poder desaparecer.',
     first:
