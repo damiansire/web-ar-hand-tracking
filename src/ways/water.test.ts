@@ -50,6 +50,17 @@ test('a drop that passes in front of a wall is less than a flash, which is a ten
   expect(program).toMatch(/behind = calm\(behind, straight, 2\.0 \* part\);/);
 });
 
+test('water over a strong red wall takes less of its red away than a flash of red', () => {
+  const red = Number(/const float RED = ([\d.]+);/.exec(program)?.[1]);
+  // The W3C counts one from 20 on, of 320.
+  expect(red).toBeLessThan(20 / 320);
+  expect(program).toMatch(
+    /look = keepRed\(look, straight, redWall, mix\(RED_STANDING, RED, loose\)\);/,
+  );
+  // Its light on the wall, which moves too.
+  expect(program).toMatch(/seen = keepRed\(lit, seen, redWall, RED\);/);
+});
+
 test('who moved since the cut is hidden until the water clears, or they would be seen twice', async () => {
   const told = fakeGraphics();
   const water = new Water();

@@ -394,6 +394,11 @@ while the water runs through them. The dark line of an edge and the light of a l
 **What is seen through the water also has a limit.** The waves move the room that is behind them, and each drop took away the edge of what was there and gave it back. With wide stripes in black and white, a quarter of a window had 5 flashes in a second, leaving, and
 3.5 coming back. Now the light of the room can only change a little when it is bent, and behind the drops it is almost as sharp as it is, or narrow stripes, as the ones of a blind, had 5 too. On a plain wall the water looks the same.
 
+**Over a strong red it is red.** Water takes the red of the wall away, and the W3C counts apart a strong red that comes and goes. Each drop did it, and also the light that the water throws on the wall: up to 6 flashes of red in a second over a quarter of a window, on 2026-12-30. Now
+almost all of that red is given back, as clear water would let it be seen. In front of ten walls and stripes with a red or an orange, with up to four lucks, it has 1.5 at most. It also counts for something red that the water bends over
+what is not, and on the light that it throws. What is well under a strong red, as a brown wood or an orange, stays as it was: a first version made the shadows on an orange wall a strong red. How red a wall is, is read from
+a blurred copy of it: with the noise of a camera, a brick wall is a strong red in some points and not in the next ones, and the water in front of it had a grain.
+
 | In the worst window, in any second, on 2026-12-29             | Before, leaving | Before, coming back | Now, leaving | Now, coming back |
 | ------------------------------------------------------------- | --------------- | ------------------- | ------------ | ---------------- |
 | Flashes of a quarter of it, in a light room                   | 7               | 4.5                 | 2.5          | 2                |
@@ -418,7 +423,7 @@ It needs graphics, as the spiral. Without them, or without a cut, the person fad
 - It was seen with a drawn person, in the middle, to one side, upright and so close that the head is out of the picture. With people, not yet.
 - In front of a plain wall there is little to bend, and the water is seen by its edge, its lights and its colour.
 - Whoever moved out of the shape of their cut is seen there only when the water clears at that edge.
-- In front of a wall of a strong red, the red flashes up to 5 times in a second, because water that is seen over it takes its red away. A brick wall is under the limit.
+- In front of a wall of a strong red, the water is seen only by its edge, its lights and its drops.
 - The sound was measured, and heard by nobody.
 
 ## Getting the picture into the call
