@@ -97,6 +97,11 @@ export class Vanish<Its extends Way = Way> {
     return this.#way;
   }
 
+  /** The one that they are in or that is still seen, and the one of the next time. */
+  get used(): readonly Its[] {
+    return [this.#way, this.#next].filter((way) => way !== undefined);
+  }
+
   /** From the next time that they leave: whoever is gone comes back in the way in which they left. */
   use(way: Its | undefined): void {
     this.#next = way;

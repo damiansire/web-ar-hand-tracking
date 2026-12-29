@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, type FrameLocator, type Page, type Worker } from '@playwright/test';
 import { STOP } from '../../src/extension/messages';
 import { TEXTS } from '../../src/extension/texts';
+import { WAYS } from '../../src/ways/way';
 import { see, SKIN } from '../drawn-camera';
 import { test } from './call';
 
@@ -307,6 +308,20 @@ test('they can leave and come back with the keys, also when the panel is hidden'
   await pressKeys(call);
   await expectFace(call, true);
   expect(errors).toEqual([]);
+});
+
+test('after they tried every way, the first one still does all that it has', async ({ call }) => {
+  await getReady(call);
+  // More of them than a browser lets paint at the same time.
+  for (const way of [...WAYS, WAYS[0]]) {
+    await choose(call, texts.ways[way]);
+    await call.waitForTimeout(1_000);
+  }
+  // And faster than any of them can get ready.
+  for (let i = 0; i < 3 * WAYS.length; i++) await call.keyboard.press('ArrowRight');
+  await expect(panelOf(call).getByRole('radio', { name: texts.ways.smoke })).toBeChecked();
+  // With the log, that somebody who only fades does not leave.
+  await vanish(call);
 });
 
 test('they can break up into crows, also in the next call', async ({ call }) => {

@@ -401,6 +401,34 @@ test('a spiral can swallow the person, and give them back', async ({ page }) => 
   await expect(page.locator('canvas')).toBeHidden();
 });
 
+test('whoever is gone comes back as they left, also when they chose others in the meantime', async ({
+  page,
+}) => {
+  await fakeCamera(page);
+  await page.goto('./');
+  await getReady(page);
+  await see(page, { seal: true });
+  await expect(page.getByText(texts.gone)).toBeVisible({ timeout: 30_000 });
+  await see(page, { seal: false });
+  await expectLog(page, true);
+  // Only what is used stays open, and the smoke is: they are in it.
+  for (const way of ['spiral', 'crows', 'spiral'] as const) {
+    await page.getByText(texts.ways[way], { exact: true }).click();
+    await page.waitForTimeout(500);
+  }
+  await expectLog(page, true);
+  await untilHandsDown(page);
+  const noises = await page.evaluate(() => window.noises);
+  await see(page, { seal: true });
+  await expect(page.getByText(texts.back)).toBeVisible({ timeout: 30_000 });
+  // Who only fades does it without a sound.
+  await expect.poll(() => page.evaluate(() => window.noises)).toBeGreaterThan(noises);
+  // The hands are where the log was.
+  await see(page, { seal: false });
+  await expectLog(page, false);
+  await expectFace(page, true);
+});
+
 test('another photo can be taken at any moment, also by somebody who is gone', async ({ page }) => {
   await fakeCamera(page);
   await page.goto('./');

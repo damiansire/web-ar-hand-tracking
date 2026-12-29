@@ -98,6 +98,11 @@ export class Round {
     await this.#ahead.free();
   }
 
+  /** They cannot be closed yet. */
+  get used(): readonly LoudWay[] {
+    return this.#vanish.used;
+  }
+
   /** From the next time that they leave. */
   use(way: LoudWay | undefined): void {
     this.#vanish.use(way);
