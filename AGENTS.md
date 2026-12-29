@@ -43,13 +43,20 @@ what the page and the extension share, so they do not import from either of them
 
 ## Before a pull request
 
+On your computer, only what the change touches:
+
 ```bash
-npm run lint && npm run format:check && npm test && npm run build && npm run smoke -- --workers 2
+npx vitest related --run <files> && npx eslint <files> && npx prettier --check --ignore-unknown <files>
+npm run build && npm run smoke -- <spec> --grep "<name of the test>" --workers 2
 ```
 
 `npm run smoke` opens the last build, so it goes after `npm run build`. The first time it needs
 `npx playwright install chromium`, which is the whole browser: the shell does not take extensions. The tests run side by side and
 depend on time: without `--workers`, a computer with many processors opens too many at once.
+
+Everything together runs on GitHub Actions, on the branch: open the pull request as a draft, wait with
+`gh pr checks --watch`, and mark it with `gh pr ready` when `build`, `smoke` and `hygiene` are green: `smoke` only shows up after `build`. If one is red, only that
+test is run on your computer to fix it.
 
 To try the extension in a real call, run `npm run build`, open `chrome://extensions`, turn on the developer mode and load
 `dist-extension` with "Load unpacked". After another build, press its reload button and reload the call.
