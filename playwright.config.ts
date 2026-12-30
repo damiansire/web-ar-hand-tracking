@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const page = 'http://localhost:4173/';
+// In a folder, as the published one: at the root, a link that forgets the folder would work.
+const page = 'http://localhost:4173/vamoose/';
 
 // Runs against the build, which is what gets published, never against the development server.
 export default defineConfig({
@@ -13,5 +14,9 @@ export default defineConfig({
     // It brings its own browser: see smoke/extension/call.ts.
     { name: 'extension', testMatch: '**/extension/*.spec.ts' },
   ],
-  webServer: { command: 'npm run preview -- --strictPort', url: page, reuseExistingServer: false },
+  webServer: {
+    command: 'npm run preview -- --strictPort --base /vamoose/',
+    url: page,
+    reuseExistingServer: false,
+  },
 });
