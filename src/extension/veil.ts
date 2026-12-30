@@ -78,8 +78,11 @@ export class Veil {
         this.#camera = camera;
       }
       if (this.#camera === camera) this.#look(frame);
+      // From Chrome 161 on, all the copies of a picture have the time of the first one for the connection of the call, which
+      // sends nothing that is not newer: whoever joined while nothing moved saw nothing. One that also changes something else,
+      // as how long it lasts, is a picture of its own.
       const seen = this.#cover
-        ? new VideoFrame(this.#cover, { timestamp: frame.timestamp })
+        ? new VideoFrame(this.#cover, { timestamp: frame.timestamp, duration: 0 })
         : frame;
       if (this.#camera === camera) this.#film?.take(seen);
       if (seen !== frame) frame.close();

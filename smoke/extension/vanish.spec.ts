@@ -320,6 +320,36 @@ test('they can leave and come back with the keys, also when the panel is hidden'
   expect(errors).toEqual([]);
 });
 
+test.describe('with a camera that has the clock of the computer', () => {
+  // As the real ones. The time of the pictures that a page draws starts at 0, and Chrome does something else with them.
+  test.use({ isDrawn: false });
+
+  test('whoever joins late sees the room, also when nothing moves in it', async ({ call }) => {
+    await join(call);
+    await expectToSay(call, texts.first);
+    await press(call, texts.takePhoto);
+    await expectToSay(call, texts.isEmpty);
+    await press(call, texts.empty);
+    await expectToSay(call, texts.looking);
+    await pressKeys(call);
+    await expectToSay(call, texts.gone);
+    // The smoke is over, and the same cover is given again and again.
+    await call.waitForTimeout(6_000);
+    await call.evaluate(() => window.connect(window.call));
+    const arrived = () =>
+      call.evaluate(
+        () =>
+          document.querySelector<HTMLVideoElement>('#others')?.getVideoPlaybackQuality()
+            .totalVideoFrames ?? 0,
+      );
+    // Not only the first one, which can be sent in any case.
+    const before = await arrived();
+    await expect.poll(arrived, { timeout: 15_000 }).toBeGreaterThan(before + 10);
+    // And it is the cover: when the engine fails, the camera arrives.
+    await expectToSay(call, texts.gone);
+  });
+});
+
 test('after they tried every way, the first one still does all that it has', async ({ call }) => {
   await getReady(call);
   // More of them than a browser lets paint at the same time.

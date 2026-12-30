@@ -29,6 +29,7 @@ const later = () => new Promise((resolve) => setTimeout(resolve, 20));
 class FakeFrame {
   readonly source: unknown;
   readonly timestamp: number;
+  readonly duration: number | undefined;
   isClosed = false;
   static isReadable = true;
   /** Reading it does not end until `unstick` is called, if it is. */
@@ -38,10 +39,14 @@ class FakeFrame {
   /** What the camera says of its pixels, as each frame that is a copy of another one. */
   static turned = {};
 
-  constructor(source: unknown, { timestamp }: { timestamp: number }) {
+  constructor(
+    source: unknown,
+    { timestamp, duration }: { timestamp: number; duration?: number | undefined },
+  ) {
     if (source instanceof FakeFrame && source.isClosed) throw new Error('Closed');
     this.source = source;
     this.timestamp = timestamp;
+    this.duration = duration;
     Object.assign(this, FakeFrame.turned);
   }
 
@@ -138,6 +143,17 @@ test('the camera goes through as it is until it is covered, and after', async ()
   expect(watch(veil, 3, 33)).toBe(false);
   await say({ say: 'uncover' });
   expect(watch(veil, 3, 33)).toBe(true);
+});
+
+test('the same cover is another picture each time, or whoever joins then sees nothing', async () => {
+  const veil = new Veil();
+  veil.add(camera);
+  await say(cover());
+  for (const timestamp of [1, 2]) {
+    const frame = new FakeFrame('camera', { timestamp }) as unknown as VideoFrame;
+    // With only another time, Chrome 161 takes it for the same one.
+    expect(veil.through(frame, camera)).toMatchObject({ timestamp, duration: 0 });
+  }
 });
 
 test('an engine that is late does not show who is gone, and one that stopped does', async () => {

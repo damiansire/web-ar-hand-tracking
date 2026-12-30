@@ -448,6 +448,10 @@ next time that the call opens the camera it starts again.
 first minute after the computer started, that is wrong: when the clock gets to one minute, the time of the pictures goes back, and the connection throws them away until it is over. Then the others see one picture that does not move, for less than a minute. It was seen on 2026-12-30 in the tests with a drawn camera: in 4
 machines of GitHub of 4 that had been on for less than a minute, and in none of 28 that were older or waited for it. So the tests wait for that minute. By the code of Chrome, it does not happen with a real camera.
 
+**Each cover is a picture of its own.** While somebody is gone and nothing moves, the call gets the same cover again and again, with the time of now. From Chrome 161 on, the connection reads another time, which all the copies of a picture share, and sends nothing that is not newer. Who was already there kept seeing
+the empty room, but whoever joined then saw nothing. It was seen on 2026-12-30 in Chromium 161 with the camera that Chrome makes up, which has the clock of the computer as the real ones: 0 pictures in 12 seconds, in 3 machines of 3. Now each cover also says how long it lasts, and Chrome takes it for another picture:
+whoever joins sees it in 0.3 seconds. With a camera that a page draws it does not happen, and almost all the tests have one.
+
 **Who does what.** In the page of the call there is only what cannot be anywhere else: it copies a picture when it is asked for one, and
 shows the last cover instead of the camera while there is one. All that is slow is in a worker of the extension. When nothing
 moves, the call keeps the last cover and nobody paints: only the seal is looked for. The panel is a frame of the
