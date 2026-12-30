@@ -4,7 +4,7 @@ import { isOff, turnOff } from './off';
 import { TEXTS } from './texts';
 
 /** Where anybody can try the seal in front of their own camera, without a call. */
-const TRY = 'https://damiansire.github.io/web-ar-hand-tracking/';
+const TRY = 'https://damiansire.github.io/vamoose/';
 
 const texts = TEXTS[pickLanguage(navigator.languages)];
 

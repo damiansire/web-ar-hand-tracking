@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const page = 'http://localhost:4173/web-ar-hand-tracking/';
+const page = 'http://localhost:4173/';
 
 // Runs against the build, which is what gets published, never against the development server.
 export default defineConfig({
