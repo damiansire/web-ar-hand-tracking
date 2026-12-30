@@ -460,6 +460,16 @@ machines of GitHub of 4 that had been on for less than a minute, and in none of 
 the empty room, but whoever joined then saw nothing. It was seen on 2026-12-30 in Chromium 161 with the camera that Chrome makes up, which has the clock of the computer as the real ones: 0 pictures in 12 seconds, in 3 machines of 3. Now each cover also says how long it lasts, and Chrome takes it for another picture:
 whoever joins sees it in 0.3 seconds. With a camera that a page draws it does not happen, and almost all the tests have one.
 
+**Up to Chrome 160 the covers get uneven times.** The connection gives them steps of 25 ms and then one of 325, over and over. On 2026-12-30 it was measured how that is seen on the other side, with Chromium 160 in 8 machines of GitHub without a graphics card, during 4 seconds of each thing, 6 times in each machine:
+
+| Mean of the 8 machines                           | With the duration | Without it |
+| ------------------------------------------------ | ----------------- | ---------- |
+| Pauses of more than 120 ms, leaving              | 4.4               | 4.1        |
+| The same, coming back                            | 4.9               | 4.8        |
+| Pictures that arrive while they are gone, in 4 s | 60                | 78         |
+
+In 2 machines with Chromium 161, which gives them even times, there were 4.2 pauses leaving and 2.7 coming back. So it is hardly seen, and nothing was changed for it. The duration costs some pictures there, but only while the same one is shown.
+
 **Who does what.** In the page of the call there is only what cannot be anywhere else: it copies a picture when it is asked for one, and
 shows the last cover instead of the camera while there is one. All that is slow is in a worker of the extension. When nothing
 moves, the call keeps the last cover and nobody paints: only the seal is looked for. The panel is a frame of the
