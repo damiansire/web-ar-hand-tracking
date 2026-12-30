@@ -119,7 +119,7 @@ clearly open, 55 closed, and 65 that are neither: they point, hold something or 
 | [tasks-vision](https://www.npmjs.com/package/@mediapipe/tasks-vision) 0.10.35, with the full models     | 118          | 46            | 7                                | 3 of 271     | 19 MB    |
 | [RTMDet-nano and RTMPose-m](https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose), for hands | 112          | 37            | 25                               | does not say | 59 MB    |
 
-The download does not count ONNX Runtime Web, and the one of the small models is in half precision: the files of the OpenCV Zoo are twice as large. The last one ran outside of the browser. The first three are the same but for a few hands, so the smallest wins. It needs no new package, because
+The download does not count ONNX Runtime Web. The small and the full models are both in half precision; the small ones in the OpenCV Zoo are not, and are twice as large. The last one ran outside of the browser. The first three are the same but for a few hands, so the smallest wins. It needs no new package, because
 ONNX Runtime Web is already here. The model of the seal does not help: it saw no sign in any of the 120 open palms and fists of HaGRIDv2.
 
 **The rule looks at the hand in space.** The model also gives the points as a body, with their depth. A hand is open when the tips of its four

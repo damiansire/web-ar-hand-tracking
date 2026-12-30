@@ -94,7 +94,12 @@ test('a palm that leans to the camera is measured by how wide it is', () => {
   const leaning = flat.map(({ x, y }) => ({ x, y: 400 + (y - 400) * 0.2 }));
   const short = read({ seen: leaning }).palm.size;
   expect(short).toBeGreaterThan(0.2 * read({ seen: flat }).palm.size);
-  expect(short).toBeCloseTo((Math.hypot(...across(leaning)) * 1.3) / 1000);
+  expect(short).toBeCloseTo((Math.hypot(...across(leaning)) * 1.3) / 1000, 4);
+});
+
+test('a palm is as long as from the wrist to the knuckle of the middle finger', () => {
+  const seen = put(OPEN, 300, 400, 100).map((point, i) => (i === 9 ? { x: 300, y: 280 } : point));
+  expect(read({ seen }).palm.size).toBeCloseTo(0.12, 4);
 });
 
 test('an answer without all of the points is an error, not a hand', () => {
