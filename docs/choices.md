@@ -98,6 +98,7 @@ the limit: in two other runs it got to 81% and to 91%, and did not count. With t
 
 - The rule was picked with these same videos, and the model may have been trained with some of these people. Both make 15 of 15 look better than it will be.
 - None in 72 minutes does not mean never: it still allows up to two or three per hour.
+- Fingers that are crossed can pass for the tiger: it happened for more than one second with one of five people who do it in other public videos.
 - With a real camera only one person tried it, on Opera: 3 of 3, with a best score of 0.90. Nobody else is going to before the extension.
 
 ## Reading other gestures: the small hand models of MediaPipe
@@ -118,7 +119,7 @@ clearly open, 55 closed, and 65 that are neither: they point, hold something or 
 | [tasks-vision](https://www.npmjs.com/package/@mediapipe/tasks-vision) 0.10.35, with the full models     | 118          | 46            | 7                                | 3 of 271     | 19 MB    |
 | [RTMDet-nano and RTMPose-m](https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose), for hands | 112          | 37            | 25                               | does not say | 59 MB    |
 
-The download does not count ONNX Runtime Web. The last one ran outside of the browser. The first three are the same but for a few hands, so the smallest wins. It needs no new package, because
+The download does not count ONNX Runtime Web, and the one of the small models is in half precision: the files of the OpenCV Zoo are twice as large. The last one ran outside of the browser. The first three are the same but for a few hands, so the smallest wins. It needs no new package, because
 ONNX Runtime Web is already here. The model of the seal does not help: it saw no sign in any of the 120 open palms and fists of HaGRIDv2.
 
 **The rule looks at the hand in space.** The model also gives the points as a body, with their depth. A hand is open when the tips of its four
@@ -164,6 +165,8 @@ FreiHAND and RHD, do not allow a commercial use.
 **Limits:**
 
 - The numbers of the rule were picked with these same pictures, so with other people it will read less.
+- How many times something else was read as closed was not counted, nor how often people hold one fist while they talk. A gesture with a fist needs both.
+- Where the palm is and how large were not measured. A hand that is turned can look much smaller.
 - It works up to where a palm is about a thirtieth of the longest side of the picture. All of the 104 hands over 7% were found, and 98 of the 101 between 3.5% and 7%. Most of the 11 that nothing found are of people far away.
 - Of the 38 hands that are open but seen from their side, blurred or cut by the edge, 33 were read as open.
 - The card of the models leaves out gloves, and hands that hold something or have rings. Rings gave no trouble here.

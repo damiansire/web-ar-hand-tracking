@@ -38,6 +38,7 @@ export const RULE = {
   sure: 0.8,
 } as const;
 
+const POINTS = 21;
 const WRIST = 0;
 /** Where the fingers begin, without the thumb: it is also out in some fists. */
 const KNUCKLES = [5, 9, 13, 17] as const;
@@ -52,6 +53,11 @@ const LONG = 1.3;
 /** Reads a hand in a picture of this size. */
 export function readHand(points: Points, width: number, height: number): Hand {
   const { seen, body, right } = points;
+  // With less the hand would be another one, and with more they are of two.
+  for (const { length } of [seen, body]) {
+    if (length !== POINTS)
+      throw new Error(`The hand has ${String(length)} points, not ${String(POINTS)}`);
+  }
   return { shape: shapeOf(body), side: sideOf(right), palm: palmOf(seen, width, height) };
 }
 
@@ -71,7 +77,7 @@ function shapeOf(body: readonly Deep[]): Hand['shape'] {
 
 function sideOf(right: number): Hand['side'] {
   if (right >= RULE.sure) return 'right';
-  if (right <= 1 - RULE.sure) return 'left';
+  if (1 - right >= RULE.sure) return 'left';
   return undefined;
 }
 
@@ -99,6 +105,6 @@ function far(a: Deep, b: Deep): number {
 
 function at<P>(points: readonly P[], index: number): P {
   const point = points[index];
-  if (!point) throw new Error(`The hand has ${String(points.length)} points, not 21`);
+  if (!point) throw new Error(`The hand has no point ${String(index)}`);
   return point;
 }
