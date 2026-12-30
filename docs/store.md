@@ -49,7 +49,7 @@ The name and the short description come from `src/extension/public/_locales`. Ca
 | Sites that it can read | The camera of a call can only be changed inside of the page of the call: Google Meet, Discord and Microsoft Teams. It does nothing in any other site. |
 | Remote code            | No. The models and the WebAssembly that runs them are in the package.                                                                                 |
 | Data that it collects  | None. What it looks at does not leave the computer.                                                                                                   |
-| Privacy policy         | `https://github.com/damiansire/web-ar-hand-tracking/blob/master/PRIVACY.md`                                                                           |
+| Privacy policy         | `https://github.com/damiansire/vamoose/blob/master/PRIVACY.md`                                                                                        |
 
 From January 2027 the store asks for the policy also when nothing is collected ([what it says](https://developer.chrome.com/blog/cws-updates-dec-2026)).
 

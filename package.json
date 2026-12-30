@@ -1,5 +1,5 @@
 {
-  "name": "web-ar-hand-tracking",
+  "name": "vamoose",
   "version": "0.0.0",
   "private": true,
   "description": "Vanish from a video call with a hand seal. A browser extension in the making.",
@@ -10,7 +10,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/damiansire/web-ar-hand-tracking.git"
+    "url": "git+https://github.com/damiansire/vamoose.git"
   },
   "scripts": {
     "start": "vite",

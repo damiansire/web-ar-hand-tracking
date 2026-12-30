@@ -1,6 +1,6 @@
 # Privacy
 
-This is about the extension Vamoose and about [its page](https://damiansire.github.io/web-ar-hand-tracking/).
+This is about the extension Vamoose and about [its page](https://damiansire.github.io/vamoose/).
 
 **Nothing about you is collected, and nothing about you is sent to anybody.** There are no accounts, no analytics and no
 advertising. The code is open, and a test fails if the page or the extension asks anything from another site.
@@ -31,4 +31,4 @@ with GitHub Pages, and GitHub knows the address from where it is opened, as any 
 ## Changes and questions
 
 If this changes, it changes here, and the history of this file shows how. Ask in the
-[issues](https://github.com/damiansire/web-ar-hand-tracking/issues), without anything private: everybody can read them.
+[issues](https://github.com/damiansire/vamoose/issues), without anything private: everybody can read them.
