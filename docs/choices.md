@@ -444,6 +444,10 @@ With the page stopped for 3 seconds, they got 2 pictures instead of 60. The came
 gives `stats`, and a photo with `ImageCapture` fails. If the browser refuses a picture, that track cannot go on: it ends, the call is told, and the
 next time that the call opens the camera it starts again.
 
+**The first minute, and only with a camera that a page draws.** The time of its pictures starts at 0, and the one of a real camera is the clock of the computer. When the time of a picture that came through a page is within one minute of that clock, Chrome 161 takes both for the same. With a drawn camera that opened in the
+first minute after the computer started, that is wrong: when the clock gets to one minute, the time of the pictures goes back, and the connection throws them away until it is over. Then the others see one picture that does not move, for less than a minute. It was seen on 2026-12-30 in the tests with a drawn camera: in 4
+machines of GitHub of 4 that had been on for less than a minute, and in none of 28 that were older or waited for it. So the tests wait for that minute. By the code of Chrome, it does not happen with a real camera.
+
 **Who does what.** In the page of the call there is only what cannot be anywhere else: it copies a picture when it is asked for one, and
 shows the last cover instead of the camera while there is one. All that is slow is in a worker of the extension. When nothing
 moves, the call keeps the last cover and nobody paints: only the seal is looked for. The panel is a frame of the

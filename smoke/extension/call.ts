@@ -1,4 +1,5 @@
 import { cpSync, readFileSync } from 'node:fs';
+import { uptime } from 'node:os';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect, test as base, type Page } from '@playwright/test';
@@ -13,11 +14,32 @@ declare global {
   }
 }
 
+/**
+ * How old the computer has to be, in seconds. In its first minute, Chrome can take the time of a picture that a page drew for the
+ * time since the computer started, and then the others see one picture that does not move. The machines of GitHub are that new
+ * when the first test starts, and the camera of most tests is a drawing. See "The first minute" in docs/choices.md.
+ */
+const OLD_ENOUGH = 65;
+
 const EXTENSION = fileURLToPath(new URL('../../dist-extension', import.meta.url));
 const page = readFileSync(new URL('./call.html', import.meta.url), 'utf8');
 
 /** A page at the address of the calls that is not there: nothing in these tests goes out to the network. */
-export const test = base.extend<{ at: string; isDrawn: boolean; without: string; call: Page }>({
+export const test = base.extend<
+  { at: string; isDrawn: boolean; without: string; call: Page },
+  { isOldEnough: boolean }
+>({
+  /** Before the first test, and out of its time. */
+  isOldEnough: [
+    // Playwright reads what it has to give from the first argument.
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use) => {
+      const wait = OLD_ENOUGH - uptime();
+      if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait * 1_000));
+      await use(true);
+    },
+    { scope: 'worker', auto: true, timeout: 2 * OLD_ENOUGH * 1_000 },
+  ],
   /** Its address. */
   at: ['https://meet.google.com/a-call', { option: true }],
   /** The camera is a drawing that the test can change, and not the one that the browser makes up. */
