@@ -10,6 +10,7 @@ declare global {
   interface Window {
     raw: MediaStreamTrack[];
     join: (constraints?: MediaStreamConstraints) => Promise<MediaStream>;
+    connect: (stream: MediaStream) => Promise<void>;
     call: MediaStream;
   }
 }

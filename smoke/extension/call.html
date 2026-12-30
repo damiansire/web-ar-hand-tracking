@@ -24,6 +24,11 @@
   window.join = async (constraints = { video: { width: 1280, height: 720 }, audio: true }) => {
     const stream = await getUserMedia.call(navigator.mediaDevices, constraints);
     document.querySelector('#self').srcObject = stream;
+    await connect(stream);
+    return stream;
+  };
+  // Again for somebody who joins later: from then on, this is what they see.
+  window.connect = async (stream) => {
     const [here, there] = [new RTCPeerConnection(), new RTCPeerConnection()];
     here.onicecandidate = ({ candidate }) => there.addIceCandidate(candidate);
     there.onicecandidate = ({ candidate }) => here.addIceCandidate(candidate);
@@ -35,6 +40,5 @@
     await there.setRemoteDescription(here.localDescription);
     await there.setLocalDescription();
     await here.setRemoteDescription(there.localDescription);
-    return stream;
   };
 </script>
