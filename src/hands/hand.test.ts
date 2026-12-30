@@ -38,10 +38,22 @@ test('a hand is open with the four fingers stretched, and closed with the four b
   expect(read({ body: FIST }).shape).toBe('closed');
 });
 
-test('with one finger that does something else, it is neither', () => {
-  expect(read({ body: hand([1.9, 2, 2, 2, 1]) }).shape).toBe('neither');
-  expect(read({ body: hand([1.2, 2, 1, 1, 1]) }).shape).toBe('neither');
-  expect(read({ body: hand([1.9, 1.5, 1.5, 1.5, 1.5]) }).shape).toBe('neither');
+test.each([1, 2, 3, 4])('with finger %i doing something else, it is neither', (finger) => {
+  const but = (most: number, one: number) =>
+    hand([most, most, most, most, most].map((tip, i) => (i === finger ? one : tip)));
+  expect(read({ body: but(2, 1) }).shape).toBe('neither');
+  expect(read({ body: but(1, 2) }).shape).toBe('neither');
+});
+
+test('a tip has to be a tenth further than the middle joint, or a tenth nearer', () => {
+  const shape = (much: number) => {
+    const tip = 1.5 * much;
+    return read({ body: hand([tip, tip, tip, tip, tip]) }).shape;
+  };
+  expect(shape(1.12)).toBe('open');
+  expect(shape(1.08)).toBe('neither');
+  expect(shape(0.92)).toBe('neither');
+  expect(shape(0.88)).toBe('closed');
 });
 
 test('the thumb does not count: it is out in some fists', () => {
@@ -56,17 +68,16 @@ test('it is as open when it points at the camera, even if it looks short in the 
 });
 
 test('says which hand it is only when the model is sure', () => {
-  expect(read({ right: 0.97 }).side).toBe('right');
-  expect(read({ right: 0.03 }).side).toBe('left');
-  expect(read({ right: 0.6 }).side).toBeUndefined();
-  expect(read({ right: 0.4 }).side).toBeUndefined();
+  for (const right of [0.97, 0.8]) expect(read({ right }).side).toBe('right');
+  for (const right of [0.03, 0.2]) expect(read({ right }).side).toBe('left');
+  for (const right of [0.79, 0.6, 0.4, 0.21]) expect(read({ right }).side).toBeUndefined();
 });
 
 test('the palm is between the wrist and the knuckles, in parts of the picture', () => {
   const { palm } = read({ seen: put(OPEN, 300, 400, 100) });
-  expect(palm.x).toBeCloseTo(0.3, 1);
-  expect(palm.y * 500).toBeGreaterThan(300);
-  expect(palm.y * 500).toBeLessThan(400);
+  // Six tenths of the way, from the wrist in 300, 400 to the middle of the knuckles in 309.7, 303.
+  expect(palm.x * 1000).toBeCloseTo(305.8, 0);
+  expect(palm.y * 500).toBeCloseTo(341.8, 0);
   expect(palm.size).toBeCloseTo(0.1);
 });
 
@@ -88,6 +99,8 @@ test('a palm that leans to the camera is measured by how wide it is', () => {
 
 test('an answer without all of the points is an error, not a hand', () => {
   expect(() => read({ body: OPEN.slice(0, 9) })).toThrow('The hand has 9 points, not 21');
+  expect(() => read({ seen: OPEN.slice(0, 18) })).toThrow('The hand has 18 points, not 21');
+  expect(() => read({ body: [...OPEN, ...FIST] })).toThrow('The hand has 42 points, not 21');
 });
 
 /** From the first knuckle to the last one. */
