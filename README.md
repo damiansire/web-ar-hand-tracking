@@ -48,7 +48,7 @@ read, how the person is cut out and how the picture gets into the call, with wha
 
 ## Before this
 
-This repository was an augmented reality demo with figures that followed your hand, and it keeps the name of that demo. The demo is complete in the tag
+This repository was an augmented reality demo with figures that followed your hand, and it was called `web-ar-hand-tracking`. The demo is complete in the tag
 [`hand-tracking-demo`](https://github.com/damiansire/vamoose/tree/hand-tracking-demo).
 
 ## License
