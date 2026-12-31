@@ -3,16 +3,7 @@ import { edgeOf, outOf } from './arcs';
 import { boltAt, dice, JUMP, knotsOf, MOST, sparkLine, sparksFrom, type Line } from './bolt';
 import { asideAt, bodyIn, strikeOn, valuesOf } from './lightning';
 import program from './lightning.frag?raw';
-import {
-  clamp,
-  COMING_BACK,
-  comingBackAt,
-  LANDING,
-  LEAVING,
-  leavingAt,
-  smooth,
-  STRIKE,
-} from './strike';
+import { COMING_BACK, comingBackAt, LANDING, leavingAt, smooth, STRIKE } from './strike';
 
 /** Whether a head and shoulders are at this place. They go on under the picture, and out of its sides. */
 function isThere(at: { x: number; y: number }, { x, size }: { x: number; size: number }): boolean {
@@ -100,22 +91,23 @@ test('each smoothstep of the program goes from less to more, or it could be anyt
   }
 });
 
-test.each(PICTURES)('$name, light covers all of them when they change places', (picture) => {
-  // How much further than somebody the light has to be in lightning.frag to hide them.
+test.each(PICTURES)('$name, the bolt lands before handoff and covers coming back', (picture) => {
+  // How much further than somebody the light has to be in lightning.frag to hide them when coming back.
   const MARGIN = 0.13;
-  for (const [leaving, from, until] of [
-    [true, LEAVING.hide, LEAVING.hide + LEAVING.fade],
-    [false, COMING_BACK.whole - COMING_BACK.settle, COMING_BACK.whole],
-  ] as const) {
-    const { body, struck } = strikes(picture, leaving);
-    for (const one of struck) {
-      for (let at = from; at <= until; at += 10) {
-        const { few = {}, ones = {} } = valuesOf(one, at, leaving);
-        expect(few['drawn']).toEqual(few['body']);
-        const trail = ones['trail'] ?? [];
-        const furthest = Math.max(...body.map(({ x, y }) => Math.abs(x - asideAt(trail, y))));
-        expect(few['filled']).toBeGreaterThan(furthest + MARGIN);
-      }
+  const { body, struck } = strikes(picture, true);
+  for (const one of struck) {
+    const { few = {} } = valuesOf(one, STRIKE.lands, true);
+    expect(few['drawn']).toEqual(few['body']);
+    expect(leavingAt(STRIKE.lands).bolt).toBeGreaterThan(0.35);
+  }
+  const back = strikes(picture, false);
+  for (const one of back.struck) {
+    for (let at = COMING_BACK.whole - COMING_BACK.settle; at <= COMING_BACK.whole; at += 10) {
+      const { few = {}, ones = {} } = valuesOf(one, at, false);
+      expect(few['drawn']).toEqual(few['body']);
+      const trail = ones['trail'] ?? [];
+      const furthest = Math.max(...body.map(({ x, y }) => Math.abs(x - asideAt(trail, y))));
+      expect(few['filled']).toBeGreaterThan(furthest + MARGIN);
     }
   }
 });
@@ -289,40 +281,39 @@ function meanLights(picture: (typeof PICTURES)[number], leaving: boolean): numbe
   for (let at = 0; at < still; at += STEP) {
     const { few = {}, ones = {} } = valuesOf(one, at, leaving);
     const number = (name: string) => Number(few[name]);
-    const pair = (name: string) => few[name] as readonly [number, number];
     const trail = ones['trail'] ?? [];
-    const [[top, bottom], [head, foot]] = [pair('drawn'), pair('body')];
-    const [thin, bend, heat, filled] = [
+    const [thin, bend, large, filled] = [
       number('thin'),
       number('bend'),
-      number('heat'),
+      number('large'),
       number('filled'),
     ];
     const [there, flash, dark] = [number('there'), number('flash'), number('dark')];
-    const hot = smooth((heat - 2) / 4.5);
-    const isWhole = thin > 1 - 1e-4;
     const sums = walls.map(() => 0);
     for (const { x, y, isBody, far } of squares) {
       const aside = x - asideAt(trail, y);
       const beam = Math.hypot(aside, 0.07) - 0.07;
       const [body, bolt] = [0.8 * Math.exp(-far / reach), 0.8 * Math.exp(-beam / reach)];
       const strong = flash * (0.12 + 0.88 * (1 - (1 - body) * (1 - bolt)));
-      const cold = isBody && there < 0 ? 0.42 * heat * (1 - hot) * 0.7 : 0;
-      // The same way back from where the shape of light is now to where it was in them.
-      const v = (y - top) / (bottom - top);
-      const tail = Math.max(0.02, clamp((1 - v) / 0.75) ** 0.8);
-      const going = bend < 1 ? 0 : smooth((1 - thin) / 0.5);
-      const narrow = thin ** (1 + bend * (1 - clamp(v))) * (1 + (tail - 1) * going);
-      const fromY = head + (foot - head) * v;
-      const from = { x: asideAt(trail, fromY) + aside / narrow, y: fromY };
-      const isInside = (isWhole || (v >= 0 && v <= 1)) && isThere(from, picture);
-      const solid = isInside ? hot * smooth((filled - Math.abs(aside / narrow)) / 0.05) : 0;
+      // Model the real shader handoff: crack then dissolve around peak flash leaving, smooth camera reveal coming back.
+      const dissolve = Math.max(0, filled - 0.48 * large) * 1.1 + (1 - thin) * 1.55;
+      const personLeft =
+        bend > 1
+          ? isBody
+            ? there > 0
+              ? 1
+              : (1 - smooth((dissolve - Math.abs(aside)) / 0.045)) *
+                (1 - smooth((1 - thin - 0.55) / 0.35))
+            : 0
+          : isBody
+            ? smooth((at - (LANDING.cools - COMING_BACK.settle)) / COMING_BACK.settle)
+            : 0;
       walls.forEach((wall, i) => {
-        const under = isBody && there !== 0 ? SKIN : wall;
-        const lost = (dark * dims) / Math.max(dims, under ** 2);
-        const light = strong * (under * (0.12 + 0.88 * under) * 2.4 + 0.03) + cold;
-        const room = 1 - (1 - under * (1 - lost)) * Math.exp(-light);
-        sums[i] = (sums[i] ?? 0) + (room + (0.97 - room) * solid) ** 2.2;
+        const base = wall + (SKIN - wall) * personLeft;
+        const lost = (dark * dims) / Math.max(dims, base ** 2);
+        const light = strong * (base * (0.12 + 0.88 * base) * 2.4 + 0.03);
+        const room = 1 - (1 - base * (1 - lost)) * Math.exp(-light);
+        sums[i] = (sums[i] ?? 0) + room ** 2.2;
       });
     }
     lights.forEach((light, i) => light.push((sums[i] ?? 0) / squares.length));

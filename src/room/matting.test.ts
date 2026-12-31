@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import * as ort from 'onnxruntime-web/wasm';
 import { expect, test } from 'vitest';
-import { findPerson } from './matting';
+import { findPerson, toPicture } from './matting';
 
 const size = { width: 640, height: 352 };
 
@@ -42,3 +42,18 @@ test('the model finds who is not in the photo of the room, and nothing else', as
   expect(wrong.inside / pixels).toBeLessThan(0.01);
   expect(wrong.outside / pixels).toBeLessThan(0.01);
 }, 30_000);
+
+test('toPicture clears low-alpha background haze and preserves soft edges and solid pixels', () => {
+  const opacity = new Float32Array([0, 0.03, 0.06, 0.11, 0.16, 0.8, 1]);
+  const colours = new Float32Array(opacity.length * 3).fill(0.5);
+  const rgba = toPicture(opacity, colours);
+  const alpha = (i: number) => rgba[i * 4 + 3] ?? -1;
+  expect(alpha(0)).toBe(0);
+  expect(alpha(1)).toBe(0);
+  expect(alpha(2)).toBe(0);
+  expect(alpha(3)).toBeGreaterThan(0);
+  expect(alpha(3)).toBeLessThan(Math.round(0.11 * 255));
+  expect(alpha(4)).toBeCloseTo(0.16 * 255, 0);
+  expect(alpha(5)).toBeCloseTo(0.8 * 255, 0);
+  expect(alpha(6)).toBe(255);
+});

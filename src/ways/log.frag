@@ -13,6 +13,15 @@ uniform sampler2D bark;
 uniform float barkTall;
 uniform vec3 light;
 uniform float side;
+// Downward camera pitch in radians, adapted to how close/seated the person is.
+uniform float down;
+// Multi-zone ambient light sampled from the empty room.
+uniform vec3 envTop;
+uniform vec3 envBottom;
+uniform vec3 envLeft;
+uniform vec3 envRight;
+uniform vec3 envKeyDir;
+uniform float envContrast;
 // Camera profile measured from the empty room so the log shares the room's dynamic range and cast.
 uniform vec3 camBlack;
 uniform vec3 camWhite;
@@ -20,8 +29,6 @@ uniform vec3 camTint;
 uniform float camSat;
 
 out vec4 colour;
-
-const float DOWN = 0.3; // How much the camera looks down, in radians.
 
 vec4 barkAt(float turn, float up) {
   return textureLod(bark, vec2(turn, up / barkTall), 0.0);
@@ -152,9 +159,10 @@ Hit piece(vec3 from, vec3 to, float high, float skip) {
 }
 
 void main() {
+  float pitch = down > 0.01 ? down : 0.24;
   vec2 near = mix(view.xy, view.zw, gl_FragCoord.xy / size);
-  vec3 to = vec3(0, -sin(DOWN), -cos(DOWN));
-  vec3 from = vec3(near.x, near.y * cos(DOWN), -near.y * sin(DOWN)) - to * 20.0;
+  vec3 to = vec3(0, -sin(pitch), -cos(pitch));
+  vec3 from = vec3(near.x, near.y * cos(pitch), -near.y * sin(pitch)) - to * 20.0;
   Hit hit = piece(from, to, tall, 0.0);
 
   // What is left of a branch, slightly aged at its cut end.
@@ -172,21 +180,34 @@ void main() {
   }
 
   vec3 point = from + to * hit.far;
-  // Soft indoor lighting with clear 3D side-to-side form matching the brighter side of the room (e.g. window/curtain).
-  vec3 keyDir = normalize(vec3(side * 0.95 + (side < 0.0 ? -0.35 : 0.35), 0.55, 0.58));
-  float key = pow(clamp((dot(hit.normal, keyDir) + 0.22) / 1.22, 0.0, 1.0), 1.35);
-  float hemi = mix(0.28, 0.56, 0.5 + 0.5 * hit.normal.y);
   float front = max(0.0, dot(hit.normal, -to));
 
   // Soft contact darkening near the floor and around the branch collar.
   float dark = mix(0.60, 1.0, smoothstep(0.0, 1.45, point.y));
   if (!isStub) dark *= mix(0.55, 1.0, smoothstep(0.18, 0.72, distance(point, root + axis * 0.52)));
 
-  vec3 roomLight = light * camTint;
-  vec3 lit = hit.base * roomLight * (hemi + 0.72 * key + 0.12 * front) * dark * hit.ao;
-  // Subtle grazing room-bounce light softens the silhouette without flattening the 3D shadow side.
+  vec3 lit;
   float rim = pow(1.0 - front, 2.6);
-  lit += hit.base * roomLight * rim * 0.14 * dark;
+  if (dot(envTop, vec3(1.0)) > 0.01) {
+    vec3 sideCol = mix(envLeft, envRight, 0.5 + 0.5 * hit.normal.x);
+    vec3 vertCol = mix(envBottom, envTop, 0.5 + 0.5 * hit.normal.y);
+    vec3 envIrrad = mix(sideCol, vertCol, 0.45 + 0.35 * abs(hit.normal.y));
+    vec3 keyDir = normalize(envKeyDir);
+    float key = pow(clamp((dot(hit.normal, keyDir) + 0.25) / 1.25, 0.0, 1.0), 1.35);
+    float keyStrength = mix(0.35, 0.82, envContrast);
+    vec3 keyCol = mix(envLeft, envRight, smoothstep(-0.5, 0.5, keyDir.x)) * 0.65 + envTop * 0.35;
+    vec3 bounce = envIrrad * (0.58 + 0.14 * front) + keyCol * key * keyStrength;
+    lit = hit.base * (bounce * camTint) * dark * hit.ao;
+    lit += hit.base * (envIrrad * camTint) * rim * 0.15 * dark;
+  } else {
+    // Soft indoor lighting fallback when multi-zone room light is not provided.
+    vec3 keyDir = normalize(vec3(side * 0.95 + (side < 0.0 ? -0.35 : 0.35), 0.55, 0.58));
+    float key = pow(clamp((dot(hit.normal, keyDir) + 0.22) / 1.22, 0.0, 1.0), 1.35);
+    float hemi = mix(0.28, 0.56, 0.5 + 0.5 * hit.normal.y);
+    vec3 roomLight = light * camTint;
+    lit = hit.base * roomLight * (hemi + 0.72 * key + 0.12 * front) * dark * hit.ao;
+    lit += hit.base * roomLight * rim * 0.14 * dark;
+  }
 
   // Convert to display gamma with gentle webcam highlight shoulder.
   vec3 display = pow(max(lit, vec3(0.0)), vec3(1.0 / 2.2));

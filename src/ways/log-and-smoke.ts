@@ -14,7 +14,7 @@ import {
   type CameraMatchSettings,
 } from './camera-look';
 import { Paint } from './gl';
-import { lightOf, type Light } from './light';
+import { envLightOf, envUniforms, lightOf, NEUTRAL_ENV, type Light, type RoomEnv } from './light';
 import logProgram from './log.frag?raw';
 import { FALL, placeLog, poseAt, REST, type Log } from './log';
 import smokeProgram from './smoke.frag?raw';
@@ -51,6 +51,7 @@ export class LogAndSmoke implements LoudWay {
   #puffs: Puff[] = [];
   #log: Log | undefined;
   #light: Light = { colour: [1, 1, 1], side: 0 };
+  #env: RoomEnv = NEUTRAL_ENV;
   #look: CameraLook = NEUTRAL_LOOK;
   #grainSeed = 1;
   #middle: Point = { x: 0, y: 0 };
@@ -123,12 +124,19 @@ export class LogAndSmoke implements LoudWay {
       this.#log = placeLog(body);
       this.#logPicture = undefined;
       this.#grainSeed = Math.floor(this.#random() * 1e9) + 1;
-      this.#light = lightOf(shrink(this.#small, room, COLUMNS), COLUMNS, this.#log.foot.x / wide);
+      const roomSmall = shrink(this.#small, room, COLUMNS);
+      const spot = this.#log.foot.x / wide;
+      this.#light = lightOf(roomSmall, COLUMNS, spot);
+      this.#env = envLightOf(roomSmall, COLUMNS, spot);
     } else if (this.#log) {
       // Whoever comes back may not be where they were, and the log has to be covered too.
       const { foot, tall, radius } = this.#log;
       const [left, right] = [foot.x - radius, foot.x + radius * VIEW.right];
       body = [...body, ...grid(left, right, foot.y - tall, Math.min(1, foot.y))];
+      const roomSmall = shrink(this.#small, room, COLUMNS);
+      const spot = foot.x / wide;
+      this.#light = lightOf(roomSmall, COLUMNS, spot);
+      this.#env = envLightOf(roomSmall, COLUMNS, spot);
     }
     if (!this.#isLoud) return;
     const xs = body.map(({ x }) => x);
@@ -168,9 +176,11 @@ export class LogAndSmoke implements LoudWay {
    * Renders the log at 2x display resolution for clean anti-aliased silhouettes, then downsamples it to 1:1
    * display pixels with the room's measured optical blur and sensor grain baked in once.
    */
-  #paintLog({ tall, radius }: Log, frameHeight: number): OffscreenCanvas {
+  #paintLog({ foot, tall, radius }: Log, frameHeight: number): OffscreenCanvas {
     const { left, bottom, right, over } = VIEW;
     const top = tall / radius + over;
+    const close = Math.min(1, Math.max(0, (foot.y - 0.82) / 0.18));
+    const down = 0.26 - 0.12 * close;
     const displayHeight = Math.max(
       64,
       Math.min(LOG_PIXELS, Math.round((top - bottom) * radius * frameHeight)),
@@ -190,6 +200,8 @@ export class LogAndSmoke implements LoudWay {
         barkTall: BARK.tall,
         light: this.#light.colour,
         side: this.#light.side,
+        down,
+        ...envUniforms(this.#env),
         camBlack: this.#look.black,
         camWhite: this.#look.white,
         camTint: this.#look.tint,
@@ -234,16 +246,19 @@ export class LogAndSmoke implements LoudWay {
     pencil.globalAlpha = seen;
     pencil.translate(foot.x * height, foot.y * height);
 
-    // The higher it is, the wider and lighter its shadow. Tinted to the room's dark floor instead of pure black.
+    // Directional cast shadow shifted opposite the room's brightest side, multiplied so real floor texture stays visible.
     const high = Math.min(1, pose.lift / tall);
+    const shiftX = -this.#env.keyDir[0] * radius * height * (0.38 + 0.5 * high);
     pencil.save();
-    pencil.scale(radius * height * 1.9 * (1 + high), radius * height * 0.5 * (1 + high));
+    pencil.translate(shiftX, 0);
+    pencil.scale(radius * height * 2.05 * (1 + high), radius * height * 0.52 * (1 + high));
+    pencil.globalCompositeOperation = 'multiply';
     const shadow = pencil.createRadialGradient(0, 0, 0, 0, 0, 1);
+    const baseAlpha = (0.28 + 0.24 * this.#env.contrast) * (1 - high);
     const [sr, sg, sb] = this.#look.black.map((c) => Math.round(c * 0.7 * 255));
-    const shadowAlpha = (0.44 - this.#look.black[0] * 0.45) * (1 - high);
     shadow.addColorStop(
-      0.25,
-      `rgb(${String(sr)} ${String(sg)} ${String(sb)} / ${String(Math.max(0.15, shadowAlpha))})`,
+      0.2,
+      `rgb(${String(sr)} ${String(sg)} ${String(sb)} / ${String(Math.max(0.14, baseAlpha))})`,
     );
     shadow.addColorStop(1, `rgb(${String(sr)} ${String(sg)} ${String(sb)} / 0)`);
     pencil.fillStyle = shadow;
@@ -281,6 +296,7 @@ export class LogAndSmoke implements LoudWay {
         cloud: [this.#middle.x, this.#middle.y - 0.1 * grown, 1 + 0.35 * grown],
         light: this.#light.colour,
         side: this.#light.side,
+        ...envUniforms(this.#env),
         ...cameraUniforms(this.#look, height),
         seed: Math.floor(now / 33) % 1000,
       },

@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { sizeToCut, type Size } from '../room/size';
 import type { Pencil } from '../room/vanish';
 import { Sand } from './sand';
+import grainProgram from './sand-grains.frag?raw';
 import program from './sand.frag?raw';
 
 afterEach(() => {
@@ -54,7 +55,10 @@ test.each<Size>([
   },
 );
 
-test('each step of the program goes up, or what it gives depends on the graphics', () => {
+test.each([
+  ['sand.frag', program],
+  ['sand-grains.frag', grainProgram],
+])('each step of %s goes up, or what it gives depends on the graphics', (_, source) => {
   /** A name can be anything, as long as it is the same in both edges. */
   const valueOf = (edge: string) =>
     edge
@@ -64,8 +68,8 @@ test('each step of the program goes up, or what it gives depends on the graphics
         const product = part.split(' * ').map((one) => (/[a-z]/.test(one) ? 0.3 : Number(one)));
         return sum + product.reduce((all, one) => all * one, 1);
       }, 0);
-  const steps = [...program.matchAll(/smoothstep\(([^(),]+), ([^(),]+),/g)];
-  expect(steps).toHaveLength(program.split('smoothstep(').length - 1);
+  const steps = [...source.matchAll(/smoothstep\(([^(),]+), ([^(),]+),/g)];
+  expect(steps).toHaveLength(source.split('smoothstep(').length - 1);
   const down = steps.filter(([, from = '', to = '']) => !(valueOf(from) < valueOf(to)));
   expect(down.map(([step]) => step)).toEqual([]);
 });

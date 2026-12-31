@@ -115,49 +115,93 @@ vec3 lines(vec2 at, out float glow) {
       + spark * vec3(4.5, 2.7, 1.0) + warm * warm * vec3(1.3, 0.5, 0.12);
 }
 
-// The shape of light. Its alpha is how much of what is under it cannot be seen.
+// Direct disintegration of the person into electric filaments, sparks and an impact shockwave (no solid colour fill).
 vec4 shape(vec2 at, out vec3 around) {
-  float moved = 1.0 - thin;
-  float v = (at.y - drawn.x) / (drawn.y - drawn.x);
-  // Narrow around the bolt, more at the top, and with a tail when it goes up.
-  float tail = pow(clamp((1.0 - v) / 0.75, 0.0, 1.0), 0.8);
-  float going = smoothstep(0.0, 0.5, moved) * step(1.0, bend);
-  float narrow = pow(thin, 1.0 + bend * (1.0 - clamp(v, 0.0, 1.0))) * mix(1.0, max(tail, 0.02), going);
-  float from_y = mix(body.x, body.y, v);
+  around = vec3(0.0);
+  if (heat <= 0.001) return vec4(0.0);
+
+  vec2 place = clamp(at / vec2(wide, 1.0), 0.0, 1.0);
   float aside = at.x - trailAt(at.y);
-  vec2 from = vec2(trailAt(from_y) + aside / narrow, from_y);
-  vec2 part = from / vec2(wide, 1.0);
-  // Whoever is cut by a side of the picture goes on outside of it, lower and lower as a shoulder does.
-  float out_ = max(abs(part.x - 0.5) - 0.5, 0.0) * wide;
-  part.y -= out_ * 1.3;
-  float over = max(max(at.y - drawn.y, drawn.x - at.y), 0.0) * step(1e-4, moved);
-  float inside = (1.0 - smoothstep(0.1, 0.6, out_)) * step(over, 0.0);
-  part = clamp(part, 0.0, 1.0);
-  float far = length(vec2(max(texture(edge, part).r, 0.0) * mix(narrow, 1.0, 0.1), over)) + 0.5 * out_ * narrow;
-  float deep = clamp(-texture(edge, part).r / (0.10 * large), 0.0, 1.0);
-  // A little larger than they are: they may have moved, and a loose hair would be seen.
-  float solid = max(texture(person, part).a * inside, 1.0 - smoothstep(swell * 0.6, swell, far));
+  float heatFade = smoothstep(0.0, 2.5, heat);
+  vec2 impact = vec2(trailAt(mix(body.x, body.y, 0.42)), mix(body.x, body.y, 0.42));
+  float waveProgress = bend > 1.0
+    ? clamp(filled / max(0.25, large * 0.65), 0.0, 1.0)
+    : clamp(thin, 0.0, 1.0);
 
-  // It fills them from the bolt to the sides.
-  float grain = noise(from * 7.0) * 0.65 + noise(from * 19.0) * 0.35;
-  float fill = filled - abs(from.x - trailAt(from.y)) - grain * min(0.08, filled);
-  solid *= smoothstep(0.0, 0.05, fill);
+  // Expanding jagged plasma shockwave ring at the moment of impact.
+  float ringR = 0.04 + 0.52 * large * waveProgress;
+  float ringJitter = noise(at * 18.0 + vec2(0.0, seconds * 4.0)) * 0.025;
+  float distImpact = length(at - impact) + ringJitter;
+  float ringFade = (1.0 - smoothstep(0.15, 0.95, waveProgress)) * smoothstep(0.0, 0.15, heat);
+  float ringMain = exp(-abs(distImpact - ringR) / 0.011);
+  float ringInner = exp(-abs(distImpact - ringR * 0.68) / 0.007) * 0.55;
+  around += (ringMain + ringInner) * ringFade * vec3(1.1, 1.6, 2.9);
 
-  // Light runs up in it. The edges are the first ones to cool down, and then there is no line where it ends.
-  // It never jumps: in something this large, that would be a flash.
-  float flow = noise(vec2(from.x * 20.0 + grain, from.y * 3.0 + seconds * 7.0));
-  vec3 tone = mix(vec3(0.50, 0.70, 1.0), vec3(0.90, 0.96, 1.0), smoothstep(0.0, 0.9, deep));
-  tone += 0.10 * flow + 0.35 * exp(-abs(aside) / 0.035);
-  float hot = smoothstep(2.0, 6.5, heat);
-  float cold = heat * (0.42 + 0.11 * flow) * (1.0 - smoothstep(-0.09, swell, texture(edge, part).r));
-  vec4 all = vec4(min(tone, 1.0), 1.0) * solid * hot;
+  // Crisp floor impact flash ring where the bolt grounds.
+  vec2 groundAt = vec2(trailAt(min(body.y, 1.0)), min(body.y, 1.0));
+  vec2 groundRel = (at - groundAt) / vec2(0.32 * large, 0.075 * large);
+  float gRing = exp(-abs(length(groundRel) - (0.15 + 1.15 * waveProgress)) / 0.16);
+  around += gRing * ringFade * vec3(1.5, 1.1, 0.7) * 0.95;
 
-  // What shines around it, tight and wide, and what shines on them when it is not solid anymore.
-  around = lit * (1.1 * exp(-far / 0.014) + 0.40 * exp(-far / 0.085)) * BLUE;
-  around += cold * step(1e-4, fill) * step(over, 0.0) * (1.0 - hot) * vec3(0.36, 0.70, 1.40);
-  // The front of the light, while it goes over them.
-  around += texture(person, part).a * inside * exp(-abs(fill) / 0.03) * step(1e-4, filled) * vec3(0.8, 1.3, 2.4) * hot;
-  return all;
+  if (bend > 1.0) {
+    // Before impact handoff, keep the real person untouched underneath.
+    if (there > 0.5) return vec4(0.0);
+
+    float n1 = noise(at * 11.0 + vec2(0.0, seconds * 2.2));
+    float n2 = noise(at * 29.0 - vec2(seconds * 1.4, seconds * 3.8));
+    float jagged = n1 * 0.65 + n2 * 0.35;
+    float distBolt = abs(aside) + 0.14 * abs(at.y - mix(body.x, body.y, 0.38));
+    // Crack veins race outward immediately on impact; pixel removal begins smoothly around peak flash.
+    float crackFront = distBolt + jagged * 0.10 - filled * 1.15;
+    float dissolve = max(0.0, filled - 0.48 * large) * 1.1 + (1.0 - thin) * 1.55;
+    float margin = distBolt + jagged * 0.10 - dissolve;
+
+    vec4 who = texture(person, place);
+    float remain = smoothstep(0.0, 0.045, margin) * (1.0 - smoothstep(0.55, 0.90, 1.0 - thin));
+    float keep = who.a * remain;
+    vec3 personCol = who.rgb / max(who.a, 0.004);
+
+    // Blazing electric fracture rim right along the active crack and shattering edge of the real silhouette.
+    float edgeBand = max(
+      1.0 - smoothstep(0.0, 0.075, abs(margin)),
+      (1.0 - smoothstep(0.0, 0.06, abs(crackFront))) * 0.85
+    ) * step(0.02, who.a);
+    float ridgeEdge = pow(1.0 - clamp(abs(noise(at * 26.0 + vec2(seconds * 3.5, -seconds * 5.0))), 0.0, 1.0), 5.0);
+    around += edgeBand * (0.45 + 1.8 * ridgeEdge) * heatFade * vec3(1.0, 1.5, 2.8);
+    around += edgeBand * ridgeEdge * heatFade * vec3(1.4, 0.7, 0.18) * 0.5;
+
+    // Scattering ionized filaments and hot spark motes ripping away from vaporized pixels.
+    if (margin < 0.04) {
+      float outDir = aside >= 0.0 ? 1.0 : -1.0;
+      float scatter = clamp(-margin * 1.6, 0.0, 1.0);
+      vec2 drift = vec2(at.x - outDir * scatter * 0.14, at.y + scatter * 0.06);
+      vec2 driftUv = clamp(drift / vec2(wide, 1.0), 0.0, 1.0);
+      float ghost = textureLod(person, driftUv, 1.5).a;
+      float trailFade = (1.0 - smoothstep(0.0, 0.78, scatter)) * heatFade * ghost;
+
+      float veinA = pow(1.0 - clamp(abs(noise(drift * 24.0 + vec2(-outDir * seconds * 2.4, seconds * 4.5))), 0.0, 1.0), 5.0);
+      float veinB = pow(1.0 - clamp(abs(noise(drift * 48.0 + vec2(seconds * 1.9, -seconds * 7.2))), 0.0, 1.0), 6.0);
+      around += trailFade * (veinA * vec3(0.75, 1.35, 2.6) + veinB * vec3(1.5, 1.9, 2.8) * 0.8);
+
+      vec2 sparkGrid = drift * 82.0 + vec2(-outDir * seconds * 12.0, seconds * 14.0);
+      ivec2 cell = ivec2(floor(sparkGrid));
+      float r = luck(cell);
+      vec2 f = fract(sparkGrid) - vec2(0.5);
+      float mote = step(0.92, r) * exp(-dot(f, f) * 28.0);
+      vec3 sparkCol = r > 0.965 ? vec3(3.4, 2.1, 0.8) : vec3(1.2, 2.0, 3.6);
+      around += trailFade * mote * sparkCol;
+    }
+
+    return vec4(personCol * keep, keep);
+  }
+
+  // Coming back: no solid fill — crackling electric filaments converge onto the person's contour and fade cleanly.
+  float contour = texture(edge, place).r;
+  float nearContour = exp(-abs(contour) / 0.022) + (contour < 0.02 ? 0.45 : 0.0);
+  float veinA = pow(1.0 - clamp(abs(noise(at * 22.0 + vec2(0.0, seconds * 5.0))), 0.0, 1.0), 5.0);
+  float veinB = pow(1.0 - clamp(abs(noise(at * 42.0 - vec2(seconds * 3.0, seconds * 6.5))), 0.0, 1.0), 6.0);
+  around += nearContour * heatFade * (veinA * vec3(0.85, 1.4, 2.6) + veinB * vec3(1.3, 1.8, 2.7) * 0.7);
+  return vec4(0.0);
 }
 
 void main() {
@@ -173,8 +217,6 @@ void main() {
   vec3 around;
   vec4 light = shape(at, around);
   sum += around;
-  // The bolt is brighter than the shape of light, and is seen in it.
-  vec3 over = 1.0 - exp(-sum - (0.25 + 0.6 * flash) * PALE);
 
   // Before the bolt the edge of the person shines, in some places and never in the same ones.
   float torn = 0.5 + 0.5 * noise(at * 16.0 + jump * 5.3) + 0.35 * noise(at * 47.0 - jump * 3.1);
@@ -201,15 +243,14 @@ void main() {
   float bright = dot(under * under, vec3(0.2126, 0.7152, 0.0722));
   float lost = dark * mix(0.8, 1.25, corner) * DIMS / max(DIMS, bright);
 
-  // Light adds up as on paper that gets whiter, and never over white. What is under this is known, so each colour gets
-  // its own part of it with only one alpha. Darkening rests on the room's lifted black floor rather than pure black.
+  // Composite the dissolving real person cleanly underneath the electric glow so intact skin/clothes are not washed blue.
+  vec3 baseCol = mix(under, light.rgb / max(light.a, 0.004), light.a);
   vec3 added = (1.0 - exp(-sum)) * mix(vec3(1.0), camWhite, 0.25);
   float most = max(added.r, max(added.g, added.b));
   float seen = 1.0 - (1.0 - lost) * (1.0 - most);
-  vec3 darkFloor = min(under, camBlack * 0.75) * lost * (1.0 - most);
-  vec3 paint = added + under * (1.0 - lost) * (most - added) + darkFloor;
-  paint = paint * (1.0 - light.a) + light.rgb + (light.a - light.rgb) * over;
   seen = mix(seen, 1.0, light.a);
+  vec3 darkFloor = min(baseCol, camBlack * 0.75) * lost * (1.0 - most);
+  vec3 paint = added + baseCol * (1.0 - lost) * (mix(most, 1.0, light.a) - added) + darkFloor;
   // Subtle camera grain plus 8-bit dither prevents banding and matches the webcam sensor noise.
   float grainAmp = max(1.0 / 255.0, camGrain * 0.9 * max(most, light.a));
   float dust = (luck(ivec2(gl_FragCoord.xy) + ivec2(int(seconds * 30.0) * 17, 0)) - 0.5) * grainAmp * step(0.004, seen);

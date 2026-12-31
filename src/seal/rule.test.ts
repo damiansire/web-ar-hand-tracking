@@ -29,13 +29,13 @@ test('does not fire when it is let go before the second', () => {
 });
 
 test('needs a good score to start and a lower one to go on', () => {
-  expect(fires(times(30, 0.4))).toEqual([]);
-  expect(fires([0.5, ...times(12, 0.3)])).toEqual([1000]);
+  expect(fires(times(30, RULE.enter - 0.1))).toEqual([]);
+  expect(fires([RULE.enter, ...times(12, RULE.stay)])).toEqual([1000]);
 });
 
 test('forgives a short miss, not a long one', () => {
-  expect(fires([...times(5, 0.9), 0, ...times(5, 0.9)])).toEqual([1000]);
-  expect(fires([...times(5, 0.9), 0, 0, ...times(5, 0.9)])).toEqual([]);
+  expect(fires([...times(5, 0.9), 0, 0, ...times(5, 0.9)])).toEqual([1000]);
+  expect(fires([...times(5, 0.9), 0, 0, 0, 0, ...times(5, 0.9)])).toEqual([]);
 });
 
 test('a miss is not forgiven only because nobody looked until the seal was back', () => {
@@ -81,8 +81,8 @@ test('does not count the time when nobody was looking', () => {
 
 test.each([
   ['the same score', []],
-  ['a score that only keeps a seal going', [0.4]],
-  ['many of those', times(5, 0.4)],
+  ['a score that only keeps a seal going', [0.25]],
+  ['many of those', times(5, 0.25)],
   ['one miss', [0.9, 0]],
   ['one miss at once', [0]],
 ])('one seal does not fire twice when nobody looked in the middle: %s', (_, first) => {
@@ -111,17 +111,18 @@ test.each([80, 110, 130, 300, 900])(
 test('after nobody looked, it also counts once the hands go down', () => {
   const watch = new SealWatch();
   for (let at = 0; at <= 1000; at += 100) watch.see(0.9, at);
-  const after = [...times(4, 0), ...times(11, 0.9)];
+  const after = [...times(5, 0), ...times(11, 0.9)];
   expect(after.filter((score, i) => watch.see(score, 5000 + i * 100).fired)).toHaveLength(1);
 });
 
 test('looks often from the first sign of a seal until it is over', () => {
   const watch = new SealWatch();
   expect(watch.see(0, 0).wait).toBe(PACE.nothing);
-  expect(watch.see(0.35, 300).wait).toBe(PACE.something);
+  expect(watch.see(0.25, 300).wait).toBe(PACE.something);
   expect(watch.see(0.9, 400).wait).toBe(PACE.something);
   expect(watch.see(0, 500).wait).toBe(PACE.something);
-  expect(watch.see(0, 700).wait).toBe(PACE.nothing);
+  expect(watch.see(0, 700).wait).toBe(PACE.something);
+  expect(watch.see(0, 800).wait).toBe(PACE.nothing);
 });
 
 test('says how much of the hold is done', () => {

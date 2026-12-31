@@ -24,11 +24,11 @@ export const LANDING = {
   still: 1500,
 } as const;
 
-/** The person goes away when they are only light, which covers all of them. */
+/** The person hands off directly to the shader at impact so they shatter into filaments and sparks instead of a solid fill. */
 export const LEAVING: Fade = {
   settle: 150,
-  hide: STRIKE.light + 5,
-  fade: 20,
+  hide: STRIKE.lands,
+  fade: 1,
   whole: STRIKE.still,
 };
 
@@ -164,7 +164,7 @@ function strengthAt(since: number, lands: number, ends: number): number {
 export function thunderAt(since: number): number {
   const after = since / 1000;
   if (after < 0 || after > 0.4) return 0;
-  return 0.0055 * Math.exp(-10 * after) * Math.sin(after * 2 * Math.PI * 12);
+  return 0.0085 * Math.exp(-10 * after) * Math.sin(after * 2 * Math.PI * 12);
 }
 
 export function smooth(part: number): number {
