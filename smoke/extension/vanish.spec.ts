@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, type FrameLocator, type Page, type Worker } from '@playwright/test';
+import { expect, type FrameLocator, type Locator, type Page, type Worker } from '@playwright/test';
 import { STOP } from '../../src/extension/messages';
 import { TEXTS } from '../../src/extension/texts';
 import { WAYS } from '../../src/ways/way';
@@ -15,12 +15,56 @@ test.describe.configure({ mode: 'parallel' });
 
 const panelOf = (call: Page): FrameLocator => call.frameLocator('iframe');
 
+/** Waits for the iframe to grow around the panel, then clicks until Chrome sends the click into it instead of the page behind it. */
+async function clickInPanel(call: Page, target: Locator): Promise<void> {
+  await target.waitFor();
+  await expect
+    .poll(
+      async () => {
+        const bodyHeight = await panelOf(call)
+          .locator('body')
+          .evaluate((body: HTMLElement) => body.offsetHeight);
+        const frameHeight = await call
+          .locator('iframe')
+          .evaluate((frame) => frame.getBoundingClientRect().height);
+        return bodyHeight > 0 && frameHeight >= bodyHeight - 1;
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+  await expect
+    .poll(
+      async () => {
+        const handle = await target.elementHandle();
+        try {
+          await handle.evaluate((el) => {
+            if (!(el instanceof HTMLElement)) return;
+            delete el.dataset['smokeClicked'];
+            if ('smokeClickWatched' in el.dataset) return;
+            el.dataset['smokeClickWatched'] = '';
+            el.addEventListener(
+              'click',
+              () => {
+                el.dataset['smokeClicked'] = '';
+              },
+              { capture: true },
+            );
+          });
+          await target.click();
+          return await handle
+            .evaluate((el) => el instanceof HTMLElement && 'smokeClicked' in el.dataset)
+            .catch(() => true);
+        } finally {
+          await handle.dispose();
+        }
+      },
+      { intervals: [200, 500, 1_000], timeout: 15_000 },
+    )
+    .toBe(true);
+}
+
 async function press(call: Page, name: string): Promise<void> {
-  const button = panelOf(call).getByRole('button', { name });
-  await button.waitFor();
-  // As fast as a person at most: right after the panel grows, Chrome still gives its clicks to the page behind it.
-  await call.waitForTimeout(500);
-  await button.click();
+  await clickInPanel(call, panelOf(call).getByRole('button', { name }));
 }
 
 /** Runs this in the question about the photo: a window of the extension, which Playwright does not take for a page. */
@@ -81,9 +125,7 @@ const join = (call: Page) =>
   });
 
 async function choose(call: Page, way: string): Promise<void> {
-  // As when a button is pressed: the panel has just grown.
-  await call.waitForTimeout(500);
-  await panelOf(call).getByText(way).click();
+  await clickInPanel(call, panelOf(call).getByText(way));
   await expect(panelOf(call).getByRole('radio', { name: way })).toBeChecked();
 }
 
