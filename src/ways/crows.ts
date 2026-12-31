@@ -1,6 +1,15 @@
 import type { Size } from '../room/size';
 import { FADING, type Pencil, type Seeing, type Times } from '../room/vanish';
 import { findBody, shrink } from './body';
+import {
+  blurPixels,
+  DEFAULT_CAMERA_MATCH,
+  NEUTRAL_LOOK,
+  readCameraLook,
+  withOpticalBlur,
+  type CameraLook,
+  type CameraMatchSettings,
+} from './camera-look';
 import { crowPictures, featherPicture, tearPictures, type Pictures } from './crow-shape';
 import {
   APART,
@@ -28,10 +37,13 @@ export class Crows implements LoudWay {
   readonly name = 'crows';
   readonly #isCalm: boolean;
   readonly #random: () => number;
+  readonly #cameraMatch: () => CameraMatchSettings;
   /** What is left of the person. */
   readonly #left = new OffscreenCanvas(1, 1);
   readonly #small = new OffscreenCanvas(1, 1);
   #pictures: Record<'crows' | 'tears' | 'feather', Pictures> | undefined;
+  #graded: Record<'crows' | 'feather', GradedSprites> | undefined;
+  #look: CameraLook = NEUTRAL_LOOK;
   #flock: Flock | undefined;
   /** The piece where each eye is: the light goes away with it. */
   #lights: readonly { readonly x: number; readonly y: number; readonly piece: Piece }[] = [];
@@ -41,9 +53,14 @@ export class Crows implements LoudWay {
   #leaving = false;
   #since = -Infinity;
 
-  constructor({ calm = false, random = Math.random }: WayOptions = {}) {
+  constructor({
+    calm = false,
+    random = Math.random,
+    cameraMatch = () => DEFAULT_CAMERA_MATCH,
+  }: WayOptions = {}) {
     this.#isCalm = calm;
     this.#random = random;
+    this.#cameraMatch = cameraMatch;
   }
 
   get isLoud(): boolean {
@@ -67,6 +84,7 @@ export class Crows implements LoudWay {
   close(): void {
     this.#flock = undefined;
     this.#red = undefined;
+    this.#graded = undefined;
   }
 
   moving(now: number): boolean {
@@ -83,6 +101,7 @@ export class Crows implements LoudWay {
     this.#seen = seen;
     this.#flock = undefined;
     this.#red = undefined;
+    this.#graded = undefined;
     this.#lights = [];
     // Without a cut there is nobody to break up, and they fade.
     if (this.#isCalm || !this.#pictures || !seen.person) return;
@@ -91,6 +110,14 @@ export class Crows implements LoudWay {
     const grid = { wide: seen.person.width / seen.person.height, square: 1 / this.#small.height };
     const flock = takeApart(body, grid, this.#random);
     this.#flock = flock;
+    this.#look = readCameraLook(this.#small, seen.room, this.#cameraMatch());
+    this.#graded =
+      Math.max(...this.#look.black) > 0.015
+        ? {
+            crows: liftSprites(this.#pictures.crows, this.#look.black),
+            feather: liftSprites(this.#pictures.feather, this.#look.black),
+          }
+        : undefined;
     this.#red = { room: underRed(seen.room), person: underRed(seen.person) };
     const { left, right } = seen.eyes ?? {};
     this.#lights = [left, right].flatMap((eye) => {
@@ -184,27 +211,30 @@ export class Crows implements LoudWay {
     const flying = pieces.flatMap((piece) => crowAt(piece, at) ?? []);
     // The nearest ones go over the others.
     flying.sort((a, b) => a.size - b.size);
-    for (const crow of flying) this.#paintCrow(pencil, crow, height);
-    const [feather] = this.#pictures?.feather.pictures ?? [];
-    if (!feather) return;
-    for (const piece of pieces) {
-      const fallen = featherAt(piece, at);
-      if (!fallen) continue;
-      const one = fallen.size * height;
-      pencil.save();
-      pencil.globalAlpha = fallen.seen;
-      pencil.translate(fallen.x * height, fallen.y * height);
-      pencil.rotate(fallen.angle);
-      pencil.scale(one * fallen.wide, one);
-      pencil.drawImage(feather, ...(this.#pictures?.feather.box ?? [0, 0, 1, 1]));
-      pencil.restore();
-    }
+    const featherSource = this.#graded?.feather ?? this.#pictures?.feather;
+    const [feather] = featherSource?.pictures ?? [];
+    withOpticalBlur(pencil, blurPixels(this.#look, height, 0.85), () => {
+      for (const crow of flying) this.#paintCrow(pencil, crow, height);
+      if (!feather) return;
+      for (const piece of pieces) {
+        const fallen = featherAt(piece, at);
+        if (!fallen) continue;
+        const one = fallen.size * height;
+        pencil.save();
+        pencil.globalAlpha = fallen.seen;
+        pencil.translate(fallen.x * height, fallen.y * height);
+        pencil.rotate(fallen.angle);
+        pencil.scale(one * fallen.wide, one);
+        pencil.drawImage(feather, ...(featherSource?.box ?? [0, 0, 1, 1]));
+        pencil.restore();
+      }
+    });
   }
 
   #paintCrow(pencil: Pencil, crow: Flying, height: number): void {
     // Backwards in time, the crow would fly with its tail first.
     const forward = this.#leaving ? 1 : -1;
-    const { pictures = [], box } = this.#pictures?.crows ?? {};
+    const { pictures = [], box } = this.#graded?.crows ?? this.#pictures?.crows ?? {};
     const phase = forward * crow.phase;
     const wings = pictures[Math.floor((phase - Math.floor(phase)) * pictures.length)];
     if (!wings || !box) return;
@@ -256,6 +286,30 @@ function underRed(picture: ImageBitmap): OffscreenCanvas {
   pencil.globalCompositeOperation = 'destination-in';
   pencil.drawImage(picture, 0, 0);
   return canvas;
+}
+
+interface GradedSprites {
+  readonly box: Pictures['box'];
+  readonly pictures: readonly (ImageBitmap | OffscreenCanvas)[];
+}
+
+/** Lifts pure black vector sprites onto the room's dark shadow floor so crows do not cut out like ink. */
+function liftSprites(source: Pictures, black: readonly [number, number, number]): GradedSprites {
+  const [r, g, b] = black.map((c) => Math.round(Math.min(1, c * 0.9) * 255));
+  const pictures = source.pictures.map((sprite) => {
+    const canvas = new OffscreenCanvas(sprite.width, sprite.height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return sprite;
+    ctx.drawImage(sprite, 0, 0);
+    // Screen blend lifts black to `rgb(r g b)` while leaving brighter feather highlights intact.
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = `rgb(${String(r)} ${String(g)} ${String(b)})`;
+    ctx.fillRect(0, 0, sprite.width, sprite.height);
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(sprite, 0, 0);
+    return canvas;
+  });
+  return { box: source.box, pictures };
 }
 
 /** A light in the eye, with its dark middle, and what it lights around it. */

@@ -7,6 +7,7 @@ import { Sounds } from '../say/sound';
 import { fit } from '../seal/picture';
 import { SealReader } from '../seal/reader';
 import { watchSeal, type Glimpse, type Look } from '../seal/watch';
+import type { CameraMatchPicker } from '../ways/camera-match-picker';
 import type { Picker } from '../ways/picker';
 import type { LoudWay } from '../ways/way';
 import { Ways } from '../ways/ways';
@@ -20,6 +21,7 @@ export async function runTrial(
   stage: Stage,
   texts: Texts,
   picker: Picker,
+  cameraMatch: CameraMatchPicker,
   off: AbortSignal,
 ): Promise<void> {
   const stop = new AbortController();
@@ -31,7 +33,10 @@ export async function runTrial(
   const sounds = new Sounds();
   const reader = new SealReader();
   const cutter = new Cutter();
-  const ways = new Ways({ calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  const ways = new Ways({
+    calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    cameraMatch: () => cameraMatch.value,
+  });
   // Whatever was waiting for them ends at once, so nobody waits for a model or for graphics that nobody wants.
   stop.signal.addEventListener('abort', () => {
     reader.close();

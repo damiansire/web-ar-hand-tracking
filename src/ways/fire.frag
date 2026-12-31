@@ -36,6 +36,14 @@ uniform float frayed;
 uniform float smoke;
 // What a white thing looks like in this room.
 uniform vec3 white;
+// Camera profile measured from the empty room.
+uniform vec3 camBlack;
+uniform vec3 camWhite;
+uniform vec3 camTint;
+uniform float camSat;
+uniform float camGrain;
+uniform float camSoft;
+uniform float seed;
 // What was burning before: how long ago, from and to where, and how much.
 uniform vec4 past[STEPS];
 // Each ember: where it is and where it was, how hot it is, and its radius.
@@ -168,6 +176,23 @@ vec4 over(vec4 seen, vec3 tone, float part) {
   return vec4(tone * part, part) + seen * (1.0 - part);
 }
 
+float sensorNoise(ivec2 cell, float frame) {
+  uint n = uint(cell.x) * 1664525u ^ uint(cell.y) * 1013904223u ^ uint(frame) * 2654435761u;
+  n = (n ^ (n >> 15)) * 2246822519u;
+  float a = float((n >> 8) & 4095u) / 4095.0;
+  float b = float((n >> 20) & 4095u) / 4095.0;
+  return a + b - 1.0;
+}
+
+// Grades emissive flames softly toward the camera ceiling and grain without losing their glow.
+vec3 matchFlame(vec3 tone, float jitter) {
+  vec3 ceiling = mix(vec3(1.0), camWhite, 0.35);
+  vec3 graded = camBlack * 0.5 + tone * (ceiling - camBlack * 0.5);
+  float luma = dot(graded, vec3(0.2126, 0.7152, 0.0722));
+  graded = mix(vec3(luma), graded, mix(1.0, camSat, 0.45));
+  return clamp(graded + jitter * camGrain * 0.85, 0.0, 1.0);
+}
+
 void main() {
   vec2 at = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) / size.y;
   // Coming back, they are already in front of the room before it ends, and what is light behind them would be seen on them.
@@ -188,21 +213,32 @@ void main() {
     seen = there + seen * (1.0 - there.a);
   }
 
-  if (smoke > 0.0) seen = over(seen, white * 0.95, 0.38 * smoke * smoked(at));
+  float jitter = sensorNoise(ivec2(gl_FragCoord.xy), seed);
+  if (smoke > 0.0) {
+    vec3 smokeTone = white * 0.95 * camTint;
+    float sl = dot(smokeTone, vec3(0.2126, 0.7152, 0.0722));
+    smokeTone = mix(vec3(sl), smokeTone, camSat);
+    smokeTone = camBlack + clamp(smokeTone, 0.0, 1.0) * (camWhite - camBlack);
+    smokeTone = clamp(smokeTone + jitter * camGrain * 1.15, 0.0, 1.0);
+    seen = over(seen, smokeTone, 0.38 * smoke * smoked(at));
+  }
   float heat = burned(at);
   // They are still seen through the flames that go up in front of them.
-  seen = over(seen, fireColour(heat), smoothstep(0.08, 0.38, heat) * (1.0 - 0.25 * whole));
-  seen = over(seen, mix(vec3(1.0, 0.58, 0.05), vec3(1.0, 0.96, 0.78), smoothstep(0.35, 0.95, line)), smoothstep(0.12, 0.6, line));
+  float flameEdge = smoothstep(0.08, 0.38, heat);
+  flameEdge = mix(flameEdge, flameEdge * flameEdge * (3.0 - 2.0 * flameEdge), clamp(camSoft * 0.35, 0.0, 0.6));
+  seen = over(seen, matchFlame(fireColour(heat), jitter), flameEdge * (1.0 - 0.25 * whole));
+  seen = over(seen, matchFlame(mix(vec3(1.0, 0.58, 0.05), vec3(1.0, 0.96, 0.78), smoothstep(0.35, 0.95, line)), jitter), smoothstep(0.12, 0.6, line));
 
+  float emberSoft = 1.0 + camSoft * 0.28;
   for (int i = 0; i < count; i++) {
     vec2 from = embers[i].xy, way = embers[i].zw - from, to = at - from;
     if (abs(to.x) > 0.06 || abs(to.y) > 0.12) continue;
     float along = clamp(dot(to, way) / (dot(way, way) + 1e-9), 0.0, 1.0);
-    // Thinner and colder where it was before.
-    float far = length(to - way * along) / (radii[i] * (1.0 - 0.45 * along));
+    // Thinner and colder where it was before; slightly softer radius on soft webcams.
+    float far = length(to - way * along) / (radii[i] * emberSoft * (1.0 - 0.45 * along));
     float hot = heats[i] * (1.0 - 0.5 * along);
-    seen = over(seen, vec3(1.0, 0.56, 0.05), 0.7 * hot * exp(-far * far * 0.22));
-    seen = over(seen, fireColour(0.3 + 1.2 * hot * exp(-0.7 * far * far)), min(1.0, hot * 1.8) * exp(-far * far * far * far * 0.4));
+    seen = over(seen, matchFlame(vec3(1.0, 0.56, 0.05), jitter), 0.7 * hot * exp(-far * far * 0.22));
+    seen = over(seen, matchFlame(fireColour(0.3 + 1.2 * hot * exp(-0.7 * far * far)), jitter), min(1.0, hot * 1.8) * exp(-far * far * far * far * 0.4));
   }
   colour = seen;
 }

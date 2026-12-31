@@ -13,6 +13,13 @@ uniform int count;
 uniform vec3 cloud;
 uniform vec3 light;
 uniform float side;
+// Camera profile measured from the empty room.
+uniform vec3 camBlack;
+uniform vec3 camWhite;
+uniform vec3 camTint;
+uniform float camSat;
+uniform float camGrain;
+uniform float seed;
 
 out vec4 colour;
 
@@ -23,6 +30,14 @@ vec2 turn(ivec2 cell) {
   n ^= n >> 16;
   float angle = float(n >> 8) * 6.2831853 / 16777216.0;
   return vec2(cos(angle), sin(angle));
+}
+
+float grainAt(ivec2 cell, float frame) {
+  uint n = uint(cell.x) * 1664525u ^ uint(cell.y) * 1013904223u ^ uint(frame) * 2654435761u;
+  n = (n ^ (n >> 15)) * 2246822519u;
+  float a = float((n >> 8) & 4095u) / 4095.0;
+  float b = float((n >> 20) & 4095u) / 4095.0;
+  return a + b - 1.0;
 }
 
 // Noise from -1 to 1, and its slope.
@@ -91,8 +106,14 @@ void main() {
   lit = lit * mix(0.7, 1.0, crease) * mix(0.8, 1.0, smoothstep(0.05, 0.4, lump.x));
   // The whole cloud is darker below, as each of its puffs.
   lit -= 0.14 * smoothstep(-0.3, 0.6, (at.y - cloud.y) / cloud.z);
-  vec3 tone = mix(vec3(0.44, 0.47, 0.55), vec3(1.0, 0.995, 0.985), smoothstep(0.1, 1.0, lit));
+  vec3 tone = mix(vec3(0.46, 0.48, 0.52), vec3(0.98, 0.975, 0.965), smoothstep(0.1, 1.0, lit));
+  vec3 graded = tone * light * camTint;
+  float luma = dot(graded, vec3(0.2126, 0.7152, 0.0722));
+  graded = mix(vec3(luma), graded, camSat);
+  vec3 floorToe = camBlack * 0.85;
+  graded = min(sqrt(graded * graded + floorToe * floorToe), camWhite);
+  graded = clamp(graded + grainAt(ivec2(gl_FragCoord.xy), seed) * camGrain * 1.15, 0.0, 1.0);
   // The older it is, the more can be seen through it.
   float seen = smoothstep(0.0, mix(0.3, 1.1, clamp(eaten / total, 0.0, 1.0)), inside);
-  colour = vec4(tone * light, 1) * seen;
+  colour = vec4(graded, 1) * seen;
 }

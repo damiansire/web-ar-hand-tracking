@@ -1,4 +1,5 @@
 import type { Size } from '../room/size';
+import type { CameraMatchSettings } from '../ways/camera-look';
 import type { WayName } from '../ways/way';
 
 /** One picture of the camera, as it can cross from the page of the call to the extension: only its pixels can. */
@@ -52,6 +53,8 @@ export type Wish =
   | { readonly wish: 'start'; readonly photo: Blob }
   /** How they leave from the next time on. */
   | { readonly wish: 'way'; readonly way: WayName }
+  /** How effects match the camera from the next turn on. */
+  | { readonly wish: 'cameraMatch'; readonly settings: CameraMatchSettings }
   | { readonly wish: 'film'; readonly isOn: boolean }
   | { readonly wish: 'come back' }
   /** They leave, or come back, without the seal. */

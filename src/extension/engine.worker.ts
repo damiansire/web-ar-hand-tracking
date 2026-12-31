@@ -3,6 +3,11 @@ import { capture, sizeOf } from '../room/capture';
 import { Cutter } from '../room/cutter';
 import { haveSameRatio, sizeToCut, type Size } from '../room/size';
 import { SealReader } from '../seal/reader';
+import {
+  DEFAULT_CAMERA_MATCH,
+  normalizeCameraMatch,
+  type CameraMatchSettings,
+} from '../ways/camera-look';
 import type { WayName } from '../ways/way';
 import { Ways } from '../ways/ways';
 import { Camera } from './camera';
@@ -17,6 +22,7 @@ let ways: Ways | undefined;
 /** How many times a way was chosen. */
 let choices = 0;
 let way: WayName = 'smoke';
+let cameraMatch: CameraMatchSettings = DEFAULT_CAMERA_MATCH;
 /** What the panel wants, and whether somebody is already doing it. */
 let [isPreviewWanted, isPreviewing] = [false, false];
 let opening: Promise<Tools> | undefined;
@@ -139,10 +145,14 @@ function grant(wish: Wish): Promise<void> | undefined {
         tell({ news: 'film', film });
       },
     });
-    ways = new Ways({ calm: wish.calm });
+    ways = new Ways({ calm: wish.calm, cameraMatch: () => cameraMatch });
     return look(camera);
   }
   if (wish.wish === 'way') return choose(wish.way);
+  if (wish.wish === 'cameraMatch') {
+    cameraMatch = normalizeCameraMatch(wish.settings);
+    return undefined;
+  }
   if (!camera) return undefined;
   if (wish.wish === 'preview') {
     isPreviewWanted = wish.on;

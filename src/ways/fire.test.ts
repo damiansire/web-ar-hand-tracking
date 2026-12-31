@@ -101,3 +101,27 @@ test('without a cut nothing burns, and they fade', () => {
   fire.paint(pencil, { width: 1280, height: 720 }, FLARE.still + BURN.from + 1);
   expect(paintings).toEqual([]);
 });
+
+test('changing cameraMatch takes effect on the next turn without reopening graphics', () => {
+  const paintings = fakeGraphics();
+  let preset: 'high' | 'low' = 'high';
+  const fire = new Fire({
+    cameraMatch: () => ({
+      preset,
+      custom: { softness: 40, grain: 32, tone: 45, colour: 75 },
+    }),
+  });
+  fire.turn(true, seeing(1280, 720), 0);
+  fire.paint(pencil, { width: 1280, height: 720 }, BURN.gone / 2);
+  const highGrain = paintings.at(-1)?.['camGrain']?.[0] ?? 0;
+  const highSoft = paintings.at(-1)?.['camSoft']?.[0] ?? 0;
+
+  preset = 'low';
+  fire.turn(true, seeing(1280, 720), FLARE.still);
+  fire.paint(pencil, { width: 1280, height: 720 }, FLARE.still + BURN.gone / 2);
+  const lowGrain = paintings.at(-1)?.['camGrain']?.[0] ?? 0;
+  const lowSoft = paintings.at(-1)?.['camSoft']?.[0] ?? 0;
+
+  expect(lowGrain).toBeGreaterThan(highGrain);
+  expect(lowSoft).toBeGreaterThan(highSoft);
+});

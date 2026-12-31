@@ -78,7 +78,7 @@ h2 {
   flex-wrap: wrap;
   gap: 0.5rem;
   min-width: 0;
-  margin: 0 0 1.5rem;
+  margin: 0 0 0.85rem;
   padding: 0;
   border: 0;
 }
@@ -122,6 +122,153 @@ h2 {
   position: absolute;
   opacity: 0;
   pointer-events: none;
+}
+
+.camera-match {
+  margin: 0 0 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: rgb(255 255 255 / 4%);
+}
+
+.camera-match summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.85rem;
+  color: var(--paper);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 0.85rem;
+}
+
+.camera-match summary::-webkit-details-marker {
+  display: none;
+}
+
+.camera-match summary::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid var(--mist);
+  border-bottom: 2px solid var(--mist);
+  rotate: -45deg;
+  transition: rotate 0.15s;
+}
+
+.camera-match[open] summary::before {
+  rotate: 45deg;
+}
+
+.camera-match summary:hover {
+  background: rgb(255 255 255 / 6%);
+}
+
+.camera-match-current {
+  margin-left: auto;
+  padding: 0.1rem 0.6rem;
+  border-radius: 99rem;
+  background: rgb(255 255 255 / 10%);
+  color: var(--mist);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.camera-match-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.15rem 0.85rem 0.8rem;
+}
+
+.camera-match-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.camera-match-presets legend {
+  margin-bottom: 0.4rem;
+  padding: 0;
+  color: var(--mist);
+  font-size: 0.8125rem;
+}
+
+.camera-match-presets label {
+  display: grid;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.15rem 0.75rem;
+  border-radius: 99rem;
+  background: rgb(255 255 255 / 10%);
+  color: var(--paper);
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.camera-match-presets label:hover {
+  background: rgb(255 255 255 / 18%);
+}
+
+.camera-match-presets label:has(:checked) {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.camera-match-presets label:has(:focus-visible) {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+}
+
+.camera-match-presets input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.camera-match-sliders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem 0.9rem;
+}
+
+.camera-match-slider {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.8125rem;
+  color: var(--paper);
+}
+
+.camera-match-slider-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.camera-match-slider output {
+  color: var(--mist);
+  font-variant-numeric: tabular-nums;
+}
+
+.camera-match-slider input[type='range'] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--seal);
+  cursor: pointer;
+}
+
+@media (width < 26rem) {
+  .camera-match-sliders {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .how ol {
@@ -488,15 +635,23 @@ a {
 
   .ways {
     gap: 0.4rem;
-    margin-bottom: 1rem;
+    margin-bottom: 0.65rem;
   }
 
   .ways legend {
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.45rem;
   }
 
   .ways label {
-    min-height: 2.2rem;
+    min-height: 2.1rem;
+  }
+
+  .camera-match {
+    margin-bottom: 0.8rem;
+  }
+
+  .camera-match summary {
+    padding: 0.35rem 0.75rem;
   }
 
   .how ol {

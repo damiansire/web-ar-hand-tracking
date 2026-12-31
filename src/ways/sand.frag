@@ -21,6 +21,14 @@ uniform vec3 light;
 uniform float side;
 // To which side the wind goes, -1 or 1.
 uniform float blow;
+// Camera profile measured from the empty room.
+uniform vec3 camBlack;
+uniform vec3 camWhite;
+uniform vec3 camTint;
+uniform float camSat;
+uniform float camGrain;
+uniform float camSoft;
+uniform float seed;
 
 uniform float climb;
 uniform float carried;
@@ -116,11 +124,32 @@ vec4 carvedAt(vec2 at) {
   return vec4(-slope / STEP.x, 1.0, here.y);
 }
 
+float sensorNoise(ivec2 cell, float frame) {
+  uint n = uint(cell.x) * 1664525u ^ uint(cell.y) * 1013904223u ^ uint(frame) * 2654435761u;
+  n = (n ^ (n >> 15)) * 2246822519u;
+  float a = float((n >> 8) & 4095u) / 4095.0;
+  float b = float((n >> 20) & 4095u) / 4095.0;
+  return a + b - 1.0;
+}
+
+// Grades synthetic sand and dust into the room's dynamic range, subtle cast and noise floor.
+vec3 matchCamera(vec3 col) {
+  // Keep tint gentle on sand so red-wall flash safety from light.ts is preserved.
+  col *= mix(vec3(1.0), camTint, 0.45);
+  float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = mix(vec3(luma), col, camSat);
+  vec3 floorToe = camBlack * 0.85;
+  col = min(sqrt(col * col + floorToe * floorToe), camWhite);
+  return clamp(col + sensorNoise(ivec2(gl_FragCoord.xy), seed) * camGrain * 1.1, 0.0, 1.0);
+}
+
 // Dry sand, with a grain of it. Lit is how much light it gets, from 0 to 1.
 vec3 sandy(float lit, float grain) {
   vec3 tone = mix(vec3(0.27, 0.17, 0.10), vec3(0.72, 0.53, 0.33), smoothstep(0.0, 0.5, lit));
   tone = mix(tone, vec3(1.0, 0.87, 0.65), smoothstep(0.42, 1.0, lit));
-  return tone * (0.62 + 0.76 * grain) * light;
+  // Soft webcams reduce crisp micro-grain contrast slightly so the statue matches lens sharpness.
+  float grainMix = mix(0.76, 0.52, clamp(camSoft * 0.35, 0.0, 1.0));
+  return matchCamera(tone * (1.0 - 0.5 * grainMix + grainMix * grain) * light);
 }
 
 vec3 sunny() {
@@ -225,8 +254,8 @@ void main() {
   float top = topAt(p.x);
   if (body > 0.0 && slump < 1.0 && climb > 0.0) {
     vec4 grain = grainAt(q - vec2(0, carried));
-    // Its shadow goes before it, over the person.
-    put(seen, vec3(0), 0.5 * body * smoothstep(-0.06, 0.0, behind) * step(behind, 0.02));
+    // Its shadow goes before it, over the person, staying above the room's shadow floor.
+    put(seen, camBlack * 0.65, 0.48 * body * smoothstep(-0.06, 0.0, behind) * step(behind, 0.02));
     float there = body * smoothstep(0.0, 0.006, behind + (grain.x - 0.5) * 0.012) * (1.0 - isGone);
     there *= smoothstep(0.0, 0.01, top - p.y + (grain.x - 0.5) * 0.03);
     if (there > 0.0) {
@@ -244,10 +273,12 @@ void main() {
       float reached = smoothstep(0.0, 0.25, crack * 1.3 - distance(q, HEART) - 0.3 * piece.crack);
       reached *= step(joined, piece.crack);
       float open_ = reached * (0.0015 + 0.0055 * hills(q * 19.0)) + (grain.x - 0.5) * 0.004;
-      float deep = smoothstep(0.0, 0.3, reached) * (1.0 - smoothstep(open_, open_ + 0.002, piece.edge));
+      float crackSoft = 0.002 + camSoft * 0.0025;
+      float deep = smoothstep(0.0, 0.3, reached) * (1.0 - smoothstep(open_, open_ + crackSoft, piece.edge));
       // Beside a crack the sand has a lip, and it is seen in the light.
       float beside = reached * (1.0 - smoothstep(open_ + 0.002, open_ + 0.012, piece.edge));
-      put(seen, sandy(lit * (1.0 + 0.3 * beside) * (1.0 - 0.92 * deep), grain.x), there);
+      float crackDark = mix(0.92, 0.76, clamp(camSoft * 0.35, 0.0, 1.0));
+      put(seen, sandy(lit * (1.0 + 0.3 * beside) * (1.0 - crackDark * deep), grain.x), there);
     }
   }
 
@@ -271,7 +302,7 @@ void main() {
   if (heap > 0.0 && p.y > -0.01) {
     // Its shadow falls on the side where there is no light.
     float shaded = duneAt(p.x + sunny().x * 0.12) * 0.9;
-    put(seen, vec3(0), 0.3 * smoothstep(0.0, 0.05, shaded) * (1.0 - smoothstep(-0.05, 0.03, p.y - shaded)));
+    put(seen, camBlack * 0.65, 0.3 * smoothstep(0.0, 0.05, shaded) * (1.0 - smoothstep(-0.05, 0.03, p.y - shaded)));
     vec4 grain = grainAt(p - vec2(0.12 * slump * sign(p.x) + 0.2 * wind * blow, 0));
     float there = smoothstep(0.0, 0.006, dune - p.y + (grain.x - 0.5) * 0.012);
     if (there > 0.0) {
@@ -288,7 +319,7 @@ void main() {
     vec2 blown = vec2(p.x / (1.0 + 0.3 * poured), p.y - 0.08 * poured);
     float cloud = 0.6 * hills(blown * vec2(4.0, 6.0)) + 0.4 * hills(blown * vec2(9.0, 13.0) + 30.0);
     float near = exp(-max(0.0, p.y - heap * 0.6) / (0.05 + 0.13 * cloud)) * (1.0 - smoothstep(broad - 0.2, broad + 0.5, abs(p.x)));
-    put(seen, vec3(0.86, 0.74, 0.57) * light, 0.6 * dust * near * smoothstep(0.1, 0.8, cloud));
+    put(seen, matchCamera(vec3(0.86, 0.74, 0.57) * light), 0.6 * dust * near * smoothstep(0.1, 0.8, cloud));
   }
 
   // The pieces that fall off them.

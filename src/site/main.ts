@@ -1,4 +1,5 @@
 import { pickLanguage } from '../say/language';
+import { CameraMatchPicker } from '../ways/camera-match-picker';
 import { Picker } from '../ways/picker';
 import { Stage } from './stage';
 import { TEXTS } from './texts';
@@ -31,11 +32,15 @@ const ways = document.querySelector<HTMLFieldSetElement>('.ways');
 if (!ways) throw new Error('index.html has no .ways');
 const picker = new Picker(ways, { title: texts.waysTitle, ways: texts.ways }, 'smoke');
 
+const cameraMatchElement = document.querySelector<HTMLDetailsElement>('.camera-match');
+if (!cameraMatchElement) throw new Error('index.html has no .camera-match');
+const cameraMatch = new CameraMatchPicker(cameraMatchElement, texts.cameraMatch);
+
 let off = new AbortController();
 const stage = new Stage(texts, {
   start: () => {
     off = new AbortController();
-    void runTrial(stage, texts, picker, off.signal);
+    void runTrial(stage, texts, picker, cameraMatch, off.signal);
   },
   off: () => {
     off.abort();

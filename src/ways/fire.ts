@@ -17,6 +17,13 @@ import {
   wallAt,
   type Ember,
 } from './burn';
+import {
+  cameraUniforms,
+  DEFAULT_CAMERA_MATCH,
+  readCameraLook,
+  type CameraLook,
+  type CameraMatchSettings,
+} from './camera-look';
 import program from './fire.frag?raw';
 import { Paint } from './gl';
 import { lightOf } from './light';
@@ -44,6 +51,8 @@ interface Lit {
   readonly room: WebGLTexture;
   /** What a white thing looks like in it. */
   readonly white: readonly [number, number, number];
+  /** Measured optical and tonal look of the camera. */
+  readonly look: CameraLook;
 }
 
 /** A fire takes them from below. In another one, that goes up from the floor, they are back. */
@@ -51,6 +60,7 @@ export class Fire implements LoudWay {
   readonly name = 'fire';
   readonly #isCalm: boolean;
   readonly #random: () => number;
+  readonly #cameraMatch: () => CameraMatchSettings;
   readonly #canvas = new OffscreenCanvas(1, 1);
   readonly #small = new OffscreenCanvas(1, 1);
   readonly #gl: WebGL2RenderingContext;
@@ -61,9 +71,14 @@ export class Fire implements LoudWay {
   #isLoud = false;
 
   /** Fails when the computer has no graphics for it, and then somebody has to leave in another way. */
-  constructor({ calm = false, random = Math.random }: WayOptions = {}) {
+  constructor({
+    calm = false,
+    random = Math.random,
+    cameraMatch = () => DEFAULT_CAMERA_MATCH,
+  }: WayOptions = {}) {
     this.#isCalm = calm;
     this.#random = random;
+    this.#cameraMatch = cameraMatch;
     // Without a graphics card it would take longer to paint than to happen.
     const gl = this.#canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: true });
     if (!gl) throw new Error('No graphics for the fire');
@@ -118,6 +133,7 @@ export class Fire implements LoudWay {
       embers: throwEmbers(body, leaving, this.#random),
       room: this.#makePicture(room),
       white: lightOf(shrink(this.#small, room, COLUMNS), COLUMNS, 0.5).colour,
+      look: readCameraLook(this.#small, room, this.#cameraMatch()),
     };
     this.#isLoud = true;
   }
@@ -177,6 +193,8 @@ export class Fire implements LoudWay {
         frayed: FRAYED,
         smoke: smokeAt(at, leaving),
         white,
+        ...cameraUniforms(fire.look, height),
+        seed: Math.floor(at / 33) % 1000,
       },
       ones:
         embers.length > 0
