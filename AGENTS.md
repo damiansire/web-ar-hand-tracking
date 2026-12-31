@@ -31,7 +31,8 @@ what the page and the extension share, so they do not import from either of them
   somebody who is already gone.
 - **One seal, held for one second.** It must not go off while somebody talks: a change to how it is read is
   measured again, with people doing the seal and with people talking.
-- **No picture of a person or of a room in the repository,** not even as a test. In `smoke/`, who is in front
+- **No picture of a real person or of a real room in the repository,** not even as a test (synthetic AI-generated
+  visuals in `docs/` are allowed, while real people and rooms remain strictly forbidden). In `smoke/`, who is in front
   of the camera is a drawing, with the hands of `src/seal/seal.svg`.
 - Code from others comes in with its license notice, in `src/site/public/licenses.txt`, and only when the
   license allows it. No drawings, sounds

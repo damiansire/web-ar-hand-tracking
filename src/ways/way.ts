@@ -1,4 +1,5 @@
 import type { Way } from '../room/vanish';
+import type { CameraMatchSettings } from './camera-look';
 
 /** The ways of leaving, as they are offered. */
 export const WAYS = ['smoke', 'crows', 'spiral', 'fire', 'sand', 'lightning', 'water'] as const;
@@ -17,4 +18,6 @@ export interface WayOptions {
   /** For who asks their system for less motion. */
   readonly calm?: boolean;
   readonly random?: () => number;
+  /** Active camera-matching settings, read whenever a turn starts so changes apply without reopening graphics. */
+  readonly cameraMatch?: () => CameraMatchSettings;
 }

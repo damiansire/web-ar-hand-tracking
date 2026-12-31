@@ -38,6 +38,13 @@ uniform float loose;
 uniform float shut;
 uniform vec3 light;
 uniform float side;
+// Camera profile measured from the empty room.
+uniform vec3 camBlack;
+uniform vec3 camWhite;
+uniform vec3 camTint;
+uniform float camSat;
+uniform float camGrain;
+uniform float camSoft;
 // Drops on the glass: where, how large, and how long their tail is.
 uniform vec4 wet[WET];
 
@@ -169,8 +176,18 @@ vec3 keepRed(vec3 one, vec3 usual, float wall, float most) {
   return toScreen(mix(mine, kept, strong));
 }
 
+float sensorNoise(ivec2 cell, float frame) {
+  uint n = uint(cell.x) * 1664525u ^ uint(cell.y) * 1013904223u ^ uint(frame) * 2654435761u;
+  n = (n ^ (n >> 15)) * 2246822519u;
+  float a = float((n >> 8) & 4095u) / 4095.0;
+  float b = float((n >> 20) & 4095u) / 4095.0;
+  return a + b - 1.0;
+}
+
 void main() {
   float pixel = 1.0 / size.y;
+  float soft = pixel * (1.0 + camSoft * 0.85);
+  float jitter = sensorNoise(ivec2(gl_FragCoord.xy), floor(seconds * 30.0)) * camGrain * 0.85;
   vec2 at = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) * pixel;
   vec3 seen = roomAt(at, 0.0);
   float redWall = partOfRed(toLight(roomAt(at, 3.0)));
@@ -218,7 +235,7 @@ void main() {
   vec2 moved = at + wave * 0.011 * tremble;
   vec4 body = personAt(moved, 0.0);
   float far = (deep.x - EDGE) / max(length(rise), 1.0);
-  float drop = smoothstep(-0.7 * pixel, 0.9 * pixel, far);
+  float drop = smoothstep(-0.7 * soft, 0.9 * soft, far);
   float inside = mix(body.a, drop, loose);
 
   // The slope of the water: round at the edge, and with what was their face as waves.
@@ -243,7 +260,7 @@ void main() {
   // Where a lot of the room fits in one pixel, it is a mean of all that, or it would be a dust of colours. This looks at
   // the pixels next to it, so it cannot wait until it is known that there is water here.
   vec2 next = at + bend;
-  float blur = min(6.0, log2(max(1.4, max(length(dFdx(next)), length(dFdy(next))) * size.y)));
+  float blur = min(6.0, log2(max(1.4, max(length(dFdx(next)), length(dFdy(next))) * size.y)) + camSoft * 0.35);
 
   if (inside > 0.0) {
     // Almost as sharp as it is, or where the wall has an edge each drop would take it away and give it back.
@@ -263,13 +280,15 @@ void main() {
     look *= mix(0.5, 1.0, smoothstep(0.35, 0.85, flat_));
     vec3 mirror = roomAt(at + normal.xy * 0.6, 5.0) * 1.15;
     look = mix(look, mirror, 0.03 + 0.75 * pow(max(0.0, 1.0 - flat_), 2.5));
-    // Small bright lights: a lamp, and a window on the other side.
+    // Small bright lights: a lamp, and a window on the other side; softer lenses smear glints slightly.
     vec3 lamp = normalize(vec3(side * 0.6 - 0.25, -0.75, 0.75));
     vec3 window = normalize(vec3(0.8 - side * 0.3, -0.2, 0.55));
-    look += light * (1.1 * pow(max(0.0, dot(normal, lamp)), 70.0) + 0.5 * pow(max(0.0, dot(normal, window)), 40.0));
-    // Air in it makes it white.
+    float softBlend = clamp(camSoft * 0.45, 0.0, 1.0);
+    vec3 specLight = light * mix(vec3(1.0), camTint, 0.5);
+    look += specLight * (mix(1.1, 0.85, softBlend) * pow(max(0.0, dot(normal, lamp)), mix(70.0, 28.0, softBlend)) + mix(0.5, 0.42, softBlend) * pow(max(0.0, dot(normal, window)), mix(40.0, 18.0, softBlend)));
+    // Air in it makes it white, capped to the room's highlight ceiling.
     float white = clamp(deep.y / max(deep.x, 0.05), 0.0, 1.0) * loose;
-    look = mix(look, light * vec3(0.9, 0.97, 1.0), 0.75 * smoothstep(0.15, 0.9, white));
+    look = mix(look, light * camTint * camWhite * vec3(0.92, 0.97, 1.0), 0.75 * smoothstep(0.15, 0.9, white));
     // While it falls and splashes, what tells it from the wall is its colour, and its light only where there is a lot of
     // it: it is darker there, with lines that stay where they are while the water runs through them.
     float much = smoothstep(0.12, 0.8, around);
@@ -287,6 +306,8 @@ void main() {
     falling *= 1.0 - RIM * part * mix(0.7, 1.0, alone) * smoothstep(0.0, 1.0, 1.0 - far / 0.0032);
     falling += light * GLINT * alone * smoothstep(0.98, 0.997, dot(normal, lamp));
     look = mix(look, falling, loose);
+    // Keep water rims above the room's black floor and add subtle sensor grain before red-flash clamping.
+    look = clamp(max(look, camBlack * 0.85) + jitter * 0.7, vec3(0.0), mix(vec3(1.0), camWhite, 0.25));
     look = keepRed(look, straight, redWall, mix(RED_STANDING, RED, loose));
 
     // Where the water starts there is a line of light.
@@ -310,14 +331,15 @@ void main() {
     if (out_.y < 0.0) out_.y /= 1.0 + wet[i].w;
     out_ /= radius;
     float far_ = length(out_);
-    float soft = pixel / radius;
-    if (far_ >= 1.0 + soft) continue;
+    float dropSoft = soft / radius;
+    if (far_ >= 1.0 + dropSoft) continue;
     // A drop turns what is behind it upside down.
     float high = sqrt(max(0.0, 1.0 - far_ * far_));
-    vec3 look = roomAt(wet[i].xy - out_ * (0.05 + 0.16 * far_ * far_), 1.0);
+    vec3 look = roomAt(wet[i].xy - out_ * (0.05 + 0.16 * far_ * far_), 1.0 + camSoft * 0.4);
     look *= mix(0.45, 1.05, smoothstep(0.0, 0.6, high)) * (1.0 + 0.35 * out_.y);
-    look += light * 0.9 * (1.0 - smoothstep(0.12, 0.3, length(out_ - vec2(-0.3 + 0.2 * side, -0.42))));
-    float here = smoothstep(-soft, soft, 1.0 - far_);
+    look += light * mix(vec3(1.0), camTint, 0.5) * 0.85 * (1.0 - smoothstep(0.12, 0.3, length(out_ - vec2(-0.3 + 0.2 * side, -0.42)) / (1.0 + camSoft * 0.2)));
+    look = clamp(max(look, camBlack * 0.85) + jitter * 0.7, vec3(0.0), mix(vec3(1.0), camWhite, 0.25));
+    float here = smoothstep(-soft, soft, (1.0 - far_) * radius);
     painted = cover(painted, look, here);
   }
   colour = painted;

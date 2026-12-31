@@ -12,7 +12,7 @@ advertising. The code is open, and a test fails if the page or the extension ask
   paint how you leave. They are not kept.
 - **A photo of your empty room.** You take it. The extension keeps it in your browser, in this computer, to use it in the next
   call. The page does not keep it. While you are gone, the call sees that room in the place of your camera, as it would see you.
-- **How you chose to leave, and whether you turned the extension off.** Kept in your browser too.
+- **How you chose to leave, your camera-match setting, and whether you turned the extension off.** Kept in your browser too.
 - **The video of how you leave,** only if you press "Film it". It is made in your computer and goes to your downloads when you
   save it. It has neither the other people of the call nor your microphone.
 

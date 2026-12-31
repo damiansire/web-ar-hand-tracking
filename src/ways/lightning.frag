@@ -44,6 +44,11 @@ uniform float ember;
 // Counts the jumps of the bolt, and the seconds.
 uniform float jump;
 uniform float seconds;
+// Camera profile measured from the empty room.
+uniform vec3 camBlack;
+uniform vec3 camWhite;
+uniform float camGrain;
+uniform float camSoft;
 
 out vec4 colour;
 
@@ -82,6 +87,8 @@ float trailAt(float y) {
 // The bolt, the arcs and the sparks: all that is a line.
 vec3 lines(vec2 at, out float glow) {
   float pixel = 1.0 / size.y;
+  // Soft webcams broaden the optical halo around bright electric filaments.
+  float haloTight = 1.0 / (1.0 + camSoft * 0.65);
   float core = 0.0, halo = 0.0, spark = 0.0, warm = 0.0;
   glow = 0.0;
   for (int i = 0; i < count - 1; i++) {
@@ -97,11 +104,11 @@ vec3 lines(vec2 at, out float glow) {
     float line = bright * (1.0 - smoothstep(abs(a.w), abs(a.w) + 1.6 * pixel, sqrt(far2)));
     if (a.w > 0.0) {
       core = max(core, line);
-      halo = max(halo, bright / (1.0 + far2 * 20000.0));
+      halo = max(halo, bright / (1.0 + far2 * 20000.0 * haloTight));
       glow += bright * sqrt(long2) / (far2 + 0.0022);
     } else {
       spark = max(spark, line);
-      warm = max(warm, bright / (1.0 + far2 * 14000.0));
+      warm = max(warm, bright / (1.0 + far2 * 14000.0 * haloTight));
     }
   }
   return halo * halo * vec3(0.55, 0.95, 2.0) + halo * 0.12 * BLUE + core * vec3(3.4, 3.8, 4.2)
@@ -195,14 +202,16 @@ void main() {
   float lost = dark * mix(0.8, 1.25, corner) * DIMS / max(DIMS, bright);
 
   // Light adds up as on paper that gets whiter, and never over white. What is under this is known, so each colour gets
-  // its own part of it with only one alpha.
-  vec3 added = 1.0 - exp(-sum);
+  // its own part of it with only one alpha. Darkening rests on the room's lifted black floor rather than pure black.
+  vec3 added = (1.0 - exp(-sum)) * mix(vec3(1.0), camWhite, 0.25);
   float most = max(added.r, max(added.g, added.b));
   float seen = 1.0 - (1.0 - lost) * (1.0 - most);
-  vec3 paint = added + under * (1.0 - lost) * (most - added);
+  vec3 darkFloor = min(under, camBlack * 0.75) * lost * (1.0 - most);
+  vec3 paint = added + under * (1.0 - lost) * (most - added) + darkFloor;
   paint = paint * (1.0 - light.a) + light.rgb + (light.a - light.rgb) * over;
   seen = mix(seen, 1.0, light.a);
-  // Without this, a wide glow is seen as rings.
-  float dust = (luck(ivec2(gl_FragCoord.xy)) - 0.5) / 255.0 * step(0.004, seen);
+  // Subtle camera grain plus 8-bit dither prevents banding and matches the webcam sensor noise.
+  float grainAmp = max(1.0 / 255.0, camGrain * 0.9 * max(most, light.a));
+  float dust = (luck(ivec2(gl_FragCoord.xy) + ivec2(int(seconds * 30.0) * 17, 0)) - 0.5) * grainAmp * step(0.004, seen);
   colour = vec4(clamp(paint + dust, 0.0, seen), seen);
 }

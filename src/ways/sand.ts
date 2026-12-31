@@ -1,6 +1,15 @@
 import type { Size } from '../room/size';
 import { FADING, type Pencil, type Seeing, type Times } from '../room/vanish';
 import { findBody, shrink } from './body';
+import {
+  blurPixels,
+  cameraUniforms,
+  DEFAULT_CAMERA_MATCH,
+  NEUTRAL_LOOK,
+  readCameraLook,
+  type CameraLook,
+  type CameraMatchSettings,
+} from './camera-look';
 import { Paint } from './gl';
 import { lightOf } from './light';
 import program from './sand.frag?raw';
@@ -21,6 +30,7 @@ export class Sand implements LoudWay {
   readonly name = 'sand';
   readonly #isCalm: boolean;
   readonly #random: () => number;
+  readonly #cameraMatch: () => CameraMatchSettings;
   readonly #canvas = new OffscreenCanvas(1, 1);
   readonly #small = new OffscreenCanvas(1, 1);
   readonly #gl: WebGL2RenderingContext;
@@ -28,15 +38,21 @@ export class Sand implements LoudWay {
   #pictures: readonly WebGLTexture[] = [];
   /** What does not change until they turn again. */
   #fixed: Readonly<Record<string, number | readonly number[]>> = {};
+  #look: CameraLook = NEUTRAL_LOOK;
   #tall = 1;
   #leaving = false;
   #since = -Infinity;
   #isLoud = false;
 
   /** Fails when the computer has no graphics for it, and then somebody has to leave in another way. */
-  constructor({ calm = false, random = Math.random }: WayOptions = {}) {
+  constructor({
+    calm = false,
+    random = Math.random,
+    cameraMatch = () => DEFAULT_CAMERA_MATCH,
+  }: WayOptions = {}) {
     this.#isCalm = calm;
     this.#random = random;
+    this.#cameraMatch = cameraMatch;
     // Without a graphics card it would take longer to paint than to happen.
     const gl = this.#canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: true });
     if (!gl) throw new Error('No graphics for the sand');
@@ -85,6 +101,7 @@ export class Sand implements LoudWay {
     const { foot, tall, broad } = standOf(body, 1 / this.#small.height);
     const wide = person.width / person.height;
     const light = lightOf(shrink(this.#small, room, COLUMNS), COLUMNS, foot.x / wide);
+    this.#look = readCameraLook(this.#small, room, this.#cameraMatch());
     this.#tall = tall;
     this.#fixed = {
       foot: [foot.x, foot.y],
@@ -111,12 +128,16 @@ export class Sand implements LoudWay {
     const [wide, high] = [Math.round(width * scale), Math.round(height * scale)];
     if (canvas.width !== wide) canvas.width = wide;
     if (canvas.height !== high) canvas.height = high;
-    const grain = Math.max(GRAINS.least, high * GRAINS.size);
+    // Soften grain frequency slightly on soft webcams so individual sand pixels do not sparkle sharper than the lens.
+    const softness = 1 + Math.min(0.65, blurPixels(this.#look, height) * 0.32);
+    const grain = Math.max(GRAINS.least, high * GRAINS.size) * softness;
     this.#paint.paint(wide, high, {
       whole: { room: 0, person: 1, grains: 2 },
       few: {
         ...this.#fixed,
         ...sandAt(since, this.#leaving),
+        ...cameraUniforms(this.#look, height),
+        seed: Math.floor(since / 33) % 1000,
         // Of what is painted, and not of the cut: its sides are rounded, and it is stretched to fit.
         wide: width / height,
         fine: (this.#tall * high) / grain / GRAINS.side,

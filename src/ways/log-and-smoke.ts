@@ -2,6 +2,17 @@ import type { Size } from '../room/size';
 import { FADING, mixAt, type Pencil, type Seeing, type Times } from '../room/vanish';
 import barkProgram from './bark.frag?raw';
 import { findBody, shrink, type Body, type Point } from './body';
+import {
+  applyCanvasGrain,
+  blurPixels,
+  cameraUniforms,
+  DEFAULT_CAMERA_MATCH,
+  NEUTRAL_LOOK,
+  readCameraLook,
+  withOpticalBlur,
+  type CameraLook,
+  type CameraMatchSettings,
+} from './camera-look';
 import { Paint } from './gl';
 import { lightOf, type Light } from './light';
 import logProgram from './log.frag?raw';
@@ -22,7 +33,7 @@ const BARK = { side: 1024, tall: 7.5 };
 /** What is seen of the log in its picture: the left, bottom, right and top, in radii from its foot. */
 const VIEW = { left: -1.5, bottom: -0.5, right: 2, over: 0.5 };
 
-/** Of the height of the log, in pixels. It is seen at about half of this, which makes its edges soft. */
+/** Maximum render height of the log shader before downsampling to the display size. */
 const LOG_PIXELS = 900;
 
 /** They leave in a cloud of smoke, and a log falls where they were. In another cloud, they are back. */
@@ -30,24 +41,32 @@ export class LogAndSmoke implements LoudWay {
   readonly name = 'smoke';
   readonly #isCalm: boolean;
   readonly #random: () => number;
+  readonly #cameraMatch: () => CameraMatchSettings;
   readonly #canvas = new OffscreenCanvas(1, 1);
   readonly #gl: WebGL2RenderingContext;
   readonly #programs: { readonly bark: Paint; readonly log: Paint; readonly smoke: Paint };
-  /** What the log looks like, from the moment when it is first seen. */
-  #logPicture: OffscreenCanvas | undefined;
+  /** What the log looks like, cached at the display scale it was last painted at. */
+  #logPicture: { readonly canvas: OffscreenCanvas; readonly height: number } | undefined;
   readonly #small = new OffscreenCanvas(1, 1);
   #puffs: Puff[] = [];
   #log: Log | undefined;
   #light: Light = { colour: [1, 1, 1], side: 0 };
+  #look: CameraLook = NEUTRAL_LOOK;
+  #grainSeed = 1;
   #middle: Point = { x: 0, y: 0 };
   #leaving = false;
   #since = -Infinity;
   #isLoud = false;
 
   /** Fails when the computer has no graphics for it, and then somebody has to leave in another way. */
-  constructor({ calm = false, random = Math.random }: WayOptions = {}) {
+  constructor({
+    calm = false,
+    random = Math.random,
+    cameraMatch = () => DEFAULT_CAMERA_MATCH,
+  }: WayOptions = {}) {
     this.#isCalm = calm;
     this.#random = random;
+    this.#cameraMatch = cameraMatch;
     // Without a graphics card it would take longer to paint than to happen.
     const gl = this.#canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: true });
     if (!gl) throw new Error('No graphics for the smoke');
@@ -96,12 +115,14 @@ export class LogAndSmoke implements LoudWay {
     if (isLost && leaving) this.#log = undefined;
     if (isLost) return;
     const wide = room.width / room.height;
+    this.#look = readCameraLook(this.#small, room, this.#cameraMatch());
     let body = person ? findBody(shrink(this.#small, person, COLUMNS), COLUMNS) : [];
     // Without a cut the whole picture changes, and all of it has to be covered.
     if (body.length === 0) body = grid(0, wide, 0, 1);
     if (leaving) {
       this.#log = placeLog(body);
       this.#logPicture = undefined;
+      this.#grainSeed = Math.floor(this.#random() * 1e9) + 1;
       this.#light = lightOf(shrink(this.#small, room, COLUMNS), COLUMNS, this.#log.foot.x / wide);
     } else if (this.#log) {
       // Whoever comes back may not be where they were, and the log has to be covered too.
@@ -143,14 +164,25 @@ export class LogAndSmoke implements LoudWay {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  /** Only once each time: after this it only moves, and a picture of it is enough. */
-  #paintLog({ tall, radius }: Log): OffscreenCanvas {
+  /**
+   * Renders the log at 2x display resolution for clean anti-aliased silhouettes, then downsamples it to 1:1
+   * display pixels with the room's measured optical blur and sensor grain baked in once.
+   */
+  #paintLog({ tall, radius }: Log, frameHeight: number): OffscreenCanvas {
     const { left, bottom, right, over } = VIEW;
     const top = tall / radius + over;
-    const height = LOG_PIXELS;
-    const width = Math.round((height * (right - left)) / (top - bottom));
-    this.#resize(width, height);
-    this.#programs.log.paint(width, height, {
+    const displayHeight = Math.max(
+      64,
+      Math.min(LOG_PIXELS, Math.round((top - bottom) * radius * frameHeight)),
+    );
+    const displayWidth = Math.max(
+      32,
+      Math.round((displayHeight * (right - left)) / (top - bottom)),
+    );
+    const renderHeight = Math.min(LOG_PIXELS, displayHeight * 2);
+    const renderWidth = Math.round((renderHeight * (right - left)) / (top - bottom));
+    this.#resize(renderWidth, renderHeight);
+    this.#programs.log.paint(renderWidth, renderHeight, {
       whole: { bark: 0 },
       few: {
         view: [left, bottom, right, top],
@@ -158,11 +190,23 @@ export class LogAndSmoke implements LoudWay {
         barkTall: BARK.tall,
         light: this.#light.colour,
         side: this.#light.side,
+        camBlack: this.#look.black,
+        camWhite: this.#look.white,
+        camTint: this.#look.tint,
+        camSat: this.#look.saturation,
       },
     });
-    const picture = new OffscreenCanvas(width, height);
+    const picture = new OffscreenCanvas(displayWidth, displayHeight);
     // In memory, to still have it if the graphics stop.
-    picture.getContext('2d', { willReadFrequently: true })?.drawImage(this.#canvas, 0, 0);
+    const ctx = picture.getContext('2d', { willReadFrequently: true });
+    if (ctx) {
+      ctx.imageSmoothingQuality = 'high';
+      const blurPx = blurPixels(this.#look, frameHeight);
+      withOpticalBlur(ctx, blurPx, () => {
+        ctx.drawImage(this.#canvas, 0, 0, displayWidth, displayHeight);
+      });
+      applyCanvasGrain(picture, this.#look.grain, this.#grainSeed);
+    }
     return picture;
   }
 
@@ -176,19 +220,32 @@ export class LogAndSmoke implements LoudWay {
     const seen = isStill ? 1 - mixAt(since, this.#leaving, this.times).person : 1;
     if (!pose || seen === 0) return;
     if (!this.#logPicture && this.#gl.isContextLost()) return;
-    // Not before: on a slow computer it takes a while, and here the smoke covers it.
-    const picture = (this.#logPicture ??= this.#paintLog(this.#log));
+    // Re-bake only if uncached or the output canvas height changed meaningfully.
+    if (
+      (!this.#logPicture || Math.abs(this.#logPicture.height - height) > 16) &&
+      !this.#gl.isContextLost()
+    ) {
+      this.#logPicture = { canvas: this.#paintLog(this.#log, height), height };
+    }
+    const picture = this.#logPicture?.canvas;
+    if (!picture) return;
+
     pencil.save();
     pencil.globalAlpha = seen;
     pencil.translate(foot.x * height, foot.y * height);
 
-    // The higher it is, the wider and lighter its shadow.
+    // The higher it is, the wider and lighter its shadow. Tinted to the room's dark floor instead of pure black.
     const high = Math.min(1, pose.lift / tall);
     pencil.save();
     pencil.scale(radius * height * 1.9 * (1 + high), radius * height * 0.5 * (1 + high));
     const shadow = pencil.createRadialGradient(0, 0, 0, 0, 0, 1);
-    shadow.addColorStop(0.3, `rgb(0 0 0 / ${String(0.5 * (1 - high))})`);
-    shadow.addColorStop(1, 'rgb(0 0 0 / 0)');
+    const [sr, sg, sb] = this.#look.black.map((c) => Math.round(c * 0.7 * 255));
+    const shadowAlpha = (0.44 - this.#look.black[0] * 0.45) * (1 - high);
+    shadow.addColorStop(
+      0.25,
+      `rgb(${String(sr)} ${String(sg)} ${String(sb)} / ${String(Math.max(0.15, shadowAlpha))})`,
+    );
+    shadow.addColorStop(1, `rgb(${String(sr)} ${String(sg)} ${String(sb)} / 0)`);
     pencil.fillStyle = shadow;
     pencil.fillRect(-1, -1, 2, 2);
     pencil.restore();
@@ -224,11 +281,15 @@ export class LogAndSmoke implements LoudWay {
         cloud: [this.#middle.x, this.#middle.y - 0.1 * grown, 1 + 0.35 * grown],
         light: this.#light.colour,
         side: this.#light.side,
+        ...cameraUniforms(this.#look, height),
+        seed: Math.floor(now / 33) % 1000,
       },
       ones: { depths: puffs.map(({ depth }) => depth) },
       fours: { puffs: puffs.flatMap(({ x, y, radius, eaten }) => [x, y, radius, eaten]) },
     });
-    pencil.drawImage(this.#canvas, 0, 0, width, height);
+    withOpticalBlur(pencil, blurPixels(this.#look, height, 0.8), () => {
+      pencil.drawImage(this.#canvas, 0, 0, width, height);
+    });
   }
 
   /** Changing its size erases it, and what is painted covers all of it anyway. */

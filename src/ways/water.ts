@@ -1,6 +1,13 @@
 import type { Size } from '../room/size';
 import { FADING, type Pencil, type Seeing, type Times } from '../room/vanish';
 import { findBody, shrink } from './body';
+import {
+  cameraUniforms,
+  DEFAULT_CAMERA_MATCH,
+  readCameraLook,
+  type CameraLook,
+  type CameraMatchSettings,
+} from './camera-look';
 import type { Field } from './field';
 import { Paint } from './gl';
 import { lightOf, type Light } from './light';
@@ -30,6 +37,7 @@ interface Turn {
   readonly water: Poured;
   readonly field: Field;
   readonly light: Light;
+  readonly look: CameraLook;
 }
 
 /** They turn into water, and it falls. When they come back, it rises from the floor and takes their shape. */
@@ -37,6 +45,7 @@ export class Water implements LoudWay {
   readonly name = 'water';
   readonly #isCalm: boolean;
   readonly #random: () => number;
+  readonly #cameraMatch: () => CameraMatchSettings;
   readonly #canvas = new OffscreenCanvas(1, 1);
   readonly #small = new OffscreenCanvas(1, 1);
   readonly #gl: WebGL2RenderingContext;
@@ -47,9 +56,14 @@ export class Water implements LoudWay {
   #since = -Infinity;
 
   /** Fails when the computer has no graphics for it, and then somebody has to leave in another way. */
-  constructor({ calm = false, random = Math.random }: WayOptions = {}) {
+  constructor({
+    calm = false,
+    random = Math.random,
+    cameraMatch = () => DEFAULT_CAMERA_MATCH,
+  }: WayOptions = {}) {
     this.#isCalm = calm;
     this.#random = random;
+    this.#cameraMatch = cameraMatch;
     // Without a graphics card it would take longer to paint than to happen.
     const gl = this.#canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: true });
     if (!gl) throw new Error('No graphics for the water');
@@ -98,15 +112,16 @@ export class Water implements LoudWay {
     if (body.length === 0) return;
     const water = melt(body, columns, this.#small.height, this.#random);
     const light = lightOf(shrink(this.#small, room, columns), columns, water.middle / water.wide);
+    const look = readCameraLook(this.#small, room, this.#cameraMatch());
     this.#fill([room, person]);
-    this.#turn = { water, light, field: fieldFor(water) };
+    this.#turn = { water, light, look, field: fieldFor(water) };
   }
 
   paint(pencil: Pencil, { width, height }: Size, now: number): void {
     const at = now - this.#since;
     const from = this.#leaving ? POUR.from : RISE.from;
     if (!this.#turn || at <= from || at >= this.#still || this.#gl.isContextLost()) return;
-    const { water, light, field } = this.#turn;
+    const { water, light, look, field } = this.#turn;
     field.clear();
     for (const drop of dropsAt(water, at, this.#leaving)) field.add(drop);
     this.#pour(field);
@@ -127,6 +142,7 @@ export class Water implements LoudWay {
         seconds: at / 1000,
         light: light.colour,
         side: light.side,
+        ...cameraUniforms(look, height),
       },
       // Nothing splashes when they come back.
       fours: {

@@ -2,8 +2,9 @@ import type { Size } from '../room/size';
 import { pickLanguage } from '../say/language';
 import { Sounds } from '../say/sound';
 import drawing from '../seal/seal.svg?raw';
+import { CameraMatchPicker } from '../ways/camera-match-picker';
 import { Picker } from '../ways/picker';
-import { keepWay, savedWay } from './choice';
+import { keepCameraMatch, keepWay, savedCameraMatch, savedWay } from './choice';
 import { FilmButtons } from './film-button';
 import { find } from './find';
 import {
@@ -58,6 +59,10 @@ const picker = new Picker(
   find('.ways', HTMLFieldSetElement),
   { title: texts.waysTitle, ways: texts.ways },
   'smoke',
+);
+const cameraMatch = new CameraMatchPicker(
+  find('.camera-match', HTMLDetailsElement),
+  texts.cameraMatch,
 );
 const film = new FilmButtons(
   find('.film', HTMLButtonElement),
@@ -140,6 +145,14 @@ picker.onChange(() => {
     console.warn('The way of leaving was not kept.', error);
   });
 });
+cameraMatch.onChange(() => {
+  const settings = cameraMatch.value;
+  ask({ wish: 'cameraMatch', settings });
+  // It is only for the next call.
+  keepCameraMatch(settings).catch((error: unknown) => {
+    console.warn('The camera-match setting was not kept.', error);
+  });
+});
 off.addEventListener('click', () => {
   turnOff(true)
     .catch((error: unknown) => {
@@ -167,6 +180,7 @@ function show(view: View): void {
   find('.pictures', HTMLElement).hidden = !view.photo && !view.now;
   find('.drawing', HTMLElement).hidden = !view.seal;
   picker.hidden = !view.ways;
+  cameraMatch.hidden = !view.ways;
   keys.hidden = !view.seal || !keys.textContent;
   held.hidden = !view.seal;
   held.value = 0;
@@ -462,6 +476,16 @@ savedWay().then(
   },
   (error: unknown) => {
     console.warn('The way of leaving that was kept cannot be read.', error);
+  },
+);
+savedCameraMatch().then(
+  (settings) => {
+    if (!settings) return;
+    cameraMatch.value = settings;
+    ask({ wish: 'cameraMatch', settings });
+  },
+  (error: unknown) => {
+    console.warn('The camera-match setting that was kept cannot be read.', error);
   },
 );
 

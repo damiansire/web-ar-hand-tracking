@@ -45,7 +45,7 @@ The name and the short description come from `src/extension/public/_locales`. Ca
 | Field                  | What to write                                                                                                                                         |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Single purpose         | It lets a person vanish from their own camera in a video call, and come back, with a hand seal.                                                       |
-| `storage`              | Keeps, in this computer, the photo of the empty room, the way of leaving that was chosen, and whether the extension is off.                           |
+| `storage`              | Keeps, in this computer, the photo of the empty room, the way of leaving and camera-match setting that were chosen, and whether the extension is off. |
 | Sites that it can read | The camera of a call can only be changed inside of the page of the call: Google Meet, Discord and Microsoft Teams. It does nothing in any other site. |
 | Remote code            | No. The models and the WebAssembly that runs them are in the package.                                                                                 |
 | Data that it collects  | None. What it looks at does not leave the computer.                                                                                                   |

@@ -1,4 +1,5 @@
 import type { Language } from '../say/language';
+import type { CameraMatchTexts } from '../ways/camera-match-picker';
 import type { FilmTexts } from './film-button';
 import type { WayName } from '../ways/way';
 
@@ -14,6 +15,7 @@ export interface Texts extends FilmTexts {
   readonly privacy: string;
   readonly waysTitle: string;
   readonly ways: Readonly<Record<WayName, string>>;
+  readonly cameraMatch: CameraMatchTexts;
 
   readonly noCamera: string;
   readonly first: string;
@@ -64,6 +66,23 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       sand: 'Sand',
       lightning: 'Lightning',
       water: 'Water',
+    },
+    cameraMatch: {
+      title: 'Camera match',
+      presetTitle: 'Camera quality',
+      presets: {
+        auto: 'Auto',
+        low: 'Low',
+        medium: 'Medium',
+        high: 'High',
+        custom: 'Custom',
+      },
+      custom: {
+        softness: 'Softness',
+        grain: 'Grain',
+        tone: 'Shadows & light',
+        colour: 'Room colour',
+      },
     },
 
     noCamera: 'Turn your camera on in the call, and you will be able to vanish.',
@@ -118,6 +137,23 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       sand: 'Arena',
       lightning: 'Rayo',
       water: 'Agua',
+    },
+    cameraMatch: {
+      title: 'Ajuste de cámara',
+      presetTitle: 'Calidad de cámara',
+      presets: {
+        auto: 'Auto',
+        low: 'Baja',
+        medium: 'Media',
+        high: 'Alta',
+        custom: 'Manual',
+      },
+      custom: {
+        softness: 'Suavidad',
+        grain: 'Grano',
+        tone: 'Sombras y luz',
+        colour: 'Color del cuarto',
+      },
     },
 
     noCamera: 'Prendé tu cámara en la llamada y vas a poder desaparecer.',

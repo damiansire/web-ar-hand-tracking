@@ -218,6 +218,141 @@ button:hover {
   pointer-events: none;
 }
 
+.camera-match {
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 4%);
+}
+
+.camera-match summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 10px;
+  color: var(--paper);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 10px;
+}
+
+.camera-match summary::-webkit-details-marker {
+  display: none;
+}
+
+.camera-match summary::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--mist);
+  border-bottom: 1.5px solid var(--mist);
+  rotate: -45deg;
+  transition: rotate 0.15s;
+}
+
+.camera-match[open] summary::before {
+  rotate: 45deg;
+}
+
+.camera-match summary:hover {
+  background: rgb(255 255 255 / 6%);
+}
+
+.camera-match-current {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 10%);
+  color: var(--mist);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.camera-match-body {
+  display: grid;
+  gap: 10px;
+  padding: 2px 10px 10px;
+}
+
+.camera-match-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.camera-match-presets legend {
+  margin-bottom: 5px;
+  padding: 0;
+  color: var(--mist);
+  font-size: 12px;
+}
+
+.camera-match-presets label {
+  display: grid;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 10%);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.camera-match-presets label:hover {
+  background: rgb(255 255 255 / 18%);
+}
+
+.camera-match-presets label:has(:checked) {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.camera-match-presets label:has(:focus-visible) {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+}
+
+.camera-match-presets input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.camera-match-sliders {
+  display: grid;
+  gap: 8px;
+}
+
+.camera-match-slider {
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--paper);
+}
+
+.camera-match-slider-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.camera-match-slider output {
+  color: var(--mist);
+  font-variant-numeric: tabular-nums;
+}
+
+.camera-match-slider input[type='range'] {
+  width: 100%;
+  accent-color: var(--seal);
+  cursor: pointer;
+}
+
 .quiet {
   background: rgb(255 255 255 / 14%);
   color: var(--paper);

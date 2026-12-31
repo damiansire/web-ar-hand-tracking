@@ -15,6 +15,14 @@ import {
   type Line,
   type Spark,
 } from './bolt';
+import {
+  blurPixels,
+  DEFAULT_CAMERA_MATCH,
+  NEUTRAL_LOOK,
+  readCameraLook,
+  type CameraLook,
+  type CameraMatchSettings,
+} from './camera-look';
 import { Paint, type Values } from './gl';
 import program from './lightning.frag?raw';
 import { headOf } from './spiral';
@@ -77,6 +85,7 @@ export class Lightning implements LoudWay {
   readonly name = 'lightning';
   readonly #isCalm: boolean;
   readonly #random: () => number;
+  readonly #cameraMatch: () => CameraMatchSettings;
   readonly #canvas = new OffscreenCanvas(1, 1);
   readonly #small = new OffscreenCanvas(1, 1);
   readonly #gl: WebGL2RenderingContext;
@@ -85,13 +94,19 @@ export class Lightning implements LoudWay {
   #pictures: readonly WebGLTexture[] = [];
   #seen: Seen | undefined;
   #struck: Struck | undefined;
+  #look: CameraLook = NEUTRAL_LOOK;
   #leaving = false;
   #since = -Infinity;
 
   /** Fails when the computer has no graphics for it, and then somebody has to leave in another way. */
-  constructor({ calm = false, random = Math.random }: WayOptions = {}) {
+  constructor({
+    calm = false,
+    random = Math.random,
+    cameraMatch = () => DEFAULT_CAMERA_MATCH,
+  }: WayOptions = {}) {
     this.#isCalm = calm;
     this.#random = random;
+    this.#cameraMatch = cameraMatch;
     // Without a graphics card it would take longer to paint than to happen.
     const gl = this.#canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: true });
     if (!gl) throw new Error('No graphics for the lightning');
@@ -143,6 +158,7 @@ export class Lightning implements LoudWay {
     if (findBody(body, COLUMNS).length === 0) return;
     const edge = shrink(this.#small, person, EDGE_COLUMNS);
     this.#fill(room, person);
+    this.#look = readCameraLook(this.#small, room, this.#cameraMatch());
     this.#seen = { body, edge, seed: this.#random() * 1e6 };
   }
 
@@ -160,7 +176,16 @@ export class Lightning implements LoudWay {
     KNOTS.set(knots);
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.#lines);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, KNOTS);
-    this.#paint.paint(wide, high, values);
+    this.#paint.paint(wide, high, {
+      ...values,
+      few: {
+        ...values.few,
+        camBlack: this.#look.black,
+        camWhite: this.#look.white,
+        camGrain: this.#look.grain,
+        camSoft: blurPixels(this.#look, height),
+      },
+    });
     pencil.drawImage(canvas, 0, 0, width, height);
   }
 
