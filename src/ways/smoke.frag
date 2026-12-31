@@ -13,6 +13,12 @@ uniform int count;
 uniform vec3 cloud;
 uniform vec3 light;
 uniform float side;
+// Multi-zone ambient light sampled from the empty room.
+uniform vec3 envTop;
+uniform vec3 envBottom;
+uniform vec3 envLeft;
+uniform vec3 envRight;
+uniform vec3 envKeyDir;
 // Camera profile measured from the empty room.
 uniform vec3 camBlack;
 uniform vec3 camWhite;
@@ -101,13 +107,22 @@ void main() {
   // Where two puffs meet, their normals do not agree and the mean is short: that is a crease.
   float crease = smoothstep(0.45, 1.0, length(normal));
   normal = normalize(normal + vec3(lump.yz * -0.26, 0));
-  vec3 sun = normalize(vec3(side * 0.8, -1.0, 0.7));
+  bool hasEnv = dot(envTop, vec3(1.0)) > 0.01;
+  vec3 sun = hasEnv
+    ? normalize(vec3(envKeyDir.x, -envKeyDir.y, envKeyDir.z))
+    : normalize(vec3(side * 0.8, -1.0, 0.7));
   float lit = 0.5 + 0.5 * dot(normal, sun);
   lit = lit * mix(0.7, 1.0, crease) * mix(0.8, 1.0, smoothstep(0.05, 0.4, lump.x));
   // The whole cloud is darker below, as each of its puffs.
   lit -= 0.14 * smoothstep(-0.3, 0.6, (at.y - cloud.y) / cloud.z);
   vec3 tone = mix(vec3(0.46, 0.48, 0.52), vec3(0.98, 0.975, 0.965), smoothstep(0.1, 1.0, lit));
-  vec3 graded = tone * light * camTint;
+  vec3 envTint = light;
+  if (hasEnv) {
+    vec3 sideCol = mix(envLeft, envRight, 0.5 + 0.5 * normal.x);
+    vec3 vertCol = mix(envTop, envBottom, 0.5 + 0.5 * normal.y);
+    envTint = mix(sideCol, vertCol, 0.45 + 0.35 * abs(normal.y));
+  }
+  vec3 graded = tone * envTint * camTint;
   float luma = dot(graded, vec3(0.2126, 0.7152, 0.0722));
   graded = mix(vec3(luma), graded, camSat);
   vec3 floorToe = camBlack * 0.85;

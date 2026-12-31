@@ -1,13 +1,13 @@
 /** When a seal counts. Changing a number here means measuring again: see docs/choices.md. */
 export const RULE = {
   /** A score that starts a seal. */
-  enter: 0.5,
+  enter: 0.35,
   /** Once started, the lowest score that keeps it going. */
-  stay: 0.3,
+  stay: 0.18,
   /** How long it has to be held, in milliseconds. */
   hold: 1000,
   /** Bad readings in the middle are forgiven for this long. */
-  grace: 250,
+  grace: 350,
   /** Nobody looked for this long, for example with the tab hidden: what came before does not count. */
   blind: 1000,
 } as const;
@@ -16,7 +16,7 @@ export const RULE = {
  * How long from one look to the next, in milliseconds. Reading costs, and nearly all the time nobody is
  * doing the seal.
  */
-export const PACE = { nothing: 300, something: 100 } as const;
+export const PACE = { nothing: 220, something: 100 } as const;
 
 export interface Watched {
   /** From 0 to 1, how much of the hold is done. */

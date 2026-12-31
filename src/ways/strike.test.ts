@@ -49,13 +49,17 @@ test.each(TURNS)('$way, nothing goes away at once', ({ at, times }) => {
   }
 });
 
-test('they change places only when they are all light', () => {
+test('they change places cleanly at impact leaving, and while lit coming back', () => {
   const isLight = ({ full, heat, thin }: ReturnType<typeof leavingAt>) =>
     full === 1 && heat >= SOLID && thin === 1;
   for (let at = LEAVING.settle; at < STRIKE.still; at++) {
     const { person } = mixAt(at, true, LEAVING);
-    if (person > 0 && person < 1) expect(isLight(leavingAt(at))).toBe(true);
-    if (at > STRIKE.rises) expect(person).toBe(0);
+    if (person > 0 && person < 1) {
+      const m = leavingAt(at);
+      expect(m.bolt).toBeGreaterThan(0.35);
+      expect(m.thin).toBe(1);
+    }
+    if (at > STRIKE.lands + LEAVING.fade) expect(person).toBe(0);
   }
   for (let since = COMING_BACK.settle; since <= COMING_BACK.whole; since++) {
     const { still, person } = mixAt(since, false, COMING_BACK);

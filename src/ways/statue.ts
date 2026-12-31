@@ -2,20 +2,20 @@ import type { Fade } from '../room/vanish';
 import { boxOf, type Body, type Point } from './body';
 
 /**
- * They leave in sand, in milliseconds since the seal. It climbs them from `from`, all of them is a statue of sand at `stands`,
- * it falls from `breaks` to `fallen`, and at `still` the wind has taken the last of it.
+ * They leave in sand, in milliseconds since the seal. Crumbling begins at `from`, grains hit the floor around `stands`,
+ * most of the body is gone by `fallen`, and by `still` the wind has swept the last grains away.
  */
-export const LEAVES = { from: 150, stands: 830, breaks: 1080, fallen: 1800, still: 2400 } as const;
+export const LEAVES = { from: 150, stands: 520, breaks: 620, fallen: 1750, still: 2400 } as const;
 
-/** They come back: the statue is whole at `stands`, starts to fall off them at `opens`, and nothing of it is left at `still`. */
-export const RETURNS = { stands: 700, opens: 860, still: 1560 } as const;
+/** They come back: wind blows sand in from both sides into a small pile by `piled`, rises into the body by `stands`, sheds from `opens`, and clears at `still`. */
+export const RETURNS = { piled: 620, stands: 1220, opens: 1380, still: 2040 } as const;
 
-/** The person goes away when the sand covers all of them. */
-export const LEAVING: Fade = { settle: 150, hide: LEAVES.stands, fade: 80, whole: LEAVES.still };
+/** The shader takes over rendering and dissolving the person cutout as soon as the cut settles. */
+export const LEAVING: Fade = { settle: 150, hide: LEAVES.from, fade: 1, whole: LEAVES.still };
 
 /**
- * The camera is under the sand from the moment when it opens, so whoever comes out of the statue is already moving. The
- * person of the cut is never seen.
+ * The camera is under the sand from the moment when it sheds, so whoever emerges is already moving live.
+ * The person of the cut is never seen.
  */
 export const COMING_BACK: Fade = {
   settle: 150,
@@ -25,97 +25,110 @@ export const COMING_BACK: Fade = {
   ends: RETURNS.still,
 };
 
-/** One moment of the sand. Distances are in heights of the person. */
+/** Duration (ms) of the main silhouette erosion wave, starting at `LEAVES.from`. */
+export const ERODE_SPAN = 1170;
+
+/** Maximum erosion threshold (>1 so every pixel and noise offset fully dissolves). */
+export const ERODE_MAX = 1.15;
+
+/** Evaluates the exact silhouette erosion front at `timeSec` seconds since the seal. */
+export function erodeAt(timeSec: number): number {
+  const u = clamp((timeSec - LEAVES.from / 1000) / (ERODE_SPAN / 1000));
+  return ERODE_MAX * smooth(u);
+}
+
+/**
+ * Exact analytic inverse of `erodeAt`: returns the release time (seconds since seal) at which the
+ * crumbling edge reaches `order` so GPU grains detach in lockstep with `sand.frag`.
+ */
+export function releaseTimeFor(order: number): number {
+  const y = clamp(order / ERODE_MAX);
+  const u = 0.5 - Math.sin(Math.asin(Math.min(1, Math.max(-1, 1 - 2 * y))) / 3);
+  return LEAVES.from / 1000 + u * (ERODE_SPAN / 1000);
+}
+
+/** One moment of the granular sand transition. */
 export interface Sand {
-  /** How much of them it has climbed, from 0 to 1, and how far up its grains have gone. */
-  readonly climb: number;
-  readonly carried: number;
-  /** How far the cracks go, from 0 to 1. */
-  readonly crack: number;
-  /** How many of the edges between two pieces do not crack, from 0 to 1. */
-  readonly joined: number;
-  /** How much sand is loose on the statue, from 0 to 1, and how far it has fallen. */
-  readonly loose: number;
-  readonly dropped: number;
-  /** How much of the statue is gone from the top, from 0 to 1, and how far the first grains have fallen. */
-  readonly slump: number;
-  readonly poured: number;
-  /** How high the dune is. */
-  readonly heap: number;
-  /** How much of the dune the wind has taken, from 0 to 1, and how far it has carried its grains. */
+  /** Elapsed time since the seal, in seconds. */
+  readonly time: number;
+  /** Leaving erosion front (0 = intact person, >1.05 = completely dissolved). */
+  readonly erode: number;
+  /** Accumulated sand mound scale on the floor/desk line (0..1). */
+  readonly pile: number;
+  /** Monotonic mound buildup (0..1) that never shrinks during wind so settled grains do not drop to `y = 1.0`. */
+  readonly pileBuild: number;
+  /** Wind sweep progress clearing the resting mound (0..1). */
   readonly wind: number;
+  /** Horizontal wind displacement across the floor. */
   readonly gust: number;
-  /** How long the statue has been falling off them, in seconds. Before that it is negative. */
-  readonly opened: number;
-  /** How much the room of the cut covers the camera, from 0 to 1. */
+  /** Soft trailing dust veil strength during the active cascade (0..1). */
+  readonly dust: number;
+  /** Coming-back grain gathering progress (0..1). */
+  readonly gather: number;
+  /** Seconds since coming-back gravity shedding started (negative before `RETURNS.opens`). */
+  readonly shed: number;
+  /** How much the room of the cut covers the live camera (0..1). */
   readonly shut: number;
 }
 
-/** What falls and what the wind takes go faster and faster, in heights of the person and seconds. */
-const FALLS = { speed: 1, grows: 5 };
-const DROPS = { speed: 0.9, grows: 4 };
-const WIND = { speed: 0.7, grows: 2.6 };
-
-/** When the wind starts, a little before all has fallen. */
-const BLOWS = LEAVES.fallen - 120;
-
-/** Coming back, the sand puts the statue together as it fell, from the end and this many times faster. */
-const FASTER = (LEAVES.still - LEAVES.breaks) / RETURNS.stands;
+/** Wind sweep starts as the final streams settle on the floor. */
+const BLOWS = LEAVES.fallen;
 
 export function sandAt(since: number, leaving: boolean): Sand {
-  if (leaving) return fallAt(since);
+  if (leaving) return leaveAt(since);
   const { stands, opens, still } = RETURNS;
-  const built = fallAt(Math.max(LEAVES.breaks, LEAVES.still - since * FASTER));
-  const opened = (since - opens) / 1000;
-  const fallen = clamp((since - opens) / (still - opens));
+  // Beat 1: wind blows sand in from both sides to form a small pile.
+  const wind = smooth(since / 180) * (1 - smooth((since - 460) / 280));
+  const tWind = Math.min(since, 860) / 1000;
+  const gust = 0.9 * tWind + 0.5 * tWind * tWind;
+  const growPile = smooth((since - 160) / 480);
+  // Beat 2: the pile rises and morphs into the person's sand silhouette.
+  const gather = smooth((since - 520) / (stands - 520));
+  const shrinkIntoBody = 1 - 0.6 * smooth((since - 660) / 520);
+  // Beat 3: the sand silhouette sheds to reveal the live person.
+  const shed = (since - opens) / 1000;
+  const falling = clamp((since - opens) / (still - opens));
   const covers = 120;
   return {
-    ...built,
-    crack: smooth((since - stands + 60) / (opens - stands + 60)),
-    // It falls off in pieces, so all of them have to be seen before.
-    joined: 0,
-    loose:
-      (0.4 * smooth((since - stands) / 100) + 0.6 * smooth(fallen * 6)) *
-      (1 - smooth(fallen * 1.6 - 0.6)),
-    dropped:
-      (DROPS.speed * Math.max(0, since - stands)) / 1000 +
-      (DROPS.grows / 2) * Math.max(0, opened) ** 2,
-    heap: built.heap * (1 - smooth(fallen * 1.4 - 0.4)) + 0.07 * Math.sin(Math.PI * fallen) ** 2,
-    opened,
-    // Before the camera is under it. What is far from the person goes little by little, once they are out: the room of
-    // the cut is a still picture, and at once it would be seen to change.
+    time: since / 1000,
+    erode: 0,
+    pile: growPile * shrinkIntoBody * (1 - smooth((falling - 0.1) / 0.65)),
+    pileBuild: growPile,
+    wind,
+    gust,
+    dust: 0.35 * Math.sin(Math.PI * clamp(since / still)),
+    gather,
+    shed,
+    // Keep the room of the cut over the live camera until shedding opens, then fade it out smoothly before the last frame.
     shut:
       clamp((since - opens + COMING_BACK.settle + covers) / covers) *
-      (1 - smooth((fallen - 0.6) / 0.35)),
+      (1 - smooth((falling - 0.55) / 0.35)),
   };
 }
 
-function fallAt(at: number): Sand {
-  const { from, stands, breaks, fallen, still } = LEAVES;
-  const climbed = clamp((at - from) / (stands - from));
-  const fell = Math.max(0, at - breaks) / 1000;
-  const slumped = clamp((at - breaks) / (fallen - breaks));
+function leaveAt(at: number): Sand {
+  const { from, stands, fallen, still } = LEAVES;
+  const erode = erodeAt(at / 1000);
+  const grow = smooth((at - stands) / 1130);
+  const wind = clamp((at - BLOWS) / (still - BLOWS));
   const blown = Math.max(0, at - BLOWS) / 1000;
+  const recede = 1 - smooth((at - BLOWS) / (still - BLOWS - 50));
+  const dust = smooth((at - from) / 260) * (1 - smooth((at - fallen) / (still - fallen)));
   return {
-    climb: climbed,
-    carried: 0.16 * (1 - (1 - climbed) ** 2),
-    crack: smooth((at - stands - 40) / (breaks - stands)),
-    joined: 0.42,
-    loose: 0.4 * smooth((at - stands + 40) / 80) * (1 - smooth(slumped * 4)),
-    dropped: (DROPS.speed * Math.max(0, at - stands + 40)) / 1000,
-    slump: slumped ** 1.35,
-    poured: FALLS.speed * fell + (FALLS.grows / 2) * fell ** 2,
-    heap:
-      0.1 * smooth((at - from) / 260) * (1 - 0.6 * smooth(climbed * 1.6 - 0.6)) +
-      0.16 * smooth(slumped * 1.15 - 0.1),
-    wind: clamp((at - BLOWS) / (still - BLOWS)),
-    gust: WIND.speed * blown + (WIND.grows / 2) * blown ** 2,
-    opened: -1,
+    time: at / 1000,
+    erode,
+    pile: grow * recede,
+    pileBuild: grow,
+    wind,
+    gust: 0.7 * blown + 1.3 * blown * blown,
+    dust,
+    gather: 0,
+    shed: -1,
     shut: 0,
   };
 }
 
-/** Where the statue is, in heights of the picture. */
+/** Where the person stands, in heights of the picture. */
 export interface Stand {
   /** Its middle, on the floor. */
   readonly foot: Point;
@@ -127,11 +140,11 @@ export interface Stand {
 /** From here down, the picture cuts somebody and they go on under it. */
 const CUT = 0.93;
 
-/** Where to put the statue of somebody who was found in squares of this side. */
+/** Where to place the effect for somebody found in squares of this side. */
 export function standOf(body: Body, square: number): Stand {
   const { left, right, top, bottom } = boxOf(body);
   const floor = bottom > CUT ? 1 : bottom + square / 2;
-  // A square with only some hair does not count as somebody, and the sand has to get there too.
+  // A square with only some hair does not count as somebody, and the effect has to cover there too.
   const tall = floor - Math.max(0, top - 1.5 * square);
   return {
     foot: { x: body.reduce((sum, { x }) => sum + x, 0) / body.length, y: floor },
@@ -145,7 +158,7 @@ const THERE = 200;
 
 /**
  * The darkest and the brightest of somebody in a small picture, from 0 to 1, without the few that are far from the
- * others. With them, who wears black in a dark room is also carved in the sand.
+ * others. With them, who wears black in a dark room also shows surface relief.
  */
 export function tonesOf(rgba: Uint8ClampedArray): readonly [number, number] {
   const tones: number[] = [];

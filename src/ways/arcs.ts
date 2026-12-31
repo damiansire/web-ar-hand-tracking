@@ -76,6 +76,68 @@ export function arcsOver(
   });
 }
 
+/**
+ * Electric arcs that streak inward from both lower sides toward the person's base, plus crossing arcs
+ * along the bottom center, charging the impact spot before the vertical bolt lands.
+ */
+export function arcsConverge(
+  foot: Point,
+  { wide, half, size }: { wide: number; half: number; size: number },
+  { from, until, count }: Span,
+  random: () => number,
+): Arc[] {
+  const clampTo = (value: number, low: number, high: number) =>
+    Math.min(high, Math.max(low, value));
+  const span = Math.max(0, until - from - 80);
+  return Array.from({ length: count }, (_, i) => {
+    const part = (i + random()) / count;
+    const side = i % 2 === 0 ? -1 : 1;
+    const isBottomCross = i % 4 === 3;
+    let start: Point;
+    let end: Point;
+    let mid: Point;
+    if (isBottomCross) {
+      start = {
+        x: clampTo(foot.x - side * (0.14 + 0.18 * random()) * half, 0.02, wide - 0.02),
+        y: clampTo(foot.y - (0.02 + 0.07 * random()) * size, 0.35, foot.y),
+      };
+      end = {
+        x: clampTo(foot.x + side * (0.14 + 0.18 * random()) * half, 0.02, wide - 0.02),
+        y: clampTo(foot.y - (0.02 + 0.07 * random()) * size, 0.35, foot.y),
+      };
+      mid = {
+        x: (start.x + end.x) / 2,
+        y: clampTo((start.y + end.y) / 2 + (random() - 0.5) * 0.07 * size, 0.3, foot.y),
+      };
+    } else {
+      start = {
+        x: clampTo(
+          foot.x + side * (half + (0.18 + 0.45 * random()) * Math.max(0.4, wide * 0.5)),
+          0.02,
+          wide - 0.02,
+        ),
+        y: clampTo(foot.y - (0.04 + 0.36 * random()) * size, 0.25, foot.y),
+      };
+      end = {
+        x: clampTo(foot.x + side * (0.03 + 0.24 * random()) * half, 0.02, wide - 0.02),
+        y: clampTo(foot.y - (0.02 + 0.14 * random()) * size, 0.35, foot.y),
+      };
+      mid = {
+        x: (start.x + end.x) / 2,
+        y: clampTo(start.y * 0.45 + end.y * 0.55 + (random() - 0.3) * 0.03 * size, 0.25, foot.y),
+      };
+    }
+    return {
+      way: breakUp([start, mid, end], isBottomCross ? 0.22 : 0.18, 1, random),
+      size,
+      born: from + span * part ** 0.7,
+      life: 140 + 100 * random(),
+      bright: 0.7 + 0.45 * part,
+      seed: Math.floor(random() * 1e6),
+    };
+  });
+}
+
 /** Arcs that still jump on the floor where somebody was, fewer and fewer. `half` is how far to each side. */
 export function arcsLeft(
   foot: Point,

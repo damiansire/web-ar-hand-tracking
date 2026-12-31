@@ -1,7 +1,16 @@
 import type { Size } from '../room/size';
 import { FADING, type Pencil, type Seeing, type Times } from '../room/vanish';
 import { boxOf, findBody, shrink, type Body } from './body';
-import { arcLine, arcsLeft, arcsOver, edgeOf, targetOf, type Arc, type Edge } from './arcs';
+import {
+  arcLine,
+  arcsConverge,
+  arcsLeft,
+  arcsOver,
+  edgeOf,
+  targetOf,
+  type Arc,
+  type Edge,
+} from './arcs';
 import {
   boltAt,
   dice,
@@ -273,7 +282,8 @@ export function strikeOn(body: Body, edge: Edge, leaving: boolean, random: () =>
   const size = Math.min(1, Math.max(LEAST, 2 * half, box.bottom - box.top));
   const target = targetOf(body, edge, size);
   const { arcs, lands, still } = leaving ? STRIKE : LANDING;
-  const over = { from: arcs, until: lands, count: leaving ? 30 : 13 };
+  const over = { from: arcs, until: lands, count: leaving ? 22 : 10 };
+  const converge = { from: arcs, until: lands, count: leaving ? 16 : 10 };
   const last = leaving
     ? { from: STRIKE.gone - 40, until: still - 260, count: 9 }
     : { from: LANDING.cools - 40, until: still - 260, count: 6 };
@@ -286,17 +296,18 @@ export function strikeOn(body: Body, edge: Edge, leaving: boolean, random: () =>
     across: acrossOf(body, bolt, leaving) + PAST,
     arcs: [
       ...arcsOver(target, over, random),
+      ...arcsConverge(foot, { wide, half, size }, converge, random),
       ...(leaving ? arcsLeft(foot, { half, size }, last, random) : arcsOver(target, last, random)),
     ],
     sparks: [
       ...sparksFrom(
         head,
-        { count: 14, born: lands + 40, until: still, floor, push: 1.3 * size },
+        { count: 18, born: lands + 40, until: still, floor, push: 1.4 * size },
         random,
       ),
       ...sparksFrom(
         foot,
-        { count: 18, born: lands + 90, until: still, floor, push: 2 * size },
+        { count: 22, born: lands + 90, until: still, floor, push: 2.1 * size },
         random,
       ),
     ],

@@ -6,7 +6,6 @@ import {
   DEFAULT_CAMERA_MATCH,
   NEUTRAL_LOOK,
   readCameraLook,
-  withOpticalBlur,
   type CameraLook,
   type CameraMatchSettings,
 } from './camera-look';
@@ -111,11 +110,12 @@ export class Crows implements LoudWay {
     const flock = takeApart(body, grid, this.#random);
     this.#flock = flock;
     this.#look = readCameraLook(this.#small, seen.room, this.#cameraMatch());
+    const blurPx = blurPixels(this.#look, seen.room.height, 0.85);
     this.#graded =
-      Math.max(...this.#look.black) > 0.015
+      Math.max(...this.#look.black) > 0.015 || blurPx >= 0.2
         ? {
-            crows: liftSprites(this.#pictures.crows, this.#look.black),
-            feather: liftSprites(this.#pictures.feather, this.#look.black),
+            crows: gradeSprites(this.#pictures.crows, this.#look.black, blurPx),
+            feather: gradeSprites(this.#pictures.feather, this.#look.black, blurPx),
           }
         : undefined;
     this.#red = { room: underRed(seen.room), person: underRed(seen.person) };
@@ -213,22 +213,20 @@ export class Crows implements LoudWay {
     flying.sort((a, b) => a.size - b.size);
     const featherSource = this.#graded?.feather ?? this.#pictures?.feather;
     const [feather] = featherSource?.pictures ?? [];
-    withOpticalBlur(pencil, blurPixels(this.#look, height, 0.85), () => {
-      for (const crow of flying) this.#paintCrow(pencil, crow, height);
-      if (!feather) return;
-      for (const piece of pieces) {
-        const fallen = featherAt(piece, at);
-        if (!fallen) continue;
-        const one = fallen.size * height;
-        pencil.save();
-        pencil.globalAlpha = fallen.seen;
-        pencil.translate(fallen.x * height, fallen.y * height);
-        pencil.rotate(fallen.angle);
-        pencil.scale(one * fallen.wide, one);
-        pencil.drawImage(feather, ...(featherSource?.box ?? [0, 0, 1, 1]));
-        pencil.restore();
-      }
-    });
+    for (const crow of flying) this.#paintCrow(pencil, crow, height);
+    if (!feather) return;
+    for (const piece of pieces) {
+      const fallen = featherAt(piece, at);
+      if (!fallen) continue;
+      const one = fallen.size * height;
+      pencil.save();
+      pencil.globalAlpha = fallen.seen;
+      pencil.translate(fallen.x * height, fallen.y * height);
+      pencil.rotate(fallen.angle);
+      pencil.scale(one * fallen.wide, one);
+      pencil.drawImage(feather, ...(featherSource?.box ?? [0, 0, 1, 1]));
+      pencil.restore();
+    }
   }
 
   #paintCrow(pencil: Pencil, crow: Flying, height: number): void {
@@ -293,22 +291,58 @@ interface GradedSprites {
   readonly pictures: readonly (ImageBitmap | OffscreenCanvas)[];
 }
 
-/** Lifts pure black vector sprites onto the room's dark shadow floor so crows do not cut out like ink. */
-function liftSprites(source: Pictures, black: readonly [number, number, number]): GradedSprites {
+/**
+ * Pre-lifts pure black vector sprites onto the room's dark shadow floor and pre-bakes optical blur once per turn
+ * so 60fps flight never applies `pencil.filter` across ~150 draw calls per frame.
+ */
+function gradeSprites(
+  source: Pictures,
+  black: readonly [number, number, number],
+  blurPx: number,
+): GradedSprites {
+  const needsLift = Math.max(...black) > 0.015;
+  const spriteBlur = blurPx >= 0.2 ? Math.min(2.5, blurPx * 1.15) : 0;
+  const pad = spriteBlur >= 0.2 ? Math.ceil(spriteBlur * 2.5) : 0;
   const [r, g, b] = black.map((c) => Math.round(Math.min(1, c * 0.9) * 255));
   const pictures = source.pictures.map((sprite) => {
-    const canvas = new OffscreenCanvas(sprite.width, sprite.height);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return sprite;
-    ctx.drawImage(sprite, 0, 0);
-    // Screen blend lifts black to `rgb(r g b)` while leaving brighter feather highlights intact.
-    ctx.globalCompositeOperation = 'screen';
-    ctx.fillStyle = `rgb(${String(r)} ${String(g)} ${String(b)})`;
-    ctx.fillRect(0, 0, sprite.width, sprite.height);
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.drawImage(sprite, 0, 0);
-    return canvas;
+    let base: ImageBitmap | OffscreenCanvas = sprite;
+    if (needsLift) {
+      const lifted = new OffscreenCanvas(sprite.width, sprite.height);
+      const ctx = lifted.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(sprite, 0, 0);
+        // Screen blend lifts black to `rgb(r g b)` while leaving brighter feather highlights intact.
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = `rgb(${String(r)} ${String(g)} ${String(b)})`;
+        ctx.fillRect(0, 0, sprite.width, sprite.height);
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.drawImage(sprite, 0, 0);
+        base = lifted;
+      }
+    }
+    if (pad <= 0) return base;
+    const blurred = new OffscreenCanvas(base.width + pad * 2, base.height + pad * 2);
+    const ctx = blurred.getContext('2d');
+    if (!ctx) return base;
+    const previous = ctx.filter;
+    try {
+      ctx.filter = `blur(${spriteBlur.toFixed(2)}px)`;
+      ctx.drawImage(base, pad, pad);
+    } finally {
+      ctx.filter = previous;
+    }
+    return blurred;
   });
+  const first = source.pictures[0];
+  if (pad > 0 && first && first.width > 0 && first.height > 0) {
+    const [left, top, wide, tall] = source.box;
+    const sx = wide / first.width;
+    const sy = tall / first.height;
+    return {
+      box: [left - pad * sx, top - pad * sy, wide + 2 * pad * sx, tall + 2 * pad * sy],
+      pictures,
+    };
+  }
   return { box: source.box, pictures };
 }
 

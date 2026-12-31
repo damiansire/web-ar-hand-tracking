@@ -34,6 +34,10 @@ export function toPlanes(rgba: Uint8ClampedArray): Float32Array {
   return planes;
 }
 
+/** Suppresses faint webcam/sensor noise haze from the matte while keeping hair and soft edges intact. */
+const NOISE_FLOOR = 0.06;
+const NOISE_CEIL = 0.16;
+
 /**
  * The person as the pixels of a canvas. The colours are the ones the model gives and not the ones of the
  * picture, because in the hair those are mixed with the room.
@@ -48,7 +52,14 @@ export function toPicture(
     for (let colour = 0; colour < 3; colour++) {
       rgba[i * 4 + colour] = (colours[pixels * colour + i] ?? 0) * 255;
     }
-    rgba[i * 4 + 3] = (opacity[i] ?? 0) * 255;
+    const raw = opacity[i] ?? 0;
+    const alpha =
+      raw <= NOISE_FLOOR
+        ? 0
+        : raw < NOISE_CEIL
+          ? raw * ((raw - NOISE_FLOOR) / (NOISE_CEIL - NOISE_FLOOR))
+          : raw;
+    rgba[i * 4 + 3] = alpha * 255;
   }
   return rgba;
 }
