@@ -16,40 +16,85 @@
   </head>
   <body>
     <main>
-      <header>
+      <header class="hero">
         <p class="status" data-text="status"></p>
-        <h1 data-text="title"></h1>
-        <p class="lead" data-text="lead"></p>
+        <div class="hero-copy">
+          <h1 data-text="title"></h1>
+          <p class="lead" data-text="lead"></p>
+        </div>
       </header>
 
-      <section class="stage" data-scene="invite" tabindex="-1">
-        <video muted playsinline></video>
-        <canvas class="cover" aria-hidden="true" hidden></canvas>
-        <p class="left-seconds" aria-hidden="true" hidden></p>
-        <button class="off quiet" type="button" data-text="off"></button>
-        <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
-          <circle class="track" cx="50" cy="50" r="46" />
-          <circle class="done" cx="50" cy="50" r="46" pathLength="1" />
-        </svg>
-        <div class="drawing" role="img" data-label="drawing"></div>
-        <div class="card" aria-live="polite">
-          <p class="line" hidden></p>
-          <button class="start" type="button" hidden></button>
-        </div>
-        <div class="bar">
-          <p class="hint" role="status"></p>
-          <button class="retake quiet" type="button" hidden></button>
-          <button class="main" type="button" hidden></button>
-        </div>
-      </section>
+      <fieldset class="ways"></fieldset>
 
-      <section class="how">
-        <fieldset class="ways"></fieldset>
-        <details class="camera-match"></details>
-        <h2 data-text="howTitle"></h2>
-        <ol data-list="how"></ol>
-        <p class="privacy" data-text="privacy"></p>
-      </section>
+      <div class="workspace">
+        <div class="stage-col">
+          <section class="stage" data-scene="invite" tabindex="-1">
+            <div class="stage-top">
+              <span class="preview-badge" data-text="previewBadge"></span>
+              <button class="off quiet" type="button" data-text="off"></button>
+              <div class="stepper" role="status" aria-live="polite">
+                <span class="step-pill" data-step-item="photo"></span>
+                <span class="step-pill" data-step-item="confirm"></span>
+                <span class="step-pill" data-step-item="seal"></span>
+              </div>
+            </div>
+            <div class="viewport">
+              <video muted playsinline></video>
+              <canvas class="cover" aria-hidden="true" hidden></canvas>
+              <p class="left-seconds" aria-hidden="true" hidden></p>
+              <div class="burst" aria-hidden="true"></div>
+              <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
+                <circle class="reticle" cx="50" cy="50" r="39" />
+                <circle class="track" cx="50" cy="50" r="46" />
+                <circle class="done" cx="50" cy="50" r="46" pathLength="1" />
+              </svg>
+              <div class="drawing" role="img" data-label="drawing"></div>
+              <div class="card" aria-live="polite">
+                <p class="line" hidden></p>
+              </div>
+              <div class="bar">
+                <p class="hint" role="status"></p>
+                <div class="bar-actions">
+                  <button class="retake quiet" type="button" hidden></button>
+                  <button class="main" type="button" hidden></button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div class="preview-dock">
+            <p class="preview-note" data-text="previewHint"></p>
+            <button class="demo quiet" type="button" hidden></button>
+          </div>
+        </div>
+
+        <aside class="side-panel">
+          <section class="camera-card">
+            <div class="camera-head">
+              <span class="camera-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path
+                    d="M15 10l4.55-2.28A1 1 0 0 1 21 8.62v6.76a1 1 0 0 1-1.45.9L15 14M5 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </span>
+              <h2 class="camera-title" data-text="tryTitle"></h2>
+            </div>
+            <p class="camera-lead" data-text="tryLead"></p>
+            <button class="start" type="button" hidden></button>
+            <p class="privacy" data-text="privacy"></p>
+          </section>
+
+          <section class="how">
+            <h2 data-text="howTitle"></h2>
+            <ol data-list="how"></ol>
+          </section>
+
+          <details class="camera-match"></details>
+        </aside>
+      </div>
     </main>
 
     <footer>

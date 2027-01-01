@@ -23,10 +23,12 @@ for (const language of ['en', 'es'] as const) {
       await expect(ways.getByRole('radio')).toHaveCount(WAYS.length);
       await expect(ways.getByRole('radio', { name: texts.ways.smoke })).toBeChecked();
       await expect(page.getByRole('img', { name: texts.drawing })).toBeVisible();
-      await expect(page.getByRole('button')).toHaveText([texts.start]);
+      await expect(page.getByRole('button')).toHaveText([texts.previewVanish, texts.start]);
       for (const line of [texts.status, texts.lead, texts.privacy, texts.repository]) {
         await expect(page.getByText(line)).toBeVisible();
       }
+      await page.getByText(texts.ways.fire, { exact: true }).click();
+      await expect(page.locator('html')).toHaveAttribute('data-way', 'fire');
       const sideways = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );

@@ -18,7 +18,7 @@ export async function takePhoto(
 ): Promise<ImageBitmap> {
   try {
     for (;;) {
-      stage.film({ hint: texts.stepOut });
+      stage.film({ hint: texts.stepOut, step: 'photo', layout: 'hud' });
       for (let left = COUNT; left > 0; left--) {
         stage.countDown(left);
         sounds.tick();
@@ -30,7 +30,13 @@ export async function takePhoto(
       try {
         sounds.done();
         stage.show(photo);
-        stage.film({ hint: texts.isEmpty, main: texts.empty, retake: texts.retake });
+        stage.film({
+          hint: texts.isEmpty,
+          main: texts.empty,
+          retake: texts.retake,
+          step: 'confirm',
+          layout: 'bottom',
+        });
         isEmpty = (await stage.press(signal)) === 'main';
       } finally {
         if (!isEmpty) photo.close();

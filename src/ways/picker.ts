@@ -3,13 +3,15 @@ import { WAYS, type WayName } from './way';
 export interface PickerTexts {
   readonly title: string;
   readonly ways: Readonly<Record<WayName, string>>;
+  /** Optional inline SVG artwork per way; omitted by the compact extension panel. */
+  readonly art?: Readonly<Record<WayName, string>> | undefined;
 }
 
 /** The choice of how to leave: only one is on. The page and the panel dress it each in its own way. */
 export class Picker {
   readonly #root: HTMLFieldSetElement;
 
-  constructor(root: HTMLFieldSetElement, { title, ways }: PickerTexts, way: WayName) {
+  constructor(root: HTMLFieldSetElement, { title, ways, art }: PickerTexts, way: WayName) {
     this.#root = root;
     const legend = document.createElement('legend');
     legend.textContent = title;
@@ -17,7 +19,20 @@ export class Picker {
       const input = document.createElement('input');
       Object.assign(input, { type: 'radio', name: 'way', value: name });
       const label = document.createElement('label');
-      label.append(input, ways[name]);
+      label.dataset['way'] = name;
+      const svg = art?.[name];
+      if (svg) {
+        const artSpan = document.createElement('span');
+        artSpan.className = 'way-art';
+        artSpan.ariaHidden = 'true';
+        artSpan.innerHTML = svg;
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'way-name';
+        nameSpan.textContent = ways[name];
+        label.append(input, artSpan, nameSpan);
+      } else {
+        label.append(input, ways[name]);
+      }
       return label;
     });
     root.replaceChildren(legend, ...choices);
