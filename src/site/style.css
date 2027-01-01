@@ -1,14 +1,52 @@
 :root {
   color-scheme: dark;
-  --night: #0d0f14;
-  --panel: #171b24;
-  --line: rgb(255 255 255 / 12%);
-  --paper: #f1eee6;
-  --mist: #a9adb8;
+  --night: #090a0f;
+  --surface: #12151f;
+  --panel: #151924;
+  --line: rgb(255 255 255 / 11%);
+  --line-strong: rgb(255 255 255 / 24%);
+  --paper: #f4f1ea;
+  --mist: #a6abba;
   --seal: #ff6b4a;
-  --ink: #1d0d08;
-  /* On a wide screen everything grows a little, instead of leaving a small page in the middle. */
-  font-size: clamp(1rem, 0.55vw + 0.5rem, 1.4rem);
+  --ink: #1a0b07;
+  --accent: #e2e8f0;
+  --accent-rgb: 226 232 240;
+  font-size: clamp(0.95rem, 0.35vw + 0.62rem, 1.12rem);
+}
+
+:root[data-way='smoke'] {
+  --accent: #e2e8f0;
+  --accent-rgb: 226 232 240;
+}
+
+:root[data-way='crows'] {
+  --accent: #ff3b5c;
+  --accent-rgb: 255 59 92;
+}
+
+:root[data-way='spiral'] {
+  --accent: #b794f6;
+  --accent-rgb: 183 148 246;
+}
+
+:root[data-way='fire'] {
+  --accent: #ff7b29;
+  --accent-rgb: 255 123 41;
+}
+
+:root[data-way='sand'] {
+  --accent: #facc15;
+  --accent-rgb: 250 204 21;
+}
+
+:root[data-way='lightning'] {
+  --accent: #38bdf8;
+  --accent-rgb: 56 189 248;
+}
+
+:root[data-way='water'] {
+  --accent: #22d3ee;
+  --accent-rgb: 34 211 238;
 }
 
 * {
@@ -24,22 +62,26 @@ body {
   margin: 0;
   min-height: 100svh;
   display: grid;
-  grid-template: 1fr auto / minmax(0, 82rem);
+  grid-template: 1fr auto / minmax(0, 84rem);
   justify-content: center;
-  align-content: center;
-  gap: clamp(1.5rem, 4svh, 3rem);
-  padding: clamp(1.25rem, 4svh, 4rem) clamp(1.25rem, 5vw, 5rem);
-  background: var(--night);
+  gap: 1.5rem;
+  padding: clamp(1rem, 2.5svh, 2rem) clamp(0.9rem, 3.2vw, 2.4rem);
+  background:
+    radial-gradient(64rem 30rem at 50% -4%, rgb(var(--accent-rgb) / 14%), transparent 68%),
+    radial-gradient(rgb(255 255 255 / 4%) 1px, transparent 1px) 0 0 / 16px 16px,
+    var(--night);
   color: var(--mist);
   font:
-    400 1.0625rem/1.55 system-ui,
+    400 1rem/1.5 system-ui,
     sans-serif;
+  transition: background-color 0.35s ease;
 }
 
 main {
   display: grid;
-  grid-template: auto auto auto / minmax(0, 1fr);
-  gap: 1.5rem 3.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.05rem;
+  align-content: start;
 }
 
 h1,
@@ -51,70 +93,165 @@ ul {
   padding: 0;
 }
 
+/* Compact anime-kinetic studio header */
+
+.hero {
+  display: grid;
+  gap: 0.4rem;
+}
+
 .status {
-  color: var(--seal);
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  justify-self: start;
+  padding: 0.22rem 0.85rem 0.22rem 0.6rem;
+  background: rgb(var(--accent-rgb) / 10%);
+  border-left: 3px solid var(--seal);
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 100%, 0 100%);
+  color: var(--paper);
+  font-size: 0.74rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.status::before {
+  content: '';
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: var(--seal);
+  box-shadow: 0 0 8px var(--seal);
+}
+
+.hero-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
 }
 
 h1 {
-  margin: 0.5rem 0 1rem;
+  position: relative;
   color: var(--paper);
-  font-size: clamp(2.1rem, 9vw, 3.4rem);
-  line-height: 1.05;
-  letter-spacing: -0.02em;
+  font-size: clamp(1.75rem, 4.4vw, 2.55rem);
+  font-weight: 850;
+  line-height: 1.03;
+  letter-spacing: -0.03em;
   text-wrap: balance;
-  /* The title is two lines, and each one ends where texts.ts says. */
   white-space: pre-line;
+  text-shadow: 0 4px 20px rgb(0 0 0 / 55%);
 }
 
-h2 {
-  color: var(--paper);
-  font-size: 1.0625rem;
-  font-weight: 600;
+h1::after {
+  content: '';
+  display: block;
+  width: 3.6rem;
+  height: 3px;
+  margin-top: 0.42rem;
+  background: linear-gradient(90deg, var(--accent), transparent);
+  transform: skewX(-24deg);
 }
+
+.lead {
+  max-width: 34rem;
+  padding-left: 0.9rem;
+  border-left: 2px solid rgb(var(--accent-rgb) / 52%);
+  font-size: 0.94rem;
+  line-height: 1.45;
+  color: var(--mist);
+}
+
+/* Collectible manga-panel elemental cards above the stage */
 
 .ways {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.2rem, 1fr));
+  gap: 0.55rem;
   min-width: 0;
-  margin: 0 0 0.85rem;
+  margin: 0;
   padding: 0;
   border: 0;
+  counter-reset: way-idx;
 }
 
 .ways legend {
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.5rem;
   padding: 0;
-  color: var(--paper);
-  font-weight: 600;
+  color: var(--mist);
+  font-size: 0.74rem;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .ways label {
+  position: relative;
   display: grid;
-  align-items: center;
-  min-height: 2.5rem;
-  padding: 0.3rem 1rem;
-  border-radius: 99rem;
-  background: rgb(255 255 255 / 10%);
+  justify-items: center;
+  align-content: center;
+  gap: 0.25rem;
+  min-height: 5.35rem;
+  padding: 0.45rem 0.35rem 0.48rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.55rem;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  background:
+    radial-gradient(rgb(255 255 255 / 4%) 1px, transparent 1px) 0 0 / 8px 8px,
+    var(--surface);
   color: var(--paper);
+  text-align: center;
   cursor: pointer;
-  transition: background-color 0.15s;
+  counter-increment: way-idx;
+  overflow: hidden;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s,
+    box-shadow 0.18s,
+    translate 0.18s;
+}
+
+.ways label::after {
+  content: '0' counter(way-idx);
+  position: absolute;
+  left: 0.42rem;
+  top: 0.28rem;
+  font-size: 0.62rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: rgb(255 255 255 / 38%);
+  pointer-events: none;
+  transition: color 0.18s;
 }
 
 .ways label:hover {
-  background: rgb(255 255 255 / 18%);
+  background-color: #191f2e;
+  border-color: var(--line-strong);
+  translate: 0 -2px;
 }
 
 .ways label:has(:checked) {
-  background: var(--paper);
-  color: var(--ink);
-  font-weight: 650;
+  border-color: var(--accent);
+  background:
+    linear-gradient(180deg, rgb(var(--accent-rgb) / 22%), rgb(var(--accent-rgb) / 6%)),
+    radial-gradient(rgb(255 255 255 / 5%) 1px, transparent 1px) 0 0 / 8px 8px,
+    #161b28;
+  box-shadow:
+    0 6px 20px rgb(var(--accent-rgb) / 24%),
+    inset 0 0 0 1px rgb(var(--accent-rgb) / 30%);
+  translate: 0 -3px;
+}
+
+.ways label:has(:checked)::after {
+  color: var(--accent);
 }
 
 .ways label:has(:focus-visible) {
   outline: 2px solid var(--paper);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 /* It is still there for the keyboard and for who hears the page. */
@@ -124,24 +261,787 @@ h2 {
   pointer-events: none;
 }
 
-.camera-match {
-  margin: 0 0 1.25rem;
+.way-art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 5.5rem;
+  height: 3.1rem;
+  pointer-events: none;
+  transition: scale 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.ways label:hover .way-art,
+.ways label:has(:checked) .way-art {
+  scale: 1.07;
+}
+
+.way-art svg {
+  width: 100%;
+  height: 100%;
+}
+
+.way-name {
+  font-size: 0.76rem;
+  font-weight: 650;
+  line-height: 1.15;
+  color: var(--paper);
+}
+
+.ways label:has(:checked) .way-name {
+  font-weight: 800;
+}
+
+/* 2-column Studio workspace: unobstructed stage left, camera + guide right */
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.stage-col {
+  display: grid;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.preview-dock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  padding: 0.65rem 0.85rem 0.65rem 1rem;
   border: 1px solid var(--line);
-  border-radius: 0.85rem;
+  border-left: 3px solid var(--accent);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+:root:not([data-scene='invite']) .preview-dock {
+  display: none;
+}
+
+.preview-note {
+  flex: 1 1 12rem;
+  font-size: 0.9rem;
+  font-weight: 550;
+  color: var(--paper);
+}
+
+.preview-dock .demo {
+  min-height: 2.4rem;
+  padding: 0.4rem 1.05rem;
+  font-size: 0.86rem;
+  border-color: rgb(var(--accent-rgb) / 42%);
+}
+
+.preview-dock .demo:hover {
+  border-color: var(--accent);
+  background: rgb(var(--accent-rgb) / 16%);
+}
+
+/* Protagonist 16:9 viewfinder stage */
+
+.stage {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 18rem;
+  max-height: min(36rem, 64svh);
+  overflow: hidden;
+  border: 1.5px solid rgb(var(--accent-rgb) / 30%);
+  border-radius: 0.95rem;
+  background: radial-gradient(circle at 50% 35%, #232a38, var(--panel) 72%);
+  box-shadow:
+    0 24px 60px rgb(0 0 0 / 60%),
+    0 0 36px rgb(var(--accent-rgb) / 14%);
+  color: var(--paper);
+  transition:
+    border-color 0.3s,
+    box-shadow 0.3s;
+}
+
+/* Crisp L-shaped camera viewfinder corner brackets */
+.stage::before {
+  content: '';
+  position: absolute;
+  inset: 0.45rem;
+  z-index: 4;
+  pointer-events: none;
+  --c: rgb(var(--accent-rgb) / 72%);
+  --t: 2px;
+  --l: 16px;
+  background:
+    linear-gradient(var(--c), var(--c)) 0 0 / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 0 / var(--t) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 0 / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 0 / var(--t) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 100% / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 100% / var(--t) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 100% / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 100% / var(--t) var(--l) no-repeat;
+}
+
+.viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+video,
+.cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+video {
+  /* As in a mirror, which is how a person expects to see themselves. */
+  scale: -1 1;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+
+/* Preview stays unmirrored and invites direct clicks/holds on the character. */
+[data-scene='invite'] .cover {
+  cursor: pointer;
+}
+
+[data-scene='film'] .cover {
+  scale: -1 1;
+}
+
+[data-scene='film'] video {
+  opacity: 1;
+}
+
+/* When the graphics start again, Chrome shows the camera before the canvas, and somebody may be gone. */
+video:has(+ .cover:not([hidden])) {
+  visibility: hidden;
+}
+
+/* Radial manga speed-lines flash triggered on preview transitions */
+
+.burst {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgb(var(--accent-rgb) / 34%) 0deg 2deg,
+    transparent 2deg 11deg
+  );
+  mask-image: radial-gradient(circle at 50% 48%, transparent 32%, black 78%);
+}
+
+.burst.is-bursting {
+  animation: burst-flash 0.44s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes burst-flash {
+  0% {
+    opacity: 0.95;
+    scale: 0.92;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.12;
+  }
+}
+
+/* Slim top chrome: preview badge or stop + 3-step stepper */
+
+.stage-top {
+  position: absolute;
+  inset: 0.78rem 0.9rem auto;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.stage-top > * {
+  pointer-events: auto;
+}
+
+.preview-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.78rem;
+  border: 1px solid rgb(var(--accent-rgb) / 38%);
+  border-radius: 0.35rem;
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 100%, 0 100%);
+  background: rgb(9 10 15 / 78%);
+  backdrop-filter: blur(10px);
+  color: var(--paper);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.preview-badge::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.35rem;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 99rem;
+  background: rgb(9 10 15 / 78%);
+  backdrop-filter: blur(10px);
+}
+
+.step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 99rem;
+  color: var(--mist);
+  font-size: 0.74rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.step-pill[data-state='active'] {
+  background: rgb(255 255 255 / 16%);
+  color: var(--paper);
+}
+
+.step-pill[data-state='active']::before {
+  content: '';
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: var(--seal);
+  box-shadow: 0 0 8px var(--seal);
+}
+
+.step-pill[data-state='done'] {
+  color: rgb(244 241 234 / 62%);
+}
+
+.stage:not([data-scene='invite']) .preview-badge,
+.stage:not([data-scene='film']) :is(.stepper, .off, .bar) {
+  display: none;
+}
+
+/* Seal drawing guide */
+
+.drawing {
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  height: 44%;
+  aspect-ratio: 360 / 330;
+  translate: -50% 0;
+  z-index: 2;
+  border-radius: 0.7rem;
+  pointer-events: none;
+  transition:
+    left 0.35s cubic-bezier(0.3, 0.9, 0.3, 1),
+    top 0.35s cubic-bezier(0.3, 0.9, 0.3, 1),
+    height 0.35s cubic-bezier(0.3, 0.9, 0.3, 1),
+    background-color 0.35s;
+}
+
+.drawing svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* The arms end where the drawing ends: without this they look cut. */
+  mask-image: linear-gradient(black 84%, transparent);
+}
+
+[data-scene='invite'] .drawing {
+  left: calc(100% - 3.35rem);
+  top: 0.78rem;
+  height: 4.5rem;
+  padding: 0.22rem;
+  border: 1px solid rgb(var(--accent-rgb) / 34%);
+  background-color: rgb(9 10 15 / 76%);
+  backdrop-filter: blur(8px);
+}
+
+[data-scene='film']:not([data-step='seal']) .drawing {
+  display: none;
+}
+
+[data-scene='film'][data-step='seal'] .drawing {
+  left: calc(100% - 3.85rem);
+  top: 3.45rem;
+  height: 5.4rem;
+  padding: 0.22rem;
+  border: 1px solid rgb(255 255 255 / 16%);
+  background-color: rgb(9 10 15 / 76%);
+  backdrop-filter: blur(8px);
+}
+
+[data-scene='wait'] .drawing {
+  animation: breathe 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes breathe {
+  to {
+    scale: 1.05;
+  }
+}
+
+/* Centered status card for wait / end only; invite keeps the art 100% unobstructed */
+
+.card {
+  position: absolute;
+  inset: 56% 1.25rem 1.25rem;
+  z-index: 3;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.85rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+[data-scene='invite'] .card,
+[data-scene='film'] .card {
+  display: none;
+}
+
+:is([data-scene='wait'], [data-scene='end']) .card .line {
+  padding: 0.55rem 1.1rem;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 0.75rem;
+  background: rgb(9 10 15 / 78%);
+  backdrop-filter: blur(10px);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+/* Seconds to get out of the picture, readable from across the room */
+
+.left-seconds {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-content: center;
+  font-size: clamp(6.5rem, 26svh, 14rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0.04em 0.28em rgb(9 10 15 / 78%);
+  pointer-events: none;
+}
+
+/* Buttons */
+
+button {
+  min-height: 2.65rem;
+  padding: 0.5rem 1.3rem;
+  border: 0;
+  border-radius: 99rem;
+  background: var(--seal);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.94rem;
+  font-weight: 750;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgb(255 107 74 / 28%);
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s,
+    scale 0.12s;
+}
+
+button:hover {
+  background: #ff8266;
+  box-shadow: 0 6px 22px rgb(255 107 74 / 42%);
+}
+
+button:active {
+  scale: 0.97;
+}
+
+.quiet {
+  border: 1px solid rgb(255 255 255 / 18%);
+  background: rgb(255 255 255 / 11%);
+  color: var(--paper);
+  box-shadow: none;
+}
+
+.quiet:hover {
+  background: rgb(255 255 255 / 21%);
+  box-shadow: none;
+}
+
+.off {
+  min-height: 2.15rem;
+  padding: 0.3rem 0.85rem;
+  font-size: 0.82rem;
+  background: rgb(9 10 15 / 76%);
+  backdrop-filter: blur(10px);
+}
+
+.off:hover {
+  background: rgb(9 10 15 / 94%);
+}
+
+/* Film prompt layouts: centered card for Take photo, bottom card for confirm, slim pill for HUD */
+
+.bar {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem 0.9rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 0.9rem;
+  background: rgb(9 10 15 / 82%);
+  backdrop-filter: blur(14px);
+}
+
+.bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+}
+
+.hint {
+  font-size: 0.96rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--paper);
+}
+
+[data-scene='film'][data-bar='center'] .bar {
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(27rem, calc(100% - 2rem));
+  flex-direction: column;
+  padding: 1.45rem 1.55rem;
+  border-top: 2px solid var(--seal);
+  text-align: center;
+  box-shadow: 0 20px 54px rgb(0 0 0 / 62%);
+}
+
+[data-scene='film'][data-bar='center'] .hint {
+  font-size: 1.12rem;
+}
+
+[data-scene='film'][data-bar='center'] .main {
+  min-height: 3rem;
+  padding-inline: 1.85rem;
+  font-size: 1rem;
+}
+
+[data-scene='film'][data-bar='bottom'] .bar {
+  left: 50%;
+  bottom: 0.9rem;
+  translate: -50% 0;
+  width: min(38rem, calc(100% - 1.7rem));
+  justify-content: space-between;
+  padding: 0.7rem 0.9rem 0.7rem 1.1rem;
+}
+
+[data-scene='film'][data-bar='hud'] .bar {
+  left: 50%;
+  bottom: 0.9rem;
+  translate: -50% 0;
+  max-width: calc(100% - 1.7rem);
+  padding: 0.45rem 0.65rem 0.45rem 1rem;
+  border-radius: 99rem;
+}
+
+[data-scene='film'][data-bar='hud'] .bar button {
+  min-height: 2.2rem;
+  padding: 0.3rem 0.95rem;
+  font-size: 0.85rem;
+}
+
+/* Closing circle + rotating geometric reticle around the hands */
+
+.ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: var(--size, 10rem);
+  height: var(--size, 10rem);
+  translate: calc(var(--x, 0px) - 50%) calc(var(--y, 0px) - 50%);
+  opacity: 0;
+  overflow: visible;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+/* It follows the hands only once it is on: before that it would fly in from where it was last. */
+.ring.on {
+  opacity: 1;
+  transition:
+    opacity 0.15s,
+    translate 0.12s linear,
+    width 0.12s linear,
+    height 0.12s linear;
+}
+
+.ring.on .done {
+  transition: stroke-dasharray 0.12s linear;
+}
+
+.ring circle {
+  fill: none;
+}
+
+.ring .track {
+  stroke: rgb(255 255 255 / 38%);
+  stroke-width: 2;
+}
+
+.ring .reticle {
+  stroke: rgb(var(--accent-rgb) / 55%);
+  stroke-width: 1.4;
+  stroke-dasharray: 7 6;
+  transform-origin: center;
+}
+
+.ring.on .reticle {
+  animation: reticle-spin 5s linear infinite;
+}
+
+@keyframes reticle-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.ring .done {
+  stroke: var(--seal);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: var(--held, 0) 2;
+  rotate: -90deg;
+  transform-origin: center;
+}
+
+[data-scene='invite'] .ring .done {
+  stroke: var(--accent);
+}
+
+/* Right-hand side panel: dedicated camera card + visual "How to vanish" timeline */
+
+.side-panel {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.camera-card {
+  display: grid;
+  gap: 0.72rem;
+  padding: 1.15rem 1.2rem;
+  border: 1px solid rgb(255 107 74 / 28%);
+  border-top: 3px solid var(--seal);
+  border-radius: 0.8rem;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+  background:
+    radial-gradient(22rem 10rem at 50% 0%, rgb(255 107 74 / 14%), transparent 70%), var(--surface);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 32%);
+}
+
+:root[data-scene='film'] .camera-card,
+:root[data-scene='wait'] .camera-card {
+  border-color: var(--line);
+  border-top-color: var(--line-strong);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.camera-head {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.camera-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 1px solid rgb(255 107 74 / 36%);
+  border-radius: 0.6rem;
+  background: rgb(255 107 74 / 12%);
+  color: var(--seal);
+}
+
+.camera-icon svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.camera-title {
+  color: var(--paper);
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.camera-lead {
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--mist);
+}
+
+.camera-card .start {
+  width: 100%;
+  min-height: 3.1rem;
+  font-size: 0.98rem;
+  letter-spacing: 0.01em;
+}
+
+.privacy {
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.79rem;
+  line-height: 1.4;
+  color: var(--mist);
+}
+
+.how {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1.05rem 1.15rem 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background:
+    radial-gradient(rgb(255 255 255 / 3.5%) 1px, transparent 1px) 0 0 / 10px 10px,
+    var(--surface);
+}
+
+h2 {
+  color: var(--paper);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.how ol {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  list-style: none;
+  counter-reset: step;
+}
+
+.how li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.55rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.68rem 0.78rem 0.68rem 2.35rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: rgb(9 10 15 / 55%);
+  color: var(--paper);
+  font-size: 0.84rem;
+  line-height: 1.38;
+  counter-increment: step;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+
+.how li:hover {
+  border-color: var(--line-strong);
   background: rgb(255 255 255 / 4%);
+}
+
+/* Highlight active step in the side guide while the camera is running */
+:root[data-scene='film'][data-step='photo'] .how li[data-how-step='photo'],
+:root[data-scene='film'][data-step='confirm'] .how li[data-how-step='photo'],
+:root[data-scene='film'][data-step='seal'] .how li[data-how-step='seal'],
+:root[data-scene='film'][data-step='seal'] .how li[data-how-step='hold'] {
+  border-color: rgb(255 107 74 / 65%);
+  background: rgb(255 107 74 / 8%);
+}
+
+.how li::before {
+  content: '0' counter(step);
+  position: absolute;
+  left: 0.55rem;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--seal);
+  font-size: 0.72rem;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+
+.step-art {
+  display: grid;
+  place-items: center;
+  width: 2.55rem;
+  height: 2.55rem;
+  padding: 0.26rem;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 0.55rem;
+  background: var(--night);
+  color: var(--paper);
+}
+
+.step-art svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Camera match collapsible control */
+
+.camera-match {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  background: var(--surface);
 }
 
 .camera-match summary {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.45rem 0.85rem;
+  padding: 0.42rem 0.8rem;
   color: var(--paper);
-  font-size: 0.9375rem;
+  font-size: 0.86rem;
   font-weight: 600;
   cursor: pointer;
   list-style: none;
-  border-radius: 0.85rem;
+  border-radius: 0.65rem;
 }
 
 .camera-match summary::-webkit-details-marker {
@@ -150,8 +1050,8 @@ h2 {
 
 .camera-match summary::before {
   content: '';
-  width: 0.45rem;
-  height: 0.45rem;
+  width: 0.4rem;
+  height: 0.4rem;
   border-right: 2px solid var(--mist);
   border-bottom: 2px solid var(--mist);
   rotate: -45deg;
@@ -163,29 +1063,29 @@ h2 {
 }
 
 .camera-match summary:hover {
-  background: rgb(255 255 255 / 6%);
+  background: rgb(255 255 255 / 5%);
 }
 
 .camera-match-current {
   margin-left: auto;
-  padding: 0.1rem 0.6rem;
+  padding: 0.1rem 0.55rem;
   border-radius: 99rem;
   background: rgb(255 255 255 / 10%);
   color: var(--mist);
-  font-size: 0.8125rem;
+  font-size: 0.76rem;
   font-weight: 500;
 }
 
 .camera-match-body {
   display: grid;
-  gap: 0.75rem;
-  padding: 0.15rem 0.85rem 0.8rem;
+  gap: 0.7rem;
+  padding: 0.2rem 0.8rem 0.8rem;
 }
 
 .camera-match-presets {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.35rem;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -193,21 +1093,21 @@ h2 {
 }
 
 .camera-match-presets legend {
-  margin-bottom: 0.4rem;
+  margin-bottom: 0.35rem;
   padding: 0;
   color: var(--mist);
-  font-size: 0.8125rem;
+  font-size: 0.78rem;
 }
 
 .camera-match-presets label {
   display: grid;
   align-items: center;
-  min-height: 2rem;
-  padding: 0.15rem 0.75rem;
+  min-height: 1.9rem;
+  padding: 0.15rem 0.7rem;
   border-radius: 99rem;
   background: rgb(255 255 255 / 10%);
   color: var(--paper);
-  font-size: 0.875rem;
+  font-size: 0.82rem;
   cursor: pointer;
   transition: background-color 0.15s;
 }
@@ -236,14 +1136,14 @@ h2 {
 .camera-match-sliders {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.55rem 0.9rem;
+  gap: 0.5rem 0.85rem;
 }
 
 .camera-match-slider {
   display: grid;
-  gap: 0.25rem;
+  gap: 0.2rem;
   min-width: 0;
-  font-size: 0.8125rem;
+  font-size: 0.78rem;
   color: var(--paper);
 }
 
@@ -265,310 +1165,12 @@ h2 {
   cursor: pointer;
 }
 
-@media (width < 26rem) {
-  .camera-match-sliders {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.how ol {
-  margin: 0.75rem 0 1.25rem;
-  list-style: none;
-  counter-reset: step;
-}
-
-.how li {
-  position: relative;
-  padding: 0.3rem 0 0.3rem 2.25rem;
-  color: var(--paper);
-  counter-increment: step;
-}
-
-.how li::before {
-  content: counter(step);
-  position: absolute;
-  left: 0;
-  color: var(--seal);
-  font-weight: 700;
-}
-
-/* The frame with the camera */
-
-.stage {
-  /* What is said during the trial goes under the video: the hands are at the bottom of the picture. */
-  --bar: 12rem;
-  container-type: inline-size;
-  position: relative;
-  display: grid;
-  min-height: 30rem;
-  overflow: hidden;
-  border-radius: 1.25rem;
-  background: radial-gradient(circle at 50% 35%, #232a38, var(--panel) 70%);
-  color: var(--paper);
-}
-
-video,
-.cover {
-  position: absolute;
-  inset: 0 0 var(--bar);
-  width: 100%;
-  height: calc(100% - var(--bar));
-  object-fit: cover;
-  /* As in a mirror, which is how a person expects to see themselves. */
-  scale: -1 1;
-}
-
-video {
-  opacity: 0;
-  transition: opacity 0.4s;
-}
-
-[data-scene='film'] video {
-  opacity: 1;
-}
-
-/* When the graphics start again, Chrome shows the camera before the canvas, and somebody may be gone. */
-video:has(+ .cover:not([hidden])) {
-  visibility: hidden;
-}
-
-.drawing {
-  position: absolute;
-  left: 50%;
-  top: 6%;
-  height: 50%;
-  aspect-ratio: 360 / 330;
-  translate: -50% 0;
-  border-radius: 1rem;
-  transition:
-    left 0.45s cubic-bezier(0.3, 0.9, 0.3, 1),
-    top 0.45s cubic-bezier(0.3, 0.9, 0.3, 1),
-    height 0.45s cubic-bezier(0.3, 0.9, 0.3, 1),
-    background-color 0.45s;
-}
-
-.drawing svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  /* The arms end where the drawing ends: without this they look cut. */
-  mask-image: linear-gradient(black 84%, transparent);
-}
-
-/* Small and in a corner, to copy it without covering the person. */
-[data-scene='film'] .drawing {
-  --small: 4rem;
-  left: calc(100% - var(--small) / 2 - 1.1rem);
-  top: 0.75rem;
-  height: var(--small);
-  background-color: rgb(13 15 20 / 72%);
-}
-
-[data-scene='invite'] .left {
-  animation: from-the-left 0.7s 0.25s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
-}
-
-[data-scene='invite'] .right {
-  animation: from-the-right 0.7s 0.25s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
-}
-
-[data-scene='wait'] .drawing {
-  animation: breathe 1.4s ease-in-out infinite alternate;
-}
-
-@keyframes from-the-left {
-  from {
-    transform: translate(-9rem, 3rem);
-    opacity: 0;
-  }
-}
-
-@keyframes from-the-right {
-  from {
-    transform: translate(9rem, 3rem);
-    opacity: 0;
-  }
-}
-
-@keyframes breathe {
-  to {
-    scale: 1.04;
-  }
-}
-
-.card {
-  position: absolute;
-  inset: 58% 1.25rem 1.25rem;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 1rem;
-  text-align: center;
-  text-wrap: balance;
-}
-
-/* The seconds to get out of the picture, to be read from the other side of the room. */
-.left-seconds {
-  position: absolute;
-  inset: 0 0 var(--bar);
-  display: grid;
-  place-content: center;
-  font-size: clamp(8rem, 30svh, 16rem);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 0.04em 0.25em rgb(13 15 20 / 60%);
-}
-
-button {
-  min-height: 3rem;
-  padding: 0.6rem 1.5rem;
-  border: 0;
-  border-radius: 99rem;
-  background: var(--seal);
-  color: var(--ink);
-  font: inherit;
-  font-weight: 650;
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    scale 0.15s;
-}
-
-button:hover {
-  background: #ff8266;
-}
-
-button:active {
-  scale: 0.97;
-}
-
-.quiet {
-  background: rgb(255 255 255 / 14%);
-  color: var(--paper);
-}
-
-.quiet:hover {
-  background: rgb(255 255 255 / 24%);
-}
-
-/* Over the video, whatever is on it. */
-.off {
-  position: absolute;
-  left: 1rem;
-  top: 1rem;
-  min-height: 2.5rem;
-  padding: 0.4rem 0.9rem;
-  font-size: 0.9375rem;
-  background: rgb(13 15 20 / 72%);
-}
-
-.off:hover {
-  background: rgb(13 15 20 / 92%);
-}
-
-.bar {
-  position: absolute;
-  inset: auto 0 0;
-  height: var(--bar);
-  /* Over the circle, which can be larger than what is left of the video. */
-  z-index: 1;
-  background: var(--panel);
-  display: flex;
-  flex-wrap: wrap;
-  align-content: center;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0 1rem;
-}
-
-.stage:not([data-scene='film']) :is(.bar, .off),
-[data-scene='film'] .card {
-  display: none;
-}
-
-/* Two of them fit side by side on the smallest phone. */
-.bar button {
-  padding-inline: 1rem;
-}
-
-.hint {
-  flex: 1 0 100%;
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-/* The text fits next to the buttons. It depends on the frame: with the texts at its side, it is narrow in a wide window. */
-@container (width >= 40rem) {
-  .stage > * {
-    --bar: 5rem;
-  }
-
-  .bar {
-    gap: 0.75rem;
-    padding: 0 1.25rem;
-  }
-
-  .bar button {
-    padding-inline: 1.5rem;
-  }
-
-  .hint {
-    flex: 1 0 0;
-    font-size: 1.25rem;
-  }
-}
-
-/* The circle that closes around the hands. Its place comes from stage.ts. */
-.ring {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: var(--size, 10rem);
-  height: var(--size, 10rem);
-  translate: calc(var(--x, 0px) - 50%) calc(var(--y, 0px) - 50%);
-  opacity: 0;
-  overflow: visible;
-  /* It can be over a button, and nobody presses a circle. */
-  pointer-events: none;
-  transition: opacity 0.15s;
-}
-
-/* It follows the hands only once it is on: before that it would fly in from where it was last. */
-.ring.on {
-  opacity: 1;
-  transition:
-    opacity 0.15s,
-    translate 0.12s linear,
-    width 0.12s linear,
-    height 0.12s linear;
-}
-
-.ring.on .done {
-  transition: stroke-dasharray 0.12s linear;
-}
-
-.ring circle {
-  fill: none;
-  stroke: rgb(255 255 255 / 40%);
-  stroke-width: 2;
-}
-
-.ring .done {
-  stroke: var(--seal);
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-dasharray: var(--held, 0) 2;
-  rotate: -90deg;
-  transform-origin: center;
-}
-
 footer {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.4rem 1.5rem;
-  padding-top: 1.1rem;
+  padding-top: 0.9rem;
   border-top: 1px solid var(--line);
 }
 
@@ -576,12 +1178,14 @@ footer {
   display: flex;
   flex-wrap: wrap;
   gap: 0 1.5rem;
+  margin-left: auto;
 }
 
 a {
   display: inline-block;
-  padding: 0.25rem 0;
+  padding: 0.2rem 0;
   color: var(--paper);
+  font-size: 0.9rem;
   text-underline-offset: 0.25em;
 }
 
@@ -590,82 +1194,47 @@ a {
   outline-offset: 3px;
 }
 
-@media (width >= 60rem) {
-  main {
-    grid-template: auto 1fr / minmax(0, 27rem) minmax(0, 1fr);
-    align-content: center;
-  }
-
-  h1 {
-    font-size: 2.6rem;
-  }
-
-  .stage {
-    grid-area: 1 / 2 / span 2 / auto;
-    min-height: min(38rem, 68svh);
-  }
-
-  [data-scene='film'] .drawing {
-    --small: 7.5rem;
-  }
-
-  .how {
-    align-self: end;
-  }
-
-  .links {
-    margin-left: auto;
-  }
-}
-
-/* On a laptop all of it is seen without scrolling. */
-@media (width >= 60rem) and (height < 60rem) {
-  body {
-    gap: 1rem;
-    padding-block: 1rem;
-  }
-
-  main {
-    row-gap: 1.1rem;
-  }
-
-  h1 {
-    margin-bottom: 0.7rem;
-  }
-
+@media (width >= 48rem) {
   .ways {
-    gap: 0.4rem;
-    margin-bottom: 0.65rem;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 
-  .ways legend {
-    margin-bottom: 0.45rem;
-  }
-
-  .ways label {
-    min-height: 2.1rem;
-  }
-
-  .camera-match {
-    margin-bottom: 0.8rem;
-  }
-
-  .camera-match summary {
-    padding: 0.35rem 0.75rem;
-  }
-
-  .how ol {
-    margin-bottom: 0.9rem;
-  }
-
-  .how li {
-    padding-block: 0.15rem;
+  [data-scene='invite'] .drawing {
+    left: calc(100% - 3.85rem);
+    height: 5.2rem;
   }
 }
 
-@media (width >= 60rem) and (height < 50rem) {
-  body {
-    line-height: 1.42;
+@media (width >= 62rem) {
+  .workspace {
+    grid-template-columns: minmax(0, 1.72fr) minmax(20rem, 1fr);
+    gap: 1.5rem;
+  }
+}
+
+@container (width < 32rem) {
+  .stage-top {
+    flex-wrap: wrap;
+  }
+
+  .stepper {
+    display: none;
+  }
+
+  [data-scene='invite'] .drawing {
+    left: calc(100% - 2.65rem);
+    height: 3.6rem;
+  }
+
+  [data-scene='film'][data-bar='bottom'] .bar {
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+@media (width < 26rem) {
+  .camera-match-sliders {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

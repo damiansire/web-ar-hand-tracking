@@ -15,6 +15,17 @@ export interface Texts {
   readonly howTitle: string;
   readonly how: readonly string[];
   readonly privacy: string;
+  readonly steps: {
+    readonly photo: string;
+    readonly confirm: string;
+    readonly seal: string;
+  };
+  readonly previewBadge: string;
+  readonly previewHint: string;
+  readonly previewVanish: string;
+  readonly previewReturn: string;
+  readonly tryTitle: string;
+  readonly tryLead: string;
   readonly waysTitle: string;
   readonly ways: Readonly<Record<WayName, string>>;
   readonly cameraMatch: CameraMatchTexts;
@@ -49,7 +60,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     tab: 'Vamoose: vanish from your camera',
     status: 'Vamoose, an extension for Chrome',
     title: 'Do the seal.\nVanish.',
-    lead: 'For Meet, Discord and Teams. You do the seal and you vanish: in a cloud of smoke that leaves a log in your place, broken up into crows, swallowed by a spiral, or in fire, sand, lightning or water. It cannot be installed yet, but you can already vanish here, in front of your camera.',
+    lead: 'For Meet, Discord and Teams. Not on the store yet, but you can preview every effect and try it live with your camera right here.',
     howTitle: 'How to vanish',
     how: [
       'Step out of the picture. The page takes a photo of your empty room.',
@@ -58,6 +69,17 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     ],
     privacy:
       'Your video and the photo of your room do not leave this device. The page saves nothing and sends nothing.',
+    steps: {
+      photo: '1. Empty room',
+      confirm: '2. Confirm',
+      seal: '3. Do the seal',
+    },
+    previewBadge: 'Interactive preview',
+    previewHint: 'Pick an effect above or hold the seal to try it live.',
+    previewVanish: 'Hold 1s to preview',
+    previewReturn: 'Hold 1s to come back',
+    tryTitle: 'Your turn — live camera',
+    tryLead: 'Open your webcam to test the hand seal and vanish in your own room.',
     waysTitle: 'How you leave',
     ways: {
       smoke: 'Smoke and a log',
@@ -122,7 +144,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     tab: 'Vamoose: desaparecé de tu cámara',
     status: 'Vamoose, una extensión para Chrome',
     title: 'Hacé el sello.\nDesaparecé.',
-    lead: 'Para Meet, Discord y Teams. Hacés el sello y desaparecés: en una nube de humo que deja un tronco en tu lugar, en una bandada de cuervos, dentro de una espiral, o en fuego, arena, rayo o agua. Todavía no se puede instalar, pero ya podés desaparecer acá, delante de tu cámara.',
+    lead: 'Para Meet, Discord y Teams. Todavía no está en la tienda, pero ya podés probar cada efecto y desaparecer en vivo con tu cámara acá mismo.',
     howTitle: 'Cómo se desaparece',
     how: [
       'Salí de cuadro. La página saca una foto de tu cuarto vacío.',
@@ -131,6 +153,17 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     ],
     privacy:
       'Tu video y la foto de tu cuarto no salen de este dispositivo. La página no guarda ni manda nada.',
+    steps: {
+      photo: '1. Cuarto vacío',
+      confirm: '2. Confirmar',
+      seal: '3. Hacé el sello',
+    },
+    previewBadge: 'Vista previa interactiva',
+    previewHint: 'Elegí un efecto arriba o mantené el sello para verlo en vivo.',
+    previewVanish: 'Mantené 1s para probar',
+    previewReturn: 'Mantené 1s para volver',
+    tryTitle: 'Tu turno — cámara en vivo',
+    tryLead: 'Abrí tu cámara para probar el sello y desaparecer en tu propio cuarto.',
     waysTitle: 'Cómo te vas',
     ways: {
       smoke: 'Humo y un tronco',

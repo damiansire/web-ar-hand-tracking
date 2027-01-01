@@ -63,12 +63,12 @@ export async function runTrial(
     while (!stop.signal.aborted) {
       if (ask) {
         // From here the person sees that the camera is on, and can turn it off at any moment.
-        stage.film({ hint: ask, main: texts.takePhoto });
+        stage.film({ hint: ask, main: texts.takePhoto, step: 'photo', layout: 'center' });
         await stage.press(stop.signal);
       }
       const photo = await takePhoto(stage, texts, sounds, stop.signal);
       try {
-        stage.film({ hint: texts.loading });
+        stage.film({ hint: texts.loading, step: 'loading', layout: 'hud' });
         await opening;
         // It takes only one thing at a time, and it can still be busy with a cut that nobody wants.
         await ahead.free();
@@ -173,7 +173,7 @@ async function comeAndGo(stage: Stage, texts: Texts, round: Round): Promise<'ret
   stop.throwIfAborted();
 
   stage.show();
-  stage.film({ hint: texts.looking, retake: texts.retake });
+  stage.film({ hint: texts.looking, retake: texts.retake, step: 'seal', layout: 'hud' });
   void stage.press(signal).then(
     () => {
       over.abort();
