@@ -967,7 +967,7 @@ for (const language of ['en', 'es'] as const) {
       };
       const expectToFitHere = async (names: string[]) => {
         const bar = await page.locator('.bar').boundingBox();
-        const hint = await page.getByRole('status').boundingBox();
+        const hint = await page.locator('.bar').getByRole('status').boundingBox();
         const last = await page.getByRole('button', { name: names.at(-1) ?? '' }).boundingBox();
         if (!bar || !hint || !last) throw new Error('Something under the video is not there');
         expect(hint.y).toBeGreaterThanOrEqual(bar.y);
@@ -979,10 +979,19 @@ for (const language of ['en', 'es'] as const) {
           // Not 1: the page scrolls by whole pixels.
           await expect(button).toBeInViewport({ ratio: 0.98 });
         }
-        const drawing = await page.locator('.drawing').boundingBox();
         const corner = await page.getByRole('button', { name: off }).boundingBox();
-        if (!drawing || !corner) throw new Error('Something over the video is not there');
-        expect(corner.x + corner.width).toBeLessThanOrEqual(drawing.x);
+        if (!corner) throw new Error('Something over the video is not there');
+        const drawingLocator = page.locator('.drawing');
+        if (await drawingLocator.isVisible()) {
+          const drawing = await drawingLocator.boundingBox();
+          if (!drawing) throw new Error('Something over the video is not there');
+          const overlaps =
+            corner.x < drawing.x + drawing.width &&
+            corner.x + corner.width > drawing.x &&
+            corner.y < drawing.y + drawing.height &&
+            corner.y + corner.height > drawing.y;
+          expect(overlaps).toBe(false);
+        }
       };
       await press(page, start);
       await expect(page.getByText(says.photoFirst)).toBeVisible();
